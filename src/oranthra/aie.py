@@ -311,3 +311,203 @@ class StreamingAIEFeatureFrontend:
         if obj.next_sample is not None and obj.next_sample < obj.pending_start + pending.size:
             raise ValueError("invalid sample cursor")
         return obj
+
+
+# Streaming DSP extensions (v0.12 reference): independent of intent inference.
+import time
+
+
+@dataclass(frozen=True)
+class AIEResamplingProvenance:
+    method: str
+    input_rate_hz: int
+    output_rate_hz: int
+    input_samples_total: int
+    output_samples_total: int
+    first_output_source_position: float | None
+    next_output_source_position: float
+    lookahead_samples: int
+    implementation_version: str = "linear-stream-v0.1"
+
+
+class StreamingLinearResampler:
+    """Stateful mono linear resampler with persistent phase and explicit edge policy.
+
+    Emits interpolated samples only when right-hand lookahead is available.
+    Flush emits the last endpoint only if the resampling grid lands on it.
+    This is a correctness baseline; production speech use needs a validated
+    anti-aliased resampler.
+    """
+    def __init__(self, input_rate_hz: int, output_rate_hz: int):
+        if not 1_000 <= input_rate_hz <= 384_000 or not 1_000 <= output_rate_hz <= 384_000:
+            raise ValueError("input/output rates must be in [1000, 384000]")
+        self.input_rate_hz, self.output_rate_hz = int(input_rate_hz), int(output_rate_hz)
+        self._step = self.input_rate_hz / self.output_rate_hz
+        self._buffer = np.empty(0, dtype=np.float64)
+        self._buffer_start = self._input_total = self._output_total = 0
+        self._next_pos = 0.0
+        self._first_output_pos = None
+        self._flushed = False
+
+    def process(self, samples):
+        if self._flushed:
+            raise RuntimeError("resampler cannot accept input after flush")
+        x = _pcm_float(samples)
+        if x.ndim != 1:
+            raise ValueError("resampler requires mono samples; mix channels upstream")
+        if not x.size:
+            return np.empty(0, dtype=np.float64)
+        self._buffer = np.concatenate((self._buffer, x))
+        self._input_total += int(x.size)
+        output = []
+        while self._next_pos < self._input_total - 1:
+            left_idx = int(np.floor(self._next_pos))
+            right_idx = left_idx + 1
+            left = self._buffer[left_idx - self._buffer_start]
+            right = self._buffer[right_idx - self._buffer_start]
+            fraction = self._next_pos - left_idx
+            output.append(left + (right-left) * fraction)
+            if self._first_output_pos is None:
+                self._first_output_pos = self._next_pos
+            self._output_total += 1
+            self._next_pos += self._step
+        self._discard_consumed_prefix()
+        return np.asarray(output, dtype=np.float64)
+
+    def _discard_consumed_prefix(self):
+        keep_from = max(self._buffer_start, int(np.floor(self._next_pos)))
+        discard = min(self._buffer.size, keep_from - self._buffer_start)
+        if discard:
+            self._buffer = self._buffer[discard:]
+            self._buffer_start += int(discard)
+
+    def flush(self):
+        if self._flushed:
+            return np.empty(0, dtype=np.float64)
+        output = []
+        last_idx = self._input_total - 1
+        if self._input_total and abs(self._next_pos-last_idx) < 1e-12:
+            offset = last_idx - self._buffer_start
+            if 0 <= offset < self._buffer.size:
+                output.append(float(self._buffer[offset]))
+                if self._first_output_pos is None:
+                    self._first_output_pos = self._next_pos
+                self._output_total += 1
+                self._next_pos += self._step
+        self._flushed = True
+        return np.asarray(output, dtype=np.float64)
+
+    @property
+    def provenance(self):
+        return AIEResamplingProvenance(
+            "linear interpolation with persistent source phase",
+            self.input_rate_hz, self.output_rate_hz,
+            self._input_total, self._output_total,
+            self._first_output_pos, self._next_pos,
+            1 if self.input_rate_hz != self.output_rate_hz else 0,
+        )
+
+    def snapshot(self):
+        return {
+            "version": "1.0", "input_rate_hz": self.input_rate_hz,
+            "output_rate_hz": self.output_rate_hz, "buffer": self._buffer.tolist(),
+            "buffer_start": self._buffer_start, "input_total": self._input_total,
+            "output_total": self._output_total, "next_pos": self._next_pos,
+            "first_output_pos": self._first_output_pos, "flushed": self._flushed,
+        }
+
+    @classmethod
+    def restore(cls, state):
+        if state.get("version") != "1.0":
+            raise ValueError("unsupported resampler snapshot")
+        obj = cls(state["input_rate_hz"], state["output_rate_hz"])
+        buf = np.asarray(state["buffer"], dtype=np.float64)
+        if buf.ndim != 1 or not np.isfinite(buf).all() or np.any(np.abs(buf) > 1):
+            raise ValueError("invalid resampler buffer")
+        obj._buffer = buf
+        obj._buffer_start = int(state["buffer_start"])
+        obj._input_total = int(state["input_total"])
+        obj._output_total = int(state["output_total"])
+        obj._next_pos = float(state["next_pos"])
+        obj._first_output_pos = state["first_output_pos"]
+        obj._flushed = bool(state["flushed"])
+        if obj._buffer_start < 0 or obj._input_total < obj._buffer_start + buf.size:
+            raise ValueError("invalid resampler counters")
+        if obj._output_total < 0 or obj._next_pos < 0 or not np.isfinite(obj._next_pos):
+            raise ValueError("invalid resampler phase")
+        return obj
+
+
+@dataclass(frozen=True)
+class AIEVADDecision:
+    speech_active: bool
+    rms: float
+    noise_floor_rms: float
+    speech_to_noise_ratio: float
+    transition: str
+    algorithm: str = "adaptive-energy-hysteresis-v0.1"
+
+
+class AdaptiveEnergyVAD:
+    """Interpretable energy-VAD baseline. Not a trained detector or denoiser."""
+    def __init__(self, *, initial_noise_floor_rms=0.005, noise_update_alpha=0.92,
+                 speech_enter_ratio=3.0, speech_exit_ratio=1.8, minimum_speech_rms=0.012):
+        if initial_noise_floor_rms <= 0 or minimum_speech_rms <= 0:
+            raise ValueError("RMS thresholds must be positive")
+        if not 0 <= noise_update_alpha < 1:
+            raise ValueError("noise_update_alpha must be in [0, 1)")
+        if speech_enter_ratio <= speech_exit_ratio or speech_exit_ratio < 1:
+            raise ValueError("speech enter ratio must exceed exit ratio >= 1")
+        self.noise_floor_rms = float(initial_noise_floor_rms)
+        self.noise_update_alpha = float(noise_update_alpha)
+        self.speech_enter_ratio = float(speech_enter_ratio)
+        self.speech_exit_ratio = float(speech_exit_ratio)
+        self.minimum_speech_rms = float(minimum_speech_rms)
+        self.speech_active = False
+
+    def process(self, samples):
+        x = _pcm_float(samples)
+        if x.ndim == 2:
+            x = x.mean(axis=1)
+        if x.ndim != 1 or not x.size or not np.isfinite(x).all():
+            raise ValueError("VAD requires non-empty finite mono or interleaved audio")
+        rms = float(np.sqrt(np.mean(x*x)))
+        previous = self.speech_active
+        ratio = rms / max(self.noise_floor_rms, 1e-9)
+        if not previous:
+            self.speech_active = rms >= self.minimum_speech_rms and ratio >= self.speech_enter_ratio
+        else:
+            self.speech_active = rms >= self.minimum_speech_rms * 0.65 and ratio >= self.speech_exit_ratio
+        transition = ("start" if self.speech_active and not previous else
+                      "stop" if previous and not self.speech_active else
+                      "continue" if self.speech_active else "noise")
+        if not self.speech_active and ratio <= self.speech_enter_ratio:
+            a = self.noise_update_alpha
+            self.noise_floor_rms = max(1e-5, a*self.noise_floor_rms + (1-a)*rms)
+        ratio = rms / max(self.noise_floor_rms, 1e-9)
+        return AIEVADDecision(self.speech_active, rms, self.noise_floor_rms, ratio, transition)
+
+
+@dataclass(frozen=True)
+class AIEProcessingTiming:
+    processing_duration_ns: int
+    capture_to_processing_start_ns: int | None
+    input_sample_count: int
+    sample_rate_hz: int
+    clock_domain: str | None
+
+
+def measure_aie_frontend(frontend, samples, *, first_sample=0, captured_at_ns=None, clock_domain=None):
+    """Measure CPU frontend duration; capture delay requires a host-monotonic timestamp."""
+    if captured_at_ns is not None and (captured_at_ns < 0 or clock_domain != "host-monotonic"):
+        raise ValueError("capture timestamp must be non-negative and explicitly host-monotonic")
+    capture_start = time.monotonic_ns()
+    start = time.perf_counter_ns()
+    result = frontend.transform(samples, first_sample=first_sample)
+    end = time.perf_counter_ns()
+    capture_delay = None if captured_at_ns is None else max(0, capture_start-captured_at_ns)
+    timing = AIEProcessingTiming(
+        end-start, capture_delay, int(np.asarray(samples).shape[0]),
+        frontend.config.sample_rate_hz, clock_domain,
+    )
+    return result, timing
