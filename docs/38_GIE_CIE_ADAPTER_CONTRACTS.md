@@ -7,7 +7,7 @@ This increment supplies concrete software contracts for gesture interaction (GIE
 Raw events carry event, stream and device IDs, a sequence, timestamp and clock domain, typed kind, optional coordinates/deltas and confidence. The model intentionally has no free-form raw-text field. Keyboard input uses normalized key-code identifiers rather than typed text.
 
 ## Time calibration
-ClockCalibration maps the source clock to a host-monotonic nanosecond estimate and carries uncertainty plus a validity range. Adapters reject mismatched domains, excessive clock uncertainty and timestamps outside calibration validity. The ingress bus uses a caller-provided watermark: event time t with uncertainty u is eligible only when t+u <= W. Events arriving behind the committed frontier are rejected explicitly.
+ClockCalibration applies a calibrated constant offset from the source clock to a host-monotonic nanosecond estimate and carries uncertainty plus a validity range. Adapters reject mismatched domains, excessive clock uncertainty and timestamps outside calibration validity. The ingress bus uses a caller-provided watermark: event time t with uncertainty u is eligible only when t+u <= W. Events arriving behind the committed frontier are rejected explicitly.
 
 ## Coordinates
 CoordinateTransform validates the homogeneous matrix, orthonormal rotation and determinant +1 before mapping points/vectors. Gesture coordinates can be transformed into a named target frame. Pointer/touch coordinates remain in an explicitly named screen:* frame unless a separate mapping is provided. Coordinate calibration version and positional uncertainty travel with the observation.
@@ -20,3 +20,7 @@ Ingress performs no model inference, rendering or OS action. This module does no
 
 ## Tests
 tests/test_interaction.py covers clock validity, coordinate transform validation, gesture normalization, key-code privacy, screen frames, duplicate and sequence diagnostics, watermark eligibility, late-event rejection, bounded queues/streams/replay and stream closure.
+
+
+## Clock mapping scope
+This reference calibration applies a constant offset and a validity interval; it does not estimate clock drift or affine scale. A production device adapter must update calibration or introduce an explicit drift term when the source clock rate differs materially from host monotonic time.

@@ -55,7 +55,7 @@ class IngressStatus(str, Enum):
 
 @dataclass(frozen=True)
 class ClockCalibration:
-    """Affine source-clock to host-monotonic map with uncertainty and validity."""
+    """Offset source-clock to host-monotonic map with uncertainty and validity."""
     source_clock_domain: str
     host_monotonic_offset_ns: int
     uncertainty_ns: int
@@ -330,7 +330,7 @@ class ConventionalInputAdapter(_BaseAdapter):
             raw.event_id, raw.stream_id, raw.device_id, raw.sequence, InteractionSource.CIE,
             raw.kind, event_time, self.clock.uncertainty_ns, self.clock.calibration_version,
             "screen-native-v1" if raw.coordinate_frame.startswith("screen:") else "not-applicable",
-            raw.coordinate_frame, 1.0, None, raw.key_code,
+            raw.coordinate_frame, raw.confidence, None, raw.key_code,
             raw.x, raw.y, raw.z, raw.dx, raw.dy, raw.pressure, None,
         )
         return AdapterResult(AdapterStatus.ACCEPTED, obs)

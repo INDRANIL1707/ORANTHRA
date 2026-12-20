@@ -170,3 +170,13 @@ def test_replay_history_is_bounded_and_close_releases_stream_state():
 def test_command_is_not_a_valid_input_kind():
     with pytest.raises(ValueError):
         InteractionKind("command")
+
+
+
+def test_conventional_input_preserves_caller_supplied_confidence():
+    adapter = ConventionalInputAdapter(clock(domain="host-monotonic", offset=0, uncertainty=10))
+    event = raw(domain="host-monotonic", kind=InteractionKind.POINTER_MOVE,
+                x=10, y=20, coordinate_frame="screen:primary", confidence=0.73)
+    result = adapter.adapt(event)
+    assert result.status is AdapterStatus.ACCEPTED
+    assert result.observation.confidence == pytest.approx(0.73)
