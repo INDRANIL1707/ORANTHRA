@@ -4,7 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import hashlib
+import json
 import math
+import threading
+from functools import wraps
 
 
 class AdmissionStatus(str, Enum):
@@ -163,13 +166,45 @@ class TransferRecord:
     last_error: str | None = None
 
 
+def _serialized(method):
+    @wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapper
+
+
+def _canonical_manifest_digest(manifest: TransferManifest) -> str:
+    body = {
+        "transfer_id": manifest.transfer_id,
+        "idempotency_key": manifest.idempotency_key,
+        "source_provider_id": manifest.source_provider_id,
+        "target_provider_id": manifest.target_provider_id,
+        "schema_version": manifest.schema_version,
+        "content_type": manifest.content_type,
+        "payload_size_bytes": manifest.payload_size_bytes,
+        "payload_sha256": manifest.payload_sha256,
+        "created_at_ns": manifest.created_at_ns,
+        "expires_at_ns": manifest.expires_at_ns,
+        "required_capabilities": sorted(manifest.required_capabilities),
+        "source_abi_major": manifest.source_abi_major,
+        "source_abi_minor": manifest.source_abi_minor,
+        "target_abi_major": manifest.target_abi_major,
+        "target_abi_minor": manifest.target_abi_minor,
+    }
+    encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 class TransferLedger:
     """In-memory idempotent transfer state machine; persist its events with the CFR journal."""
     def __init__(self) -> None:
         self.records: dict[str, TransferRecord] = {}
+        self._lock = threading.RLock()
 
+    @_serialized
     def prepare(self, manifest: TransferManifest) -> TransferRecord:
-        manifest_digest = hashlib.sha256(repr(manifest).encode("utf-8")).hexdigest()
+        manifest_digest = _canonical_manifest_digest(manifest)
         previous = self.records.get(manifest.idempotency_key)
         if previous is not None:
             if previous.manifest_sha256 != manifest_digest:
@@ -179,6 +214,7 @@ class TransferLedger:
         self.records[manifest.idempotency_key] = record
         return record
 
+    @_serialized
     def mark_sent(self, key: str) -> TransferRecord:
         record = self._get(key)
         if record.status not in {TransferStatus.PREPARED, TransferStatus.FAILED}:
@@ -189,6 +225,7 @@ class TransferLedger:
         self.records[key] = result
         return result
 
+    @_serialized
     def acknowledge(self, key: str) -> TransferRecord:
         record = self._get(key)
         if record.status is TransferStatus.ACKNOWLEDGED:
@@ -199,6 +236,7 @@ class TransferLedger:
         self.records[key] = result
         return result
 
+    @_serialized
     def fail(self, key: str, error: str) -> TransferRecord:
         record = self._get(key)
         if record.status is TransferStatus.ACKNOWLEDGED:

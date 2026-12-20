@@ -272,7 +272,7 @@ class DurableOutbox:
             raise KeyError(item_id)
         if item["status"] is not OutboxStatus.LEASED or item["lease_owner"] != owner:
             raise ValueError("worker does not own the active outbox lease")
-        if item["lease_until_ns"] is None or now_ns > item["lease_until_ns"]:
+        if item["lease_until_ns"] is None or now_ns >= item["lease_until_ns"]:
             raise ValueError("outbox lease expired; stale workers may not resolve it")
         retry_at = next_attempt_ns if next_attempt_ns is not None else now_ns
         if outcome is OutboxStatus.RETRYABLE and retry_at <= now_ns:

@@ -21,3 +21,7 @@ The `identity_verified` boolean is an input from the host trust adapter; this re
 
 ## Next work
 Add provider-side idempotency/reconciliation tests with a mock service; crash injection after every journal/outbox transition; process-level file locking; signed provider descriptors; persisted transfer-ledger events; trace-driven scheduler evaluations for starvation/fairness/p99 waiting; and platform adapter integration.
+
+
+## Consistency refinements
+Lease validity is half-open: a lease is expired when `now_ns >= lease_until_ns`, so stale workers cannot resolve at the exact reclaim boundary. Transfer manifest fingerprints use canonical JSON with sorted capability lists and the transfer ledger serializes its in-process state transitions with a re-entrant lock. Durable multi-process transfer state still needs to be emitted as CFR journal events; the ledger itself remains in-memory in this reference.

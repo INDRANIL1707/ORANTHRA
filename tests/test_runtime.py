@@ -84,3 +84,12 @@ def test_outbox_rejects_expired_worker_resolution_and_invalid_transitions(tmp_pa
         outbox.resolve(item_id=item.item_id, owner="a", outcome=OutboxStatus.SUCCEEDED, now_ns=4)
     with pytest.raises(ValueError):
         outbox.resolve(item_id=item.item_id, owner="a", outcome=OutboxStatus.PENDING, now_ns=2)
+
+
+
+def test_outbox_lease_expires_at_exact_deadline(tmp_path):
+    outbox = DurableOutbox(DurableJournal(tmp_path / "lease.jsonl"))
+    item = outbox.enqueue(idempotency_key="exact", provider_id="p", operation="op", payload={}, now_ns=0)
+    outbox.claim(owner="old-worker", now_ns=1, lease_duration_ns=5)
+    with pytest.raises(ValueError, match="expired"):
+        outbox.resolve(item_id=item.item_id, owner="old-worker", outcome=OutboxStatus.SUCCEEDED, now_ns=6)

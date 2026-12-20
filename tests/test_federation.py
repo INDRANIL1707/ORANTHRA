@@ -73,3 +73,13 @@ def test_transfer_ledger_rejects_same_idempotency_key_for_different_manifest():
     ledger.prepare(a)
     with pytest.raises(ValueError, match="different manifest"):
         ledger.prepare(b)
+
+
+
+def test_transfer_manifest_hash_is_canonical_for_capability_order():
+    import dataclasses
+    from oranthra.federation import _canonical_manifest_digest
+    payload=b"stable"
+    first=manifest(payload)
+    second=dataclasses.replace(first, required_capabilities=frozenset(reversed(sorted(first.required_capabilities))))
+    assert _canonical_manifest_digest(first) == _canonical_manifest_digest(second)
