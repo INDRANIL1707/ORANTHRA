@@ -17,7 +17,7 @@
     ]
   },
   "geometry": {
-    "period_nm": 400,
+    "period_nm": 300,
     "groove_depth_nm": 80,
     "duty_cycle": 0.5,
     "profile": "rectangular",
