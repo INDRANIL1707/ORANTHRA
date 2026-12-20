@@ -37,6 +37,8 @@ jobs:
           source_root="$(find source -mindepth 1 -maxdepth 1 -type d -print -quit)"
           test -n "$source_root"
           echo "ORANTHRA_SOURCE_ROOT=$GITHUB_WORKSPACE/$source_root" >> "$GITHUB_ENV"
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip numpy pytest
       - name: Compile and test optics contract
         working-directory: ${{ env.ORANTHRA_SOURCE_ROOT }}
         run: |
