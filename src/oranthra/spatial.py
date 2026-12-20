@@ -210,6 +210,25 @@ class WorldGazeObservation:
     quality: float
 
 
+    def __post_init__(self) -> None:
+        if not self.observation_id or not self.source_id or not self.coordinate_frame:
+            raise ValueError("observation ID, source ID and coordinate frame are required")
+        if not self.sensor_calibration_version or not self.transform_calibration_version:
+            raise ValueError("sensor and transform calibration versions are required")
+        if self.event_time_ns < 0 or self.timestamp_uncertainty_ns < 0:
+            raise ValueError("event time and timestamp uncertainty must be non-negative")
+        if not math.isfinite(self.angular_uncertainty_rad) or self.angular_uncertainty_rad <= 0:
+            raise ValueError("angular uncertainty must be finite and positive")
+        if not math.isfinite(self.quality) or not 0.0 <= self.quality <= 1.0:
+            raise ValueError("quality must be finite and in [0, 1]")
+        origin = _finite_vector(self.origin_m, 3, "origin_m")
+        direction = _unit(_finite_vector(self.direction, 3, "direction"), "direction")
+        covariance = _covariance(self.origin_covariance_3x3, 3, "origin_covariance_3x3")
+        object.__setattr__(self, "origin_m", tuple(float(v) for v in origin))
+        object.__setattr__(self, "direction", tuple(float(v) for v in direction))
+        object.__setattr__(self, "origin_covariance_3x3", tuple(tuple(float(v) for v in row) for row in covariance))
+
+
 class SpatialStatus(str, Enum):
     ACCEPTED = "accepted"
     INVALID_FRAME = "invalid_frame"

@@ -164,3 +164,16 @@ def test_gaze_zero_quality_cannot_be_the_only_evidence():
     fusion=GazeFusion()
     result=fusion.fuse([gaze("a","left",quality=0),gaze("b","right",quality=0)])
     assert result.status is GazeFusionStatus.INSUFFICIENT
+
+
+
+def test_world_gaze_observation_rejects_invalid_uncertainty_and_covariance():
+    with pytest.raises(ValueError):
+        WorldGazeObservation("x", "eye", 10, 2, "world", "eye-v1", "world-v1",
+                             (0, 0, 0), (0, 0, 1), cov3(), float("nan"), 0.9)
+    with pytest.raises(ValueError):
+        WorldGazeObservation("x", "eye", 10, 2, "world", "eye-v1", "world-v1",
+                             (0, 0, 0), (0, 0, 1), ((1,0,0),(0,-1,0),(0,0,1)), 0.01, 0.9)
+    with pytest.raises(ValueError):
+        WorldGazeObservation("x", "eye", 10, 2, "world", "eye-v1", "world-v1",
+                             (0, 0, 0), (0, 0, 0), cov3(), 0.01, 0.9)

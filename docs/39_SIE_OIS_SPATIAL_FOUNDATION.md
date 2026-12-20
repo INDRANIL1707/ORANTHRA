@@ -19,3 +19,7 @@ Run `python -m compileall -q src tests` and `PYTHONPATH=src python -m pytest -q 
 
 ## Limits / next work
 No real camera/IMU sensor or eye tracker is connected. This does not qualify as SLAM, calibrated gaze estimation or end-to-end response measurement. Next add calibrated camera/IMU extrinsic records, time-offset estimation with drift/error bounds, dropped-frame and relocalization tests, then evaluate on recorded or synthetic trajectories with labeled uncertainty and held-out sequences.
+
+
+## Output-contract validation
+World-frame gaze observations validate IDs, event-time uncertainty, normalized direction, finite positive angular uncertainty, quality range and positive-semidefinite origin covariance before fusion. The fuser therefore accepts the same bounded numeric domain whether an observation came from the in-process transformer or a serialized adapter boundary.
