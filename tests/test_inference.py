@@ -99,3 +99,25 @@ def test_evaluation_reports_coverage_selective_accuracy_brier_and_ece():
     curve = risk_coverage_curve(rows, thresholds=(0.5, 0.85, 0.95))
     assert curve[0]["coverage"] == pytest.approx(1.0)
     assert curve[-1]["coverage"] == pytest.approx(0.0)
+
+
+
+def test_iipe_minimum_support_requires_distinct_modalities():
+    same_modality = [
+        evidence("e1", "gesture", {"tap": 3.0, "swipe": 0.0}, source="hand-a"),
+        evidence("e2", "gesture", {"tap": 3.0, "swipe": 0.0}, source="hand-b"),
+    ]
+    result = infer_hypothesis(same_modality, IIPEConfig(minimum_modalities=2))
+    assert result.status is InferenceStatus.INSUFFICIENT_SUPPORT
+
+
+def test_iipe_combined_time_uncertainty_covers_all_evidence_intervals():
+    result = infer_hypothesis([
+        evidence("early", "gesture", {"tap": 3.0, "swipe": 0.0}, t=1_000_000, uncertainty=100, reliability=1.0),
+        evidence("late", "pointer", {"tap": 3.0, "swipe": 0.0}, t=8_000_000, uncertainty=200, reliability=0.1),
+    ])
+    assert result.event_time_ns is not None and result.timestamp_uncertainty_ns is not None
+    lower = result.event_time_ns - result.timestamp_uncertainty_ns
+    upper = result.event_time_ns + result.timestamp_uncertainty_ns
+    assert lower <= 1_000_000 - 100
+    assert upper >= 8_000_000 + 200

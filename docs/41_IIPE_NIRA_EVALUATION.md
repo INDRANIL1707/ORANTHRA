@@ -19,3 +19,7 @@ The greedy CTC decoder collapses repeated adjacent raw labels and removes blank 
 
 ## Limits / next experiments
 No training, data ingestion, multimodal encoder, participant-held-out run or real ASR corpus is included. Next steps are to pin dataset provenance/permissions, create subject-held-out splits, compare per-modality and late-fusion baselines, measure calibration/coverage risk on validation, lock the decision thresholds, then report final held-out metrics with confidence intervals. Do not use synthetic tests as evidence of real-world recognition accuracy.
+
+
+## Fusion edge-case corrections
+The minimum-support gate counts distinct modality names, not simply multiple sources from one modality. The reported fused event-time uncertainty is expanded around the reliability-weighted timestamp to cover the full earliest/latest uncertainty interval, rather than assuming the weighted timestamp is the interval midpoint.

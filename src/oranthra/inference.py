@@ -121,11 +121,12 @@ def infer_hypothesis(
     It does not commit or authorize the returned hypothesis.
     """
     items = tuple(evidence)
-    if len(items) < config.minimum_modalities:
+    distinct_modalities = {x.modality for x in items}
+    if len(items) < config.minimum_modalities or len(distinct_modalities) < config.minimum_modalities:
         return InferenceDecision(
             InferenceStatus.INSUFFICIENT_SUPPORT, None, (), 0.0, 0.0, 1.0,
-            None, None, tuple(sorted({x.modality for x in items})),
-            tuple(x.event_id for x in items), "not enough modality evidence",
+            None, None, tuple(sorted(distinct_modalities)),
+            tuple(x.event_id for x in items), "not enough distinct modality evidence",
         )
     event_ids = [x.event_id for x in items]
     source_modality = [(x.source_id, x.modality) for x in items]
@@ -180,10 +181,12 @@ def infer_hypothesis(
         status = InferenceStatus.ABSTAINED
         reason = "one or more confidence/margin/entropy gates failed"
     weighted_time = round(sum(x.reliability * x.event_time_ns for x in items) / weight_sum)
+    # Uncertainty must cover every contributing evidence interval around the weighted timestamp.
+    combined_uncertainty = max(weighted_time - earliest, latest - weighted_time)
     decision = InferenceDecision(
         status, top_label if status is InferenceStatus.ACCEPTED else None,
         tuple(RankedHypothesis(label, probability) for label, probability in ranked),
-        top_probability, margin, normalized_entropy, weighted_time, span // 2,
+        top_probability, margin, normalized_entropy, weighted_time, combined_uncertainty,
         tuple(sorted({x.modality for x in items})), tuple(event_ids), reason,
     )
     return decision
