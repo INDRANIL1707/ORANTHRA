@@ -17,3 +17,7 @@ The AIE tests cover existing packet assembly, explicit gaps, log-mel features, s
 
 ## Queue and metadata bounds
 The assembler now has separate per-stream and aggregate pending-packet limits, a total pending-sample budget, a maximum stream registry, and a bounded recent packet/sequence replay window. Atomic admission failures leave both queue and sample accounting unchanged. `close_stream` releases cursor/format and stream-associated replay state, and may be called only after pending packets have been drained. A reconnect should use a new stream identifier when the caller needs to distinguish an old epoch.
+
+
+## Aggregate buffering and replay metadata
+The sample assembler now bounds aggregate pending packets and samples across streams, not only the per-stream reorder queue. It also caps distinct active streams and keeps only a configured recent replay window. Admission under pressure is atomic. `close_stream` releases cursor, format and stream-associated replay state after buffered packets have been drained; callers should start a new stream identifier for a new device epoch when separation is required.

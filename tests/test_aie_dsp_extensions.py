@@ -3,8 +3,16 @@ import pytest
 
 from oranthra.aie import (
     AIEFeatureConfig, AIEFeatureFrontend, AdaptiveEnergyVAD,
+    AudioPacket, AudioPacketStatus, AudioSampleAssembler,
     StreamingLinearResampler, measure_aie_frontend,
 )
+
+
+def pkt(pid, seq, start, data, stream_id="mic"):
+    return AudioPacket(
+        pid, stream_id, seq, start, 16000,
+        np.asarray(data, dtype=np.int16), "host-monotonic", seq * 1000,
+    )
 
 
 def test_resampler_chunk_invariance_and_provenance():
