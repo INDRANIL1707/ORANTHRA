@@ -14,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Avoid depending on GitHub's ephemeral PR merge ref while it is being generated.
-          # The head commit is the exact source under test; the base is its parent on this branch.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Use the branch name: this repository exposes SHA-256-format object IDs,
+          # which checkout@v4 currently parses as ref names when passed as a raw SHA.
+          ref: agentic/v0.12.0-aie-dsp-completion
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
