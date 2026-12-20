@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "integration_branch": "agentic/v0.19.0-joined-integration-validation",
+  "base_branch": "development/v0.7.6-aie",
+  "base_commit": "fb3b8775780726e69d41d07853239e69bb9678cf5c1eb77507e354b034085f67",
+  "local_reference": {
+    "version": "0.12.0",
+    "zip_path": "/mnt/data/oranthra-platform-v0.12.0.zip",
+    "zip_sha256": "e674ec24bc952b8d04f28e50446f211f2c09d24aa98a6761fb721fceb536e1f9",
+    "bundle_path": "/mnt/data/oranthra-platform-v0.12.0.bundle",
+    "bundle_sha256": "7eca22537b2b8d08997199d99325c171ab3e1ee4855bf5dd6525d3ed3f4bc18c",
+    "bundle_commit": "5ee8ff19da42d7b2d9f9bb6cc47026cf75b8fb5",
+    "wheel_sha256": "d0a700a79fc485413077a3e0cc1ea49131877d1c4e78784f55d8fbd238634f1b",
+    "tests_passed": 176,
+    "validation": "compileall, package validator, dry-run demo, source SHA256SUMS, AIE smoke notebook, wheel build/install/import, fresh bundle clone pytest+validation"
+  },
+  "nodes": [
+    {
+      "label": "AIE DSP",
+      "branch": "agentic/v0.12.0-aie-dsp-completion",
+      "head": "aa9bbe605b91e6645c946efa9c717d0fc96bfe3ba6d2912d0e68f48135153672",
+      "tree": "4a00be8f697c7f5b67d5db71bc7421669840e9028f85395dcbf486b14b38d717",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/5",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50660569779",
+      "ci_status": "success"
+    },
+    {
+      "label": "GIE/CIE",
+      "branch": "agentic/v0.13.0-gie-cie-adapters",
+      "head": "91514b2ca9e66d63f1a2cd9aa9077abd14e1f382ecf646eb29f1b5ab5ddd4c7f",
+      "tree": "0be9971c993e3e13fee4b6a5accf7874163c49b121c81da49a5c4bf3b95b7edd",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/7",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50662599164",
+      "ci_status": "success"
+    },
+    {
+      "label": "SIE/OIS",
+      "branch": "agentic/v0.14.0-sie-ois-spatial-foundation",
+      "head": "fb312bd5316f01f6adbf8aa2c1e2a48c987029c07e925a56cc764bbf08def6b8",
+      "tree": "e01866db31577719a743819bc756d83343468047f7ededac0730de8f9f52478c",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/8",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50662991795",
+      "ci_status": "success"
+    },
+    {
+      "label": "ODE",
+      "branch": "agentic/v0.15.0-ode-grating-feasibility",
+      "head": "a269f659c06189e4932a4fab0f01da26b05674b11645ff0201709321157f801e",
+      "tree": "817cc3c725db5ebdaf31db9bd2e79f9c4ba2af0389763f5cb3ac0e39de17ec84",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/10",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50671700897",
+      "ci_status": "success"
+    },
+    {
+      "label": "IIPE/NIRA",
+      "branch": "agentic/v0.16.0-iipe-nira-evaluation",
+      "head": "b3526d870c4575f3dc7b58e9e2676262d8cac2d33b93cd28d5ab12d65e665f93",
+      "tree": "723ac0fe4e509c0a577f12ae3a90fbd9778ddf013ad283f7fbce6069e034b625",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/11",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50671972295",
+      "ci_status": "success"
+    },
+    {
+      "label": "CFR/KSOI/Federation",
+      "branch": "agentic/v0.17.0-cfr-ksoi-federation",
+      "head": "26f302ffcba31ad21f5334913a658bf34ed20112f7f2bf10df1b5a9ae66e065a",
+      "tree": "57e57c7ce766e4ef2d07c9b87d2415dffc052ce17293969a963f6e8475bb59ad",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/12",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50672257347",
+      "ci_status": "success"
+    },
+    {
+      "label": "RDC/INT",
+      "branch": "agentic/v0.18.0-rdc-int-conformance",
+      "head": "5cb0d12d184041061d02d7019ae57adfaf8af23b2d302fff67fcffa1fe2bfc1c",
+      "tree": "2b29de4825d3035140d41422ffe842cff249f29430ce5cc5fb589872032fcf0b",
+      "pr": "https://github.com/INDRANIL1707/ORANTHRA/pull/14",
+      "ci": "https://github.com/INDRANIL1707/ORANTHRA/actions/runs/50672494226",
+      "ci_status": "success"
+    }
+  ],
+  "known_gates": [
+    "No physical sensor/GPU integration or hardware latency result.",
+    "ODE solver version remains null; no real RCWA/FDTD result.",
+    "Local source has proprietary/research metadata while upstream LICENSE is Apache-2.0; owner decision needed.",
+    "Local v0.12.0 ancestry is separate from upstream; retain imported-source provenance."
+  ]
+}
