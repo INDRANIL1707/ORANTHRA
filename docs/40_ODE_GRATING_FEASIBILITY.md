@@ -18,3 +18,11 @@ This screen does **not** calculate diffraction efficiency, polarization response
 
 ## Next engineering step
 First establish an optical input manifest: wavelength band, index dispersion, grating period/profile/depth/duty cycle, substrate and cladding stack, input/output angle convention, polarization, aperture and eye-box constraints. Then compare scalar screening against an independently validated RCWA/coupled-wave model. Track model version, input provenance, output units and solver tolerances for each result.
+
+
+## Wave-optics input manifest and comparison interface
+The versioned `optics/input_manifest_v1.json` now makes the missing physical inputs explicit: dispersion samples for all materials, layer stack, grating profile/depth/duty cycle, incidence geometry, polarization, requested orders, aperture dimensions and solver convergence/energy tolerances. Its solver version is deliberately null because no RCWA/coupled-wave engine has been run; do not treat the bootstrap values as a selected or validated optical design.
+
+`optics_manifest.py` validates the input and computes a canonical SHA-256. Scalar screening cases can be derived from the same material-dispersion table. The external-result validator requires a pinned solver name/version, exact manifest digest, a complete wavelength × diffraction-order × reflection/transmission grid, angle propagation semantics, and an energy-conservation sum no greater than one plus tolerance. It reports the scalar-vs-solver propagation/angle comparison while treating solver efficiency as external-only data; the scalar model does not predict efficiency.
+
+Synthetic unit-test rows only exercise the adapter contract and are explicitly not RCWA results. A true comparison remains open until an installed, versioned solver produces real results for this manifest and convergence is demonstrated by increasing Fourier harmonics and tightening tolerances.

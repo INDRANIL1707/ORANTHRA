@@ -43,4 +43,4 @@ jobs:
         working-directory: ${{ env.ORANTHRA_SOURCE_ROOT }}
         run: |
           python -m compileall -q src tests
-          PYTHONPATH=src python -m pytest -q tests/test_optics.py tests/test_optics_notebook.py
+          PYTHONPATH=src python -m pytest -q tests/test_optics.py tests/test_optics_notebook.py tests/test_optics_manifest.py
