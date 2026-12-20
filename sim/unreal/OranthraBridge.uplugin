@@ -1,0 +1,16 @@
+{
+  "FileVersion": 3,
+  "Version": 2,
+  "VersionName": "0.2.0",
+  "FriendlyName": "ORANTHRA Telemetry Bridge",
+  "Description": "Experimental telemetry/pose trace bridge; no actuator control.",
+  "Category": "Simulation",
+  "CanContainContent": false,
+  "Modules": [
+    {
+      "Name": "OranthraBridge",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
