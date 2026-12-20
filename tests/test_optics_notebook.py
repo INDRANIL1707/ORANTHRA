@@ -1,0 +1,13 @@
+import json
+from pathlib import Path
+
+
+def test_ode_smoke_notebook_executes_all_code_cells():
+    root = Path.cwd()
+    notebook_path = root / "notebooks" / "07_ode_grating_feasibility.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    namespace = {}
+    for index, cell in enumerate(notebook["cells"]):
+        if cell["cell_type"] == "code":
+            code = "".join(cell["source"])
+            exec(compile(code, f"{notebook_path.name}:cell-{index}", "exec"), namespace)
