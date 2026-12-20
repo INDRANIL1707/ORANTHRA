@@ -13,6 +13,10 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Avoid depending on GitHub's ephemeral PR merge ref while it is being generated.
+          # The head commit is the exact source under test; the base is its parent on this branch.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
