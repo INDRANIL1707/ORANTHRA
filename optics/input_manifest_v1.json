@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "manifest_id": "ode-rcwa-input-bootstrap",
+  "description": "Input contract bootstrap; no solver was run and no efficiency/MTF result is supplied.",
+  "solver": {
+    "name": "rcwa",
+    "version": null,
+    "harmonic_order": 15,
+    "convergence_tolerance": 0.00001,
+    "energy_conservation_tolerance": 0.005
+  },
+  "spectrum": {
+    "wavelengths_nm": [
+      450,
+      532,
+      630
+    ]
+  },
+  "geometry": {
+    "period_nm": 300,
+    "groove_depth_nm": 80,
+    "duty_cycle": 0.5,
+    "profile": "rectangular",
+    "grating_axis": "x",
+    "incident_angle_deg": 0,
+    "azimuth_deg": 0,
+    "diffraction_orders": [
+      -1,
+      0,
+      1
+    ]
+  },
+  "polarization": {
+    "mode": "TE",
+    "azimuth_deg": 0
+  },
+  "media": {
+    "incident": "air",
+    "output": "core",
+    "core": "core",
+    "cladding": "cladding"
+  },
+  "materials": [
+    {
+      "id": "air",
+      "dispersion": [
+        {
+          "wavelength_nm": 400,
+          "n_real": 1,
+          "n_imag": 0
+        },
+        {
+          "wavelength_nm": 700,
+          "n_real": 1,
+          "n_imag": 0
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "dispersion": [
+        {
+          "wavelength_nm": 400,
+          "n_real": 1.81,
+          "n_imag": 0
+        },
+        {
+          "wavelength_nm": 550,
+          "n_real": 1.8,
+          "n_imag": 0
+        },
+        {
+          "wavelength_nm": 700,
+          "n_real": 1.79,
+          "n_imag": 0
+        }
+      ]
+    },
+    {
+      "id": "cladding",
+      "dispersion": [
+        {
+          "wavelength_nm": 400,
+          "n_real": 1.51,
+          "n_imag": 0
+        },
+        {
+          "wavelength_nm": 550,
+          "n_real": 1.5,
+          "n_imag": 0
+        },
+        {
+          "wavelength_nm": 700,
+          "n_real": 1.49,
+          "n_imag": 0
+        }
+      ]
+    }
+  ],
+  "stack": {
+    "layers": [
+      {
+        "name": "illustrative grating layer",
+        "thickness_nm": 500,
+        "material_id": "core"
+      }
+    ]
+  },
+  "aperture": {
+    "width_mm": 6,
+    "height_mm": 4,
+    "eye_box_width_mm": 10,
+    "eye_box_height_mm": 8
+  }
+}

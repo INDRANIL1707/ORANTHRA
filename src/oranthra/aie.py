@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from collections import OrderedDict
 import numpy as np
 
 
@@ -60,32 +61,93 @@ class AudioGap:
 
 
 class AudioSampleAssembler:
-    """Bounded packet reorderer; missing sample intervals remain explicit gaps."""
-    def __init__(self, max_pending_packets=128):
-        if max_pending_packets < 1:
-            raise ValueError("max_pending_packets must be positive")
-        self.limit = max_pending_packets
+    """Bounded packet reorderer; replay metadata and stream registry are bounded too.
+
+    `max_pending_packets` is per stream; the global pending packet/sample budgets
+    prevent aggregate growth across many streams. Replay detection is exact within
+    the recent history window. `close_stream` closes the identity epoch and releases
+    per-stream cursor/format state after pending packets have been drained.
+    """
+    def __init__(
+        self,
+        max_pending_packets=128,
+        *,
+        max_total_pending_packets=512,
+        max_pending_samples=1_048_576,
+        max_streams=64,
+        max_recent_packets=4096,
+    ):
+        limits = (max_pending_packets, max_total_pending_packets, max_pending_samples,
+                  max_streams, max_recent_packets)
+        if any(value < 1 for value in limits):
+            raise ValueError("all packet, sample, stream and history budgets must be positive")
+        self.limit = int(max_pending_packets)
+        self.max_total_pending_packets = int(max_total_pending_packets)
+        self.max_pending_samples = int(max_pending_samples)
+        self.max_streams = int(max_streams)
+        self.max_recent_packets = int(max_recent_packets)
         self.pending = {}
-        self.ids, self.sequences, self.cursor, self.formats = set(), set(), {}, {}
+        self.ids = OrderedDict()  # packet_id -> stream_id
+        self.sequences = OrderedDict()  # (stream_id, sequence) -> packet_id
+        self.cursor, self.formats = {}, {}
+        self._pending_packet_total = 0
+        self._pending_sample_total = 0
+
+    @property
+    def pending_packet_count(self):
+        return self._pending_packet_total
+
+    @property
+    def pending_sample_count(self):
+        return self._pending_sample_total
+
+    def _remember(self, packet):
+        self.ids[packet.packet_id] = packet.stream_id
+        self.ids.move_to_end(packet.packet_id)
+        key = (packet.stream_id, packet.sequence)
+        self.sequences[key] = packet.packet_id
+        self.sequences.move_to_end(key)
+        while len(self.ids) > self.max_recent_packets:
+            self.ids.popitem(last=False)
+        while len(self.sequences) > self.max_recent_packets:
+            self.sequences.popitem(last=False)
 
     def ingest(self, packet):
-        if packet.packet_id in self.ids or (packet.stream_id, packet.sequence) in self.sequences:
+        sequence_key = (packet.stream_id, packet.sequence)
+        if packet.packet_id in self.ids or sequence_key in self.sequences:
+            if packet.packet_id in self.ids:
+                self.ids.move_to_end(packet.packet_id)
+            if sequence_key in self.sequences:
+                self.sequences.move_to_end(sequence_key)
             return AudioPacketStatus.DUPLICATE
+
         fmt = self.formats.get(packet.stream_id)
         if fmt is not None and fmt != (packet.sample_rate_hz, packet.clock_domain):
             return AudioPacketStatus.INVALID
         cursor = self.cursor.get(packet.stream_id)
         if cursor is not None and packet.first_sample < cursor:
             return AudioPacketStatus.TOO_LATE
-        queue = self.pending.setdefault(packet.stream_id, [])
+
+        is_new_stream = packet.stream_id not in self.formats
+        if is_new_stream and len(self.formats) >= self.max_streams:
+            return AudioPacketStatus.BACKPRESSURE
+        queue = self.pending.get(packet.stream_id, [])
         if any(packet.first_sample < p.end_sample and p.first_sample < packet.end_sample for p in queue):
             return AudioPacketStatus.OVERLAP
+        sample_count = int(np.asarray(packet.samples).shape[0])
         if len(queue) >= self.limit:
             return AudioPacketStatus.BACKPRESSURE
+        if self._pending_packet_total >= self.max_total_pending_packets:
+            return AudioPacketStatus.BACKPRESSURE
+        if self._pending_sample_total + sample_count > self.max_pending_samples:
+            return AudioPacketStatus.BACKPRESSURE
+
+        queue = self.pending.setdefault(packet.stream_id, [])
         queue.append(packet)
         queue.sort(key=lambda p: (p.first_sample, p.sequence, p.packet_id))
-        self.ids.add(packet.packet_id)
-        self.sequences.add((packet.stream_id, packet.sequence))
+        self._pending_packet_total += 1
+        self._pending_sample_total += sample_count
+        self._remember(packet)
         self.formats[packet.stream_id] = (packet.sample_rate_hz, packet.clock_domain)
         return AudioPacketStatus.ACCEPTED
 
@@ -103,11 +165,31 @@ class AudioSampleAssembler:
                 out.append(AudioGap(stream_id, cursor, p.first_sample, p.sample_rate_hz))
                 cursor = p.first_sample
             queue.pop(0)
+            self._pending_packet_total -= 1
+            self._pending_sample_total -= int(np.asarray(p.samples).shape[0])
             x = _pcm_float(p.samples)
             out.append(AudioSegment(stream_id, p.first_sample, p.sample_rate_hz, x, p.clock_domain))
             cursor = p.end_sample
         self.cursor[stream_id] = cursor
         return out
+
+    def close_stream(self, stream_id):
+        """Release stream-specific state when no pending packet remains.
+
+        Closing ends the stream's replay identity epoch. Callers should use a new
+        stream_id for a reconnect whenever they need to distinguish old device data.
+        """
+        if self.pending.get(stream_id):
+            raise ValueError("cannot close stream with pending packets; drain or flush first")
+        self.pending.pop(stream_id, None)
+        self.cursor.pop(stream_id, None)
+        self.formats.pop(stream_id, None)
+        for packet_id, owner in list(self.ids.items()):
+            if owner == stream_id:
+                del self.ids[packet_id]
+        for key in list(self.sequences):
+            if key[0] == stream_id:
+                del self.sequences[key]
 
 
 def _pcm_float(samples):
@@ -311,3 +393,203 @@ class StreamingAIEFeatureFrontend:
         if obj.next_sample is not None and obj.next_sample < obj.pending_start + pending.size:
             raise ValueError("invalid sample cursor")
         return obj
+
+
+# Streaming DSP extensions (v0.12 reference): independent of intent inference.
+import time
+
+
+@dataclass(frozen=True)
+class AIEResamplingProvenance:
+    method: str
+    input_rate_hz: int
+    output_rate_hz: int
+    input_samples_total: int
+    output_samples_total: int
+    first_output_source_position: float | None
+    next_output_source_position: float
+    lookahead_samples: int
+    implementation_version: str = "linear-stream-v0.1"
+
+
+class StreamingLinearResampler:
+    """Stateful mono linear resampler with persistent phase and explicit edge policy.
+
+    Emits interpolated samples only when right-hand lookahead is available.
+    Flush emits the last endpoint only if the resampling grid lands on it.
+    This is a correctness baseline; production speech use needs a validated
+    anti-aliased resampler.
+    """
+    def __init__(self, input_rate_hz: int, output_rate_hz: int):
+        if not 1_000 <= input_rate_hz <= 384_000 or not 1_000 <= output_rate_hz <= 384_000:
+            raise ValueError("input/output rates must be in [1000, 384000]")
+        self.input_rate_hz, self.output_rate_hz = int(input_rate_hz), int(output_rate_hz)
+        self._step = self.input_rate_hz / self.output_rate_hz
+        self._buffer = np.empty(0, dtype=np.float64)
+        self._buffer_start = self._input_total = self._output_total = 0
+        self._next_pos = 0.0
+        self._first_output_pos = None
+        self._flushed = False
+
+    def process(self, samples):
+        if self._flushed:
+            raise RuntimeError("resampler cannot accept input after flush")
+        x = _pcm_float(samples)
+        if x.ndim != 1:
+            raise ValueError("resampler requires mono samples; mix channels upstream")
+        if not x.size:
+            return np.empty(0, dtype=np.float64)
+        self._buffer = np.concatenate((self._buffer, x))
+        self._input_total += int(x.size)
+        output = []
+        while self._next_pos < self._input_total - 1:
+            left_idx = int(np.floor(self._next_pos))
+            right_idx = left_idx + 1
+            left = self._buffer[left_idx - self._buffer_start]
+            right = self._buffer[right_idx - self._buffer_start]
+            fraction = self._next_pos - left_idx
+            output.append(left + (right-left) * fraction)
+            if self._first_output_pos is None:
+                self._first_output_pos = self._next_pos
+            self._output_total += 1
+            self._next_pos += self._step
+        self._discard_consumed_prefix()
+        return np.asarray(output, dtype=np.float64)
+
+    def _discard_consumed_prefix(self):
+        keep_from = max(self._buffer_start, int(np.floor(self._next_pos)))
+        discard = min(self._buffer.size, keep_from - self._buffer_start)
+        if discard:
+            self._buffer = self._buffer[discard:]
+            self._buffer_start += int(discard)
+
+    def flush(self):
+        if self._flushed:
+            return np.empty(0, dtype=np.float64)
+        output = []
+        last_idx = self._input_total - 1
+        if self._input_total and abs(self._next_pos-last_idx) < 1e-12:
+            offset = last_idx - self._buffer_start
+            if 0 <= offset < self._buffer.size:
+                output.append(float(self._buffer[offset]))
+                if self._first_output_pos is None:
+                    self._first_output_pos = self._next_pos
+                self._output_total += 1
+                self._next_pos += self._step
+        self._flushed = True
+        return np.asarray(output, dtype=np.float64)
+
+    @property
+    def provenance(self):
+        return AIEResamplingProvenance(
+            "linear interpolation with persistent source phase",
+            self.input_rate_hz, self.output_rate_hz,
+            self._input_total, self._output_total,
+            self._first_output_pos, self._next_pos,
+            1 if self.input_rate_hz != self.output_rate_hz else 0,
+        )
+
+    def snapshot(self):
+        return {
+            "version": "1.0", "input_rate_hz": self.input_rate_hz,
+            "output_rate_hz": self.output_rate_hz, "buffer": self._buffer.tolist(),
+            "buffer_start": self._buffer_start, "input_total": self._input_total,
+            "output_total": self._output_total, "next_pos": self._next_pos,
+            "first_output_pos": self._first_output_pos, "flushed": self._flushed,
+        }
+
+    @classmethod
+    def restore(cls, state):
+        if state.get("version") != "1.0":
+            raise ValueError("unsupported resampler snapshot")
+        obj = cls(state["input_rate_hz"], state["output_rate_hz"])
+        buf = np.asarray(state["buffer"], dtype=np.float64)
+        if buf.ndim != 1 or not np.isfinite(buf).all() or np.any(np.abs(buf) > 1):
+            raise ValueError("invalid resampler buffer")
+        obj._buffer = buf
+        obj._buffer_start = int(state["buffer_start"])
+        obj._input_total = int(state["input_total"])
+        obj._output_total = int(state["output_total"])
+        obj._next_pos = float(state["next_pos"])
+        obj._first_output_pos = state["first_output_pos"]
+        obj._flushed = bool(state["flushed"])
+        if obj._buffer_start < 0 or obj._input_total < obj._buffer_start + buf.size:
+            raise ValueError("invalid resampler counters")
+        if obj._output_total < 0 or obj._next_pos < 0 or not np.isfinite(obj._next_pos):
+            raise ValueError("invalid resampler phase")
+        return obj
+
+
+@dataclass(frozen=True)
+class AIEVADDecision:
+    speech_active: bool
+    rms: float
+    noise_floor_rms: float
+    speech_to_noise_ratio: float
+    transition: str
+    algorithm: str = "adaptive-energy-hysteresis-v0.1"
+
+
+class AdaptiveEnergyVAD:
+    """Interpretable energy-VAD baseline. Not a trained detector or denoiser."""
+    def __init__(self, *, initial_noise_floor_rms=0.005, noise_update_alpha=0.92,
+                 speech_enter_ratio=3.0, speech_exit_ratio=1.8, minimum_speech_rms=0.012):
+        if initial_noise_floor_rms <= 0 or minimum_speech_rms <= 0:
+            raise ValueError("RMS thresholds must be positive")
+        if not 0 <= noise_update_alpha < 1:
+            raise ValueError("noise_update_alpha must be in [0, 1)")
+        if speech_enter_ratio <= speech_exit_ratio or speech_exit_ratio < 1:
+            raise ValueError("speech enter ratio must exceed exit ratio >= 1")
+        self.noise_floor_rms = float(initial_noise_floor_rms)
+        self.noise_update_alpha = float(noise_update_alpha)
+        self.speech_enter_ratio = float(speech_enter_ratio)
+        self.speech_exit_ratio = float(speech_exit_ratio)
+        self.minimum_speech_rms = float(minimum_speech_rms)
+        self.speech_active = False
+
+    def process(self, samples):
+        x = _pcm_float(samples)
+        if x.ndim == 2:
+            x = x.mean(axis=1)
+        if x.ndim != 1 or not x.size or not np.isfinite(x).all():
+            raise ValueError("VAD requires non-empty finite mono or interleaved audio")
+        rms = float(np.sqrt(np.mean(x*x)))
+        previous = self.speech_active
+        ratio = rms / max(self.noise_floor_rms, 1e-9)
+        if not previous:
+            self.speech_active = rms >= self.minimum_speech_rms and ratio >= self.speech_enter_ratio
+        else:
+            self.speech_active = rms >= self.minimum_speech_rms * 0.65 and ratio >= self.speech_exit_ratio
+        transition = ("start" if self.speech_active and not previous else
+                      "stop" if previous and not self.speech_active else
+                      "continue" if self.speech_active else "noise")
+        if not self.speech_active and ratio <= self.speech_enter_ratio:
+            a = self.noise_update_alpha
+            self.noise_floor_rms = max(1e-5, a*self.noise_floor_rms + (1-a)*rms)
+        ratio = rms / max(self.noise_floor_rms, 1e-9)
+        return AIEVADDecision(self.speech_active, rms, self.noise_floor_rms, ratio, transition)
+
+
+@dataclass(frozen=True)
+class AIEProcessingTiming:
+    processing_duration_ns: int
+    capture_to_processing_start_ns: int | None
+    input_sample_count: int
+    sample_rate_hz: int
+    clock_domain: str | None
+
+
+def measure_aie_frontend(frontend, samples, *, first_sample=0, captured_at_ns=None, clock_domain=None):
+    """Measure CPU frontend duration; capture delay requires a host-monotonic timestamp."""
+    if captured_at_ns is not None and (captured_at_ns < 0 or clock_domain != "host-monotonic"):
+        raise ValueError("capture timestamp must be non-negative and explicitly host-monotonic")
+    capture_start = time.monotonic_ns()
+    start = time.perf_counter_ns()
+    result = frontend.transform(samples, first_sample=first_sample)
+    end = time.perf_counter_ns()
+    capture_delay = None if captured_at_ns is None else max(0, capture_start-captured_at_ns)
+    timing = AIEProcessingTiming(
+        end-start, capture_delay, int(np.asarray(samples).shape[0]),
+        frontend.config.sample_rate_hz, clock_domain,
+    )
+    return result, timing
