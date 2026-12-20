@@ -57,9 +57,8 @@ def test_streaming_chunk_invariance_and_snapshot():
     outputs.append(restored.flush())
     mel = np.concatenate([o.log_mel for o in outputs])
     assert np.allclose(mel, batch.log_mel, atol=1e-10)
-    with pytest.raises(ValueError):
-        StreamingAIEFeatureFrontend(cfg).push(x[:20], first_sample=5).log_mel
-        # Explicit non-contiguous chunk test below uses a fresh stream.
+    early = StreamingAIEFeatureFrontend(cfg).push(x[:20], first_sample=5)
+    assert early.log_mel.shape == (0, cfg.n_mels)  # wait for a complete analysis frame
     s = StreamingAIEFeatureFrontend(cfg)
     s.push(x[:20], first_sample=0)
     with pytest.raises(ValueError):

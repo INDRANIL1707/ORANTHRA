@@ -1,0 +1,8 @@
+fusion_case,observation_id,source_id,event_time_ns,timestamp_uncertainty_ns,coordinate_frame,sensor_calibration_version,transform_calibration_version,origin_x_m,origin_y_m,origin_z_m,direction_x,direction_y,direction_z,origin_variance_m2,angular_uncertainty_rad,quality
+consistent,gaze-l,eye-left,10000000,100000,world,eye-v2,eye-world-v1,0.000,0.000,0.000,0.000,0.000,1.000,0.0001,0.0087266463,0.95
+consistent,gaze-r,eye-right,11000000,100000,world,eye-v5,eye-world-v1,0.012,0.001,0.000,0.006,0.000,1.000,0.0002,0.0174532925,0.80
+consistent,gaze-center,eye-center,10500000,120000,world,eye-v1,eye-world-v1,-0.004,0.002,0.001,-0.004,0.001,1.000,0.00015,0.0122173048,0.90
+conflict,gaze-forward,eye-left,20000000,100000,world,eye-v2,eye-world-v1,0.000,0.000,0.000,0.000,0.000,1.000,0.0001,0.0100000000,0.90
+conflict,gaze-side,eye-right,20100000,100000,world,eye-v5,eye-world-v1,0.010,0.000,0.000,1.000,0.000,0.000,0.0001,0.0100000000,0.90
+temporal,gaze-old,eye-left,1000000,1000,world,eye-v2,eye-world-v1,0.000,0.000,0.000,0.000,0.000,1.000,0.0001,0.0100000000,0.90
+temporal,gaze-new,eye-right,50000000,1000,world,eye-v5,eye-world-v1,0.010,0.000,0.000,0.001,0.000,1.000,0.0001,0.0100000000,0.90
