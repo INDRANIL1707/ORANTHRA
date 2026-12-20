@@ -23,3 +23,7 @@ No real camera/IMU sensor or eye tracker is connected. This does not qualify as 
 
 ## Output-contract validation
 World-frame gaze observations validate IDs, event-time uncertainty, normalized direction, finite positive angular uncertainty, quality range and positive-semidefinite origin covariance before fusion. The fuser therefore accepts the same bounded numeric domain whether an observation came from the in-process transformer or a serialized adapter boundary.
+
+
+## Reproducible notebook and synthetic trace
+`notebooks/06_sie_ois_spatial_smoke.ipynb` loads `datasets/synthetic_sie_ois_gaze.csv`, demonstrates covariance-aware point mapping, fuses the temporally compatible gaze group and separately demonstrates direction-conflict and temporal-mismatch outcomes. The fixture is artificial and does not contain eye-tracker or participant measurements. CI executes the notebook code cells as part of the conformance test.
