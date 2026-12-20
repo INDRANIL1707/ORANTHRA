@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from collections import OrderedDict
 import numpy as np
 
 
@@ -60,32 +61,93 @@ class AudioGap:
 
 
 class AudioSampleAssembler:
-    """Bounded packet reorderer; missing sample intervals remain explicit gaps."""
-    def __init__(self, max_pending_packets=128):
-        if max_pending_packets < 1:
-            raise ValueError("max_pending_packets must be positive")
-        self.limit = max_pending_packets
+    """Bounded packet reorderer; replay metadata and stream registry are bounded too.
+
+    `max_pending_packets` is per stream; the global pending packet/sample budgets
+    prevent aggregate growth across many streams. Replay detection is exact within
+    the recent history window. `close_stream` closes the identity epoch and releases
+    per-stream cursor/format state after pending packets have been drained.
+    """
+    def __init__(
+        self,
+        max_pending_packets=128,
+        *,
+        max_total_pending_packets=512,
+        max_pending_samples=1_048_576,
+        max_streams=64,
+        max_recent_packets=4096,
+    ):
+        limits = (max_pending_packets, max_total_pending_packets, max_pending_samples,
+                  max_streams, max_recent_packets)
+        if any(value < 1 for value in limits):
+            raise ValueError("all packet, sample, stream and history budgets must be positive")
+        self.limit = int(max_pending_packets)
+        self.max_total_pending_packets = int(max_total_pending_packets)
+        self.max_pending_samples = int(max_pending_samples)
+        self.max_streams = int(max_streams)
+        self.max_recent_packets = int(max_recent_packets)
         self.pending = {}
-        self.ids, self.sequences, self.cursor, self.formats = set(), set(), {}, {}
+        self.ids = OrderedDict()  # packet_id -> stream_id
+        self.sequences = OrderedDict()  # (stream_id, sequence) -> packet_id
+        self.cursor, self.formats = {}, {}
+        self._pending_packet_total = 0
+        self._pending_sample_total = 0
+
+    @property
+    def pending_packet_count(self):
+        return self._pending_packet_total
+
+    @property
+    def pending_sample_count(self):
+        return self._pending_sample_total
+
+    def _remember(self, packet):
+        self.ids[packet.packet_id] = packet.stream_id
+        self.ids.move_to_end(packet.packet_id)
+        key = (packet.stream_id, packet.sequence)
+        self.sequences[key] = packet.packet_id
+        self.sequences.move_to_end(key)
+        while len(self.ids) > self.max_recent_packets:
+            self.ids.popitem(last=False)
+        while len(self.sequences) > self.max_recent_packets:
+            self.sequences.popitem(last=False)
 
     def ingest(self, packet):
-        if packet.packet_id in self.ids or (packet.stream_id, packet.sequence) in self.sequences:
+        sequence_key = (packet.stream_id, packet.sequence)
+        if packet.packet_id in self.ids or sequence_key in self.sequences:
+            if packet.packet_id in self.ids:
+                self.ids.move_to_end(packet.packet_id)
+            if sequence_key in self.sequences:
+                self.sequences.move_to_end(sequence_key)
             return AudioPacketStatus.DUPLICATE
+
         fmt = self.formats.get(packet.stream_id)
         if fmt is not None and fmt != (packet.sample_rate_hz, packet.clock_domain):
             return AudioPacketStatus.INVALID
         cursor = self.cursor.get(packet.stream_id)
         if cursor is not None and packet.first_sample < cursor:
             return AudioPacketStatus.TOO_LATE
-        queue = self.pending.setdefault(packet.stream_id, [])
+
+        is_new_stream = packet.stream_id not in self.formats
+        if is_new_stream and len(self.formats) >= self.max_streams:
+            return AudioPacketStatus.BACKPRESSURE
+        queue = self.pending.get(packet.stream_id, [])
         if any(packet.first_sample < p.end_sample and p.first_sample < packet.end_sample for p in queue):
             return AudioPacketStatus.OVERLAP
+        sample_count = int(np.asarray(packet.samples).shape[0])
         if len(queue) >= self.limit:
             return AudioPacketStatus.BACKPRESSURE
+        if self._pending_packet_total >= self.max_total_pending_packets:
+            return AudioPacketStatus.BACKPRESSURE
+        if self._pending_sample_total + sample_count > self.max_pending_samples:
+            return AudioPacketStatus.BACKPRESSURE
+
+        queue = self.pending.setdefault(packet.stream_id, [])
         queue.append(packet)
         queue.sort(key=lambda p: (p.first_sample, p.sequence, p.packet_id))
-        self.ids.add(packet.packet_id)
-        self.sequences.add((packet.stream_id, packet.sequence))
+        self._pending_packet_total += 1
+        self._pending_sample_total += sample_count
+        self._remember(packet)
         self.formats[packet.stream_id] = (packet.sample_rate_hz, packet.clock_domain)
         return AudioPacketStatus.ACCEPTED
 
@@ -103,11 +165,31 @@ class AudioSampleAssembler:
                 out.append(AudioGap(stream_id, cursor, p.first_sample, p.sample_rate_hz))
                 cursor = p.first_sample
             queue.pop(0)
+            self._pending_packet_total -= 1
+            self._pending_sample_total -= int(np.asarray(p.samples).shape[0])
             x = _pcm_float(p.samples)
             out.append(AudioSegment(stream_id, p.first_sample, p.sample_rate_hz, x, p.clock_domain))
             cursor = p.end_sample
         self.cursor[stream_id] = cursor
         return out
+
+    def close_stream(self, stream_id):
+        """Release stream-specific state when no pending packet remains.
+
+        Closing ends the stream's replay identity epoch. Callers should use a new
+        stream_id for a reconnect whenever they need to distinguish old device data.
+        """
+        if self.pending.get(stream_id):
+            raise ValueError("cannot close stream with pending packets; drain or flush first")
+        self.pending.pop(stream_id, None)
+        self.cursor.pop(stream_id, None)
+        self.formats.pop(stream_id, None)
+        for packet_id, owner in list(self.ids.items()):
+            if owner == stream_id:
+                del self.ids[packet_id]
+        for key in list(self.sequences):
+            if key[0] == stream_id:
+                del self.sequences[key]
 
 
 def _pcm_float(samples):

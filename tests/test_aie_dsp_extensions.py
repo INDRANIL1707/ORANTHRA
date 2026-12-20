@@ -73,3 +73,36 @@ def test_timing_hook_separates_cpu_duration_from_capture_latency():
     assert timing.capture_to_processing_start_ns is None
     with pytest.raises(ValueError):
         measure_aie_frontend(frontend, x, captured_at_ns=1, clock_domain="device-clock")
+
+
+def test_assembler_global_sample_packet_and_stream_budgets():
+    a = AudioSampleAssembler(max_pending_packets=4, max_total_pending_packets=2,
+                             max_pending_samples=5, max_streams=2, max_recent_packets=4)
+    assert a.ingest(pkt("m0", 0, 0, [0, 1, 2])) == AudioPacketStatus.ACCEPTED
+    assert a.ingest(pkt("m1", 1, 5, [5, 6])) == AudioPacketStatus.ACCEPTED
+    assert a.pending_packet_count == 2 and a.pending_sample_count == 5
+    assert a.ingest(pkt("m2", 2, 8, [8])) == AudioPacketStatus.BACKPRESSURE
+    # Rejection is atomic: neither packet nor sample accounting changes.
+    assert a.pending_packet_count == 2 and a.pending_sample_count == 5
+
+    b = AudioSampleAssembler(max_pending_packets=4, max_total_pending_packets=10,
+                             max_pending_samples=20, max_streams=2, max_recent_packets=4)
+    assert b.ingest(pkt("one", 0, 0, [0])) == AudioPacketStatus.ACCEPTED
+    assert b.ingest(AudioPacket("two", "second", 0, 0, 16000, np.array([1], dtype=np.int16),
+                               "host-monotonic", 1)) == AudioPacketStatus.ACCEPTED
+    assert b.ingest(AudioPacket("three", "third", 0, 0, 16000, np.array([2], dtype=np.int16),
+                               "host-monotonic", 2)) == AudioPacketStatus.BACKPRESSURE
+
+
+def test_assembler_replay_history_is_bounded_and_close_releases_stream_state():
+    a = AudioSampleAssembler(max_pending_packets=4, max_total_pending_packets=8,
+                             max_pending_samples=64, max_streams=1, max_recent_packets=2)
+    for sequence in range(5):
+        p = pkt(f"id-{sequence}", sequence, sequence * 2, [sequence, sequence + 1])
+        assert a.ingest(p) == AudioPacketStatus.ACCEPTED
+        assert len(a.drain("mic")) == 1
+        assert len(a.ids) <= 2 and len(a.sequences) <= 2
+    a.close_stream("mic")
+    assert "mic" not in a.cursor and "mic" not in a.formats and "mic" not in a.pending
+    # Reopening the same ID is a new epoch after explicit close.
+    assert a.ingest(pkt("id-new", 0, 0, [0, 1])) == AudioPacketStatus.ACCEPTED

@@ -13,3 +13,7 @@ A resampler emits interpolated samples only when required lookahead exists. Flus
 
 ## Acceptance
 The AIE tests cover existing packet assembly, explicit gaps, log-mel features, streaming snapshots, resampler chunk invariance and resume, invalid samples, VAD hysteresis, and the timing clock-domain guard. GitHub Actions runs the tests on Python 3.10–3.13.
+
+
+## Queue and metadata bounds
+The assembler now has separate per-stream and aggregate pending-packet limits, a total pending-sample budget, a maximum stream registry, and a bounded recent packet/sequence replay window. Atomic admission failures leave both queue and sample accounting unchanged. `close_stream` releases cursor/format and stream-associated replay state, and may be called only after pending packets have been drained. A reconnect should use a new stream identifier when the caller needs to distinguish an old epoch.
