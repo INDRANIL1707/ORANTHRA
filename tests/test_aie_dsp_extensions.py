@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+import oranthra.aie as aie_module
+
 from oranthra.aie import (
     AIEFeatureConfig, AIEFeatureFrontend, AdaptiveEnergyVAD,
     AudioPacket, AudioPacketStatus, AudioSampleAssembler,
@@ -114,3 +116,19 @@ def test_assembler_replay_history_is_bounded_and_close_releases_stream_state():
     assert "mic" not in a.cursor and "mic" not in a.formats and "mic" not in a.pending
     # Reopening the same ID is a new epoch after explicit close.
     assert a.ingest(pkt("id-new", 0, 0, [0, 1])) == AudioPacketStatus.ACCEPTED
+
+
+
+def test_capture_to_start_uses_host_monotonic_capture_boundary(monkeypatch):
+    config = AIEFeatureConfig(frame_length=64, hop_length=16, n_fft=64, n_mels=12,
+                              sample_rate_hz=16000, f_min_hz=0)
+    frontend = AIEFeatureFrontend(config)
+    monotonic_values = iter([1000])
+    perf_values = iter([2000, 2500])
+    monkeypatch.setattr(aie_module.time, "monotonic_ns", lambda: next(monotonic_values))
+    monkeypatch.setattr(aie_module.time, "perf_counter_ns", lambda: next(perf_values))
+    _, timing = measure_aie_frontend(
+        frontend, np.zeros(96), captured_at_ns=500, clock_domain="host-monotonic"
+    )
+    assert timing.capture_to_processing_start_ns == 500
+    assert timing.processing_duration_ns == 500
