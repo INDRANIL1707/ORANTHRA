@@ -1,0 +1,39 @@
+flowchart TB
+  subgraph A["NODE A — EYEWEAR"]
+    OPT["H2 Optical Engine"]
+    VIS["H3 Vision / Eye Tracking / IMU"]
+    AUD["H4 Audio / Gesture / Haptics"]
+    EDGE["Local Sensor Hub + Visual Stabilization"]
+    OPT <--> EDGE
+    VIS --> EDGE
+    AUD <--> EDGE
+  end
+  subgraph B["NODE B — BODY-WORN"]
+    EEG["EEG / EOG Acquisition"]
+    EMG["sEMG Acquisition"]
+    NAE["H1 NAE: AFE / ADC / Quality / Clock"]
+    EEG --> NAE
+    EMG --> NAE
+  end
+  subgraph C["NODE C — COMPUTE RESERVOIR"]
+    IPP["H5 IPP: Stream / Time / DMA / Association"]
+    HC["H6 CPU / GPU / NPU / DSP"]
+    MODEL["RT-JEPA / WSM / Compact Intent Models"]
+    SAFE["H8 Trusted Policy / Authorization"]
+    IPP <--> HC
+    HC --> MODEL
+    MODEL --> IPP
+    IPP --> SAFE
+  end
+  subgraph D["NODE D — EXTERNAL DEVICE FABRIC"]
+    DEV["Phone / PC / Workstation / Peripherals"]
+  end
+  EDGE <-->|OCSF| IPP
+  NAE <-->|OCSF| IPP
+  SAFE <-->|Authenticated adapters| DEV
+  classDef optical fill:#dbeafe,stroke:#2563eb,color:#0f172a
+  classDef neural fill:#fce7f3,stroke:#db2777,color:#111827
+  classDef compute fill:#dcfce7,stroke:#16a34a,color:#052e16
+  class OPT optical
+  class EEG,EMG,NAE neural
+  class IPP,HC,MODEL,SAFE compute

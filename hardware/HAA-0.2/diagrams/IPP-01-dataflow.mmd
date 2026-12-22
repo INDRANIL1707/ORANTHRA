@@ -1,0 +1,14 @@
+flowchart LR
+  ING["Multi-stream Ingress"] --> VAL["Validate Descriptor / Version / Length"]
+  VAL --> TS["Capture Time + Clock Mapping"]
+  TS --> DMA["DMA + Bounded Rings"]
+  DMA --> DSP["DSP / Vector / Feature Graph"]
+  DSP --> ASSOC["Temporal Association + Quality"]
+  ASSOC --> BUF["Temporal State Windows"]
+  BUF --> SCHED["Deadline / Privacy / Power Scheduler"]
+  SCHED --> ACC["CPU / DSP / NPU / GPU / Remote Adapter"]
+  ACC --> OUT["Typed Feature / Prediction / Completion"]
+  OUT --> POLICY["Policy Boundary"]
+  SAFE["Local Visual Stabilization"] -. isolated deadline lane .-> DISP["Optical Compositor"]
+  style SAFE fill:#dcfce7,stroke:#16a34a
+  style POLICY fill:#fef3c7,stroke:#d97706

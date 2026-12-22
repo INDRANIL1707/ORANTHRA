@@ -1,0 +1,23 @@
+flowchart TB
+  subgraph ACQ["NEURAL ACQUISITION — PHYSICAL"]
+    E["Electrodes / Skin Interface"]
+    P["Protection + Reference / Bias"]
+    AFE["Low-Noise AFE + Anti-alias"]
+    ADC["Simultaneous ADC + DRDY"]
+    MCU["Local MCU / Timestamp / DMA"]
+    Q["Contact, Saturation, Gap, Quality"]
+    E --> P --> AFE --> ADC --> MCU --> Q
+  end
+  subgraph BCI["BCI ENGINE — INFERENCE / FEEDBACK"]
+    ART["Artifact Covariates: EOG / EMG / IMU"]
+    ENC["Modality Encoders + Temporal Model"]
+    FUSE["Context / Gaze / Voice / Vision Fusion"]
+    POST["Calibrated Posterior + NONE / ABSTAIN"]
+    FEED["Feedback / Calibration / User Correction"]
+    ART --> ENC
+    ENC --> FUSE --> POST --> FEED
+    FEED --> ENC
+  end
+  Q --> ART
+  POST --> HYP["Typed IntentHypothesis"]
+  HYP --> POL["Independent Policy / Authorization"]

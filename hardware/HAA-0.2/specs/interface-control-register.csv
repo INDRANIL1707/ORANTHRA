@@ -1,0 +1,15 @@
+interface_id,producer,consumer,physical_link,candidate_payload,clock_source,criticality,loss_policy,open_decision
+ICD-001,World camera,ISP,MIPI CSI-2,Demosaiced/raw frames or sensor packets,Exposure timestamp,Visual-lane critical,Drop expired frames only,Sensor and SoC lane/rate selection
+ICD-002,Eye camera,Eye tracker/ISP,MIPI CSI-2,IR eye frames,Exposure timestamp,High,Drop expired frames; mark tracking gap,IR illumination wavelength/eye-safety evaluation
+ICD-003,IMU,Sensor hub,I3C or SPI,Sample bursts/FIFO,Sensor clock plus capture latch,High,Gap accounting required,Sensor FIFO and interrupt behaviour
+ICD-004,EEG/EOG AFE,Neural MCU,SPI plus DRDY,ADC samples and status,AFE DRDY or synchronous timer,High for data integrity,No silent drop; invalidate window,AFE part/channel count/clock
+ICD-005,sEMG AFE,EMG MCU,SPI plus DRDY,ADC samples and status,AFE DRDY or synchronous timer,High for data integrity,No silent drop; invalidate window,Separate analog gain/filter design
+ICD-006,Microphones,Audio DSP,PDM/I2S/TDM/SoundWire,PCM/PDM samples,Audio bit/frame clock,Task dependent,Bounded audio buffer and gap flags,Mic count/codec/SoundWire support
+ICD-007,Sensor hub,IPP/CPU,SoC NoC/AXI4,DMA buffer descriptors,SoC clock domain,High,Explicit overflow/ownership semantics,SoC selected architecture
+ICD-008,IPP,DSP/NPU,Shared memory/DMA/AXI-Stream,Feature tensors and job descriptors,Accelerator/SoC clocks,Task dependent,Bounded queue and deadlines,Accelerator interface
+ICD-009,Display controller,Microdisplay,DSI-2 or vendor bridge,Video/command stream,Panel clock/VSync,Hard visual deadline,Reject stale frame; safe blank/fallback,Panel interface and refresh modes
+ICD-010,Eye-tracking subsystem,Optical controller,Local GPIO/I3C/SoC link,Gaze/pupil estimate and validity,Local timestamp map,High for calibration; laser use excluded,Tracking-loss event; safe display mode,No laser in first prototype
+ICD-011,Eyewear,Compute reservoir,Wi-Fi,Compressed vision/features/inference jobs,Independent clock exchange,Variable,Deadline-aware and privacy-constrained,Radio generation/antenna/body detuning
+ICD-012,Neural module,Compute reservoir,BLE for control; local high-rate storage,Status/features and explicit windows,Local capture time plus mapping,Medium,No raw streaming unless justified,Use BLE only after measured throughput/energy
+ICD-013,Compute reservoir,Workstation,USB4 or Ethernet,Bulk compute/trace/dock,Link/host time mapping,Best-effort for bulk,Reconnect and resume; no stale action replay,Port/cable/host support
+ICD-014,Device fabric,Policy controller,Authenticated logical RPC,Capability registration and action requests,OCSF reference time,Security critical,Reject unauthenticated/expired commands,Capability schema/keys and trust roots

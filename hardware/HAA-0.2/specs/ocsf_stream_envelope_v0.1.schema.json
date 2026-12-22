@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.example/specs/ocsf-stream-envelope-0.1.schema.json",
+  "title": "ORANTHRA OCSF Stream Envelope v0.1",
+  "description": "Draft logical JSON envelope for sensor streams and derived observations. Binary ABI, signature format and buffer ownership remain to be specified.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "device_id", "stream_id", "modality", "sequence", "capture_time", "quality", "payload_descriptor"],
+  "properties": {
+    "schema": {"const": "oranthra.ocsf.stream/0.1"},
+    "device_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "stream_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "modality": {"enum": ["eeg", "eog", "semg", "gaze", "imu", "camera", "audio", "haptic", "display", "derived_feature", "intent_hypothesis", "telemetry"]},
+    "sequence": {"type": "integer", "minimum": 0},
+    "capture_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticks", "clock_domain", "clock_epoch", "uncertainty_ns"],
+      "properties": {
+        "ticks": {"type": "integer", "minimum": 0},
+        "clock_domain": {"type": "string", "minLength": 1},
+        "clock_epoch": {"type": "integer", "minimum": 0},
+        "uncertainty_ns": {"type": "integer", "minimum": 0},
+        "reference_time_ns": {"type": "integer", "minimum": 0}
+      }
+    },
+    "calibration_revision": {"type": ["string", "integer", "null"]},
+    "firmware_revision": {"type": ["string", "null"]},
+    "format": {"type": "string", "maxLength": 128},
+    "sample_rate_hz": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "channel_count": {"type": ["integer", "null"], "minimum": 1},
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "flags"],
+      "properties": {
+        "state": {"enum": ["valid", "degraded", "invalid", "unknown"]},
+        "flags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+      }
+    },
+    "deadline_ns": {"type": ["integer", "null"], "minimum": 0},
+    "valid_until_ns": {"type": ["integer", "null"], "minimum": 0},
+    "payload_descriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transport", "encoding"],
+      "properties": {
+        "transport": {"enum": ["inline", "shared_memory", "dma_buffer", "external_uri"]},
+        "encoding": {"type": "string", "minLength": 1},
+        "byte_length": {"type": ["integer", "null"], "minimum": 0},
+        "buffer_ref": {"type": ["string", "null"]},
+        "checksum": {"type": ["string", "null"]}
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "authenticated_device": {"type": "boolean"},
+        "key_epoch": {"type": ["integer", "null"], "minimum": 0},
+        "integrity_tag": {"type": ["string", "null"]}
+      }
+    }
+  }
+}
