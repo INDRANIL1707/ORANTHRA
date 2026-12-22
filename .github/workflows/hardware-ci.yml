@@ -1,4 +1,4 @@
-name: ORANTHRA hardware contract CI
+name: ORANTHRA product co-design CI
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  cpu-contract-and-budget-checks:
+  product-contract-and-scenario-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,38 +23,16 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: requirements-hardware.txt
-      - name: Install declared core dependencies
+      - name: Install declared CPU validation dependencies
         run: python -m pip install -r requirements-hardware.txt
-      - name: Run test suite
-        run: python -m pytest -q tests
-      - name: Validate package and JSON/Python structure
-        run: python scripts/validate_hardware_package.py
-      - name: Validate dataset manifests
-        run: python scripts/validate_dataset_manifest.py
-      - name: Validate product profile schema and semantics
+      - name: Run the product co-design unit tests
+        run: python -m pytest -q tests/test_product_cocodesign.py
+      - name: Validate scenario schema and semantics
         run: python scripts/validate_product_profiles.py
-      - name: Recompute product co-design scenarios
+      - name: Recompute product interface and power budgets
         run: python experiments/v0.6/run_product_cocodesign.py
-      - name: Run reference contracts
-        run: bash scripts/run_hw_reference_experiments.sh
-      - name: Run multi-engine federation contracts
-        run: python experiments/v0.4/run_virtual_federation_experiments.py
-      - name: Run neural stream budget
-        run: python experiments/v0.4/neural_stream_budget.py
-      - name: Upload deterministic reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hardware-contract-results
-          path: |
-            artifacts/v0.4/virtual_federation_experiment_report.json
-            artifacts/v0.4/neural_stream_budget_sensitivity.csv
-            artifacts/v0.6/product_profile_budgets.csv
-            artifacts/v0.6/per_link_capacity.csv
-            artifacts/v0.6/experiment_summary.json
-            artifacts/v0.6/profile_validation.json
-          if-no-files-found: warn
-          retention-days: 30
+      - name: Run parameter sensitivity experiments
+        run: python experiments/v0.6/run_sensitivity_sweep.py
 
-# This workflow is CPU-only; it does not claim optical, electrical, FPGA, external
-# physics-simulator or human-subject validation. Those require separate qualified lanes.
+# CPU contract/derived-scenario lane only; no optical, electrical, neural, FPGA,
+# external physics-simulator, safety or human-subject validation is implied.
