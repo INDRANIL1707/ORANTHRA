@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:rdc:rhwcc-bridge-snapshot:1.0",
+  "title": "RHWCC to RDC reference-only bridge snapshot v1.0",
+  "description": "A typed map of references and epochs. It is not a physical-state attestation and carries no raw modality payloads.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "snapshot_id", "created_at_ns", "event_time_ns",
+    "event_time_uncertainty_ns", "clock_domain", "rhwcc_component_refs",
+    "rdc_state_refs", "constitution_digest", "organisation_epoch",
+    "calibration_epoch", "source_state_sha256"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "snapshot_id": {"type": "string", "minLength": 1},
+    "created_at_ns": {"type": "integer", "minimum": 0},
+    "event_time_ns": {"type": "integer", "minimum": 0},
+    "event_time_uncertainty_ns": {"type": "integer", "minimum": 0},
+    "clock_domain": {"type": "string", "minLength": 1},
+    "rhwcc_component_refs": {
+      "type": "object", "additionalProperties": false,
+      "required": ["body", "world", "task", "machine", "uncertainty", "policy"],
+      "properties": {
+        "body": {"$ref": "#/$defs/referenceList"},
+        "world": {"$ref": "#/$defs/referenceList"},
+        "task": {"$ref": "#/$defs/referenceList"},
+        "machine": {"$ref": "#/$defs/referenceList"},
+        "uncertainty": {"$ref": "#/$defs/referenceList"},
+        "policy": {"$ref": "#/$defs/referenceList"}
+      }
+    },
+    "rdc_state_refs": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "process_state", "relational_topology", "physical_embedding", "active_coupling_configuration",
+        "mediator_state", "persistent_device_parameters", "parameter_belief", "predictive_state",
+        "calibration_state", "event_history", "canonical_memory", "resource_fault_state",
+        "authority_state", "current_organisation", "constitution"
+      ],
+      "properties": {
+        "process_state": {"$ref": "#/$defs/reference"},
+        "relational_topology": {"$ref": "#/$defs/reference"},
+        "physical_embedding": {"$ref": "#/$defs/reference"},
+        "active_coupling_configuration": {"$ref": "#/$defs/reference"},
+        "mediator_state": {"$ref": "#/$defs/reference"},
+        "persistent_device_parameters": {"$ref": "#/$defs/reference"},
+        "parameter_belief": {"$ref": "#/$defs/reference"},
+        "predictive_state": {"$ref": "#/$defs/reference"},
+        "calibration_state": {"$ref": "#/$defs/reference"},
+        "event_history": {"$ref": "#/$defs/reference"},
+        "canonical_memory": {"$ref": "#/$defs/reference"},
+        "resource_fault_state": {"$ref": "#/$defs/reference"},
+        "authority_state": {"$ref": "#/$defs/reference"},
+        "current_organisation": {"$ref": "#/$defs/reference"},
+        "constitution": {"$ref": "#/$defs/reference"}
+      }
+    },
+    "constitution_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "organisation_epoch": {"type": "integer", "minimum": 0},
+    "calibration_epoch": {"type": "string", "minLength": 1},
+    "source_state_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "reference": {"type": "string", "minLength": 1},
+    "referenceList": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/reference"}}
+  }
+}
