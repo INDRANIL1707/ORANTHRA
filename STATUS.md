@@ -22,3 +22,8 @@ No physical eyewear, optical bench, neural/BCI bench, SI/PI/EMC, rail/thermal, u
 
 ## GitHub
 The v0.5 review remains a draft PR. The v0.6 product branch is stacked above the v0.5 branch and must remain a draft PR until source/test reproduction and independent review. The local ZIP/PDF/DOCX files must not be called uploaded until each relevant artifact is committed.
+
+
+## v0.6.1 method supplement
+
+Added a metrology-spine and thermal-registration methodology. It formalizes transform/covariance composition, time-to-space error, thermal-to-geometry calibration invalidation and staged P0/P1/P2 evidence gates. Four new work packages (WP-0613–WP-0616) cover calibration dependencies, thermal drift, capture-to-photon instrumentation and conventional-vs-somatic task comparison. This is a method proposal; no new physical measurements are claimed.
