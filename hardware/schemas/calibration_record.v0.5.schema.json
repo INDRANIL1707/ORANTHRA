@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.local/schemas/calibration_record.v0.5.schema.json",
+  "title": "ORANTHRA Calibration Record v0.5",
+  "description": "Structural contract only; does not verify traceability, measurement truth, or instrument certificates.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","calibration_id","calibration_kind","calibration_level","device_id","config_sha256","evidence_class","method","measurand","units","validity_domain","uncertainty","created_at","status"],
+  "properties": {
+    "schema_version": {"const": "0.5.0"},
+    "calibration_id": {"type": "string", "minLength": 1},
+    "calibration_kind": {"enum": ["instrument","hardware_channel","optical_transfer","clock_transform","model_uncertainty","user_task_adaptation","verification_check","environmental_revalidation"]},
+    "calibration_level": {"enum": ["C0","C1","C2","C3","C4","C5"]},
+    "device_id": {"type": "string", "minLength": 1},
+    "serial_number": {"type": ["string","null"]},
+    "hardware_revision": {"type": ["string","null"]},
+    "firmware_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"},
+    "config_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "geometry_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"},
+    "evidence_class": {"enum": ["synthetic","simulated","public_imported","measured_bench","measured_user","derived"]},
+    "instrument_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "reference_method": {"type": ["string","null"]},
+    "traceability_reference": {"type": ["string","null"]},
+    "method": {"type": "string", "minLength": 1},
+    "measurand": {"type": "string", "minLength": 1},
+    "units": {"type": "string", "minLength": 1},
+    "coefficients": {"type": "object", "additionalProperties": {"type": "number"}},
+    "covariance_matrix": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+    "uncertainty": {
+      "type": "object", "additionalProperties": false,
+      "required": ["standard_uncertainty","components"],
+      "properties": {
+        "standard_uncertainty": {"type": "number", "minimum": 0},
+        "expanded_uncertainty": {"type": ["number","null"], "minimum": 0},
+        "coverage_factor": {"type": ["number","null"], "exclusiveMinimum": 0},
+        "distribution_assumption": {"type": ["string","null"]},
+        "components": {"type": "array", "items": {"type": "object","required": ["name","standard_uncertainty"],"properties": {"name": {"type": "string"},"standard_uncertainty": {"type": "number","minimum": 0},"correlation_group": {"type": ["string","null"]}},"additionalProperties": false}
+      }
+    },
+    "residual_metrics": {"type": "object", "additionalProperties": {"type": ["number","integer","string","null"]}},
+    "validity_domain": {"type": "object", "minProperties": 1},
+    "invalidation_conditions": {"type": "array", "items": {"type": "string"}},
+    "supersedes_calibration_id": {"type": ["string","null"]},
+    "raw_artifact_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"},
+    "raw_artifact_uri": {"type": ["string","null"]},
+    "created_at": {"type": "string", "format": "date-time"},
+    "valid_until": {"type": ["string","null"], "format": "date-time"},
+    "status": {"enum": ["candidate","valid","invalidated","superseded","expired","verification_required"]},
+    "operator_role": {"type": ["string","null"]},
+    "reviewer_role": {"type": ["string","null"]},
+    "notes": {"type": ["string","null"]}
+  }
+}

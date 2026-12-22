@@ -1,0 +1,64 @@
+{
+  "release": "ORANTHRA-Hardware-RnD-v0.6.0",
+  "as_of": "2026-12-22",
+  "status": "exploratory design scenarios, not product requirements or measurements",
+  "evidence_class": "assumption_and_derived_scenario",
+  "global_assumptions": {
+    "transport_overhead_fraction": 0.2,
+    "target_link_utilization_fraction": 0.7,
+    "dc_dc_efficiency_fraction": 0.88,
+    "battery_usable_fraction": 0.8,
+    "battery_pack_specific_energy_wh_per_kg": 220,
+    "notes": "Analyst-selected scenario parameters used to expose conflicts. Replace with owner-approved requirements, verified component characterisation and calibrated bench results. Never describe values as measured hardware performance."
+  },
+  "profiles": [
+    {
+      "profile_id": "P0_BENCH_REFERENCE",
+      "name": "Bench reference mule",
+      "purpose": "Validate optical/data/sensor timing without optimizing wearability; compute and power external.",
+      "architecture": "monocular display, external workstation, bench supply, detachable sensor fixtures",
+      "display": {"eyes": 1, "width_px_per_eye": 1280, "height_px_per_eye": 720, "refresh_hz": 60, "bits_per_pixel": 24, "horizontal_fov_deg": 30, "vertical_fov_deg": 18, "critical_path_budget_ms": 35.0, "latency_allocations_ms": {"exposure": 5.0, "readout": 3.0, "transport": 2.0, "tracking_fusion": 5.0, "pose_prediction": 1.0, "render_composite": 8.0, "display_queue_scanout": 8.0}},
+      "cameras": [{"name": "world_left", "width_px": 640, "height_px": 480, "fps": 60, "bits_per_pixel": 8}, {"name": "world_right", "width_px": 640, "height_px": 480, "fps": 60, "bits_per_pixel": 8}],
+      "eye_cameras": [],
+      "biosignal": {"channels": 8, "sample_rate_hz": 1000, "bits_per_sample": 24},
+      "imu": {"axes": 6, "sample_rate_hz": 1000, "bits_per_sample": 32},
+      "power_w_at_rails": {"display_engine": 1.2, "world_cameras": 0.5, "eye_tracking": 0.0, "compute": 1.2, "radio": 0.3, "memory": 0.2, "audio_haptics": 0.1, "neural_frontend": 0.15, "miscellaneous": 0.2},
+      "battery_wh": 0.0, "target_runtime_h": 2.0,
+      "declared_mass_g": {"optical_assembly": 45, "frame_mechanics": 85, "compute_and_memory": 25, "battery_pack": 0, "sensors_and_biosignal": 10, "interconnect_and_mounts": 12},
+      "target_mass_g": null,
+      "notes": "Bench configuration is intentionally heavy and not a wearable target. No claim that optical parameters meet human-factors or safety requirements."
+    },
+    {
+      "profile_id": "P1_HOST_ASSISTED_MONO",
+      "name": "Host-assisted wearable engineering target",
+      "purpose": "First wearable integration candidate; local tracking/control with expensive inference/rendering selectively offloaded.",
+      "architecture": "monocular optical module, deterministic controller and modest SoC, host for noncritical heavy models, external battery/neckband option",
+      "display": {"eyes": 1, "width_px_per_eye": 1920, "height_px_per_eye": 1080, "refresh_hz": 60, "bits_per_pixel": 24, "horizontal_fov_deg": 40, "vertical_fov_deg": 25, "critical_path_budget_ms": 20.0, "latency_allocations_ms": {"exposure": 4.0, "readout": 2.0, "transport": 1.0, "tracking_fusion": 2.0, "pose_prediction": 1.0, "render_composite": 3.0, "display_queue_scanout": 8.0}},
+      "cameras": [{"name": "world_left", "width_px": 1280, "height_px": 800, "fps": 60, "bits_per_pixel": 10}, {"name": "world_right", "width_px": 1280, "height_px": 800, "fps": 60, "bits_per_pixel": 10}],
+      "eye_cameras": [{"name": "eye_left", "width_px": 640, "height_px": 480, "fps": 120, "bits_per_pixel": 8}, {"name": "eye_right", "width_px": 640, "height_px": 480, "fps": 120, "bits_per_pixel": 8}],
+      "biosignal": {"channels": 6, "sample_rate_hz": 2000, "bits_per_sample": 24},
+      "imu": {"axes": 6, "sample_rate_hz": 1000, "bits_per_sample": 32},
+      "power_w_at_rails": {"display_engine": 1.8, "world_cameras": 0.9, "eye_tracking": 0.35, "compute": 1.5, "radio": 0.6, "memory": 0.4, "audio_haptics": 0.2, "neural_frontend": 0.15, "miscellaneous": 0.2},
+      "battery_wh": 4.0, "target_runtime_h": 2.0,
+      "declared_mass_g": {"optical_assembly": 28, "frame_mechanics": 18, "compute_and_memory": 20, "battery_pack": 22, "sensors_and_biosignal": 10, "interconnect_and_mounts": 7},
+      "target_mass_g": 100,
+      "notes": "Illustrative and intentionally challenged profile. Not an approved spec; arithmetic exposes whether assumed onboard battery can support stated runtime."
+    },
+    {
+      "profile_id": "P2_BINOCULAR_SPATIAL",
+      "name": "Binocular spatial-compute target",
+      "purpose": "Higher-end target for eye-tracked binocular AR; exposes thermal, mass, bandwidth and latency coupling before parts selection.",
+      "architecture": "binocular waveguide/combiner candidate, dual outward cameras, eye cameras, local tracking controller/SoC, heavy models on host unless timing/isolation proves local execution",
+      "display": {"eyes": 2, "width_px_per_eye": 1920, "height_px_per_eye": 1080, "refresh_hz": 90, "bits_per_pixel": 24, "horizontal_fov_deg": 40, "vertical_fov_deg": 25, "critical_path_budget_ms": 20.0, "latency_allocations_ms": {"exposure": 3.5, "readout": 1.5, "transport": 0.8, "tracking_fusion": 1.5, "pose_prediction": 0.7, "render_composite": 2.5, "display_queue_scanout": 5.5}},
+      "cameras": [{"name": "world_left", "width_px": 1280, "height_px": 800, "fps": 60, "bits_per_pixel": 10}, {"name": "world_right", "width_px": 1280, "height_px": 800, "fps": 60, "bits_per_pixel": 10}],
+      "eye_cameras": [{"name": "eye_left", "width_px": 640, "height_px": 480, "fps": 120, "bits_per_pixel": 8}, {"name": "eye_right", "width_px": 640, "height_px": 480, "fps": 120, "bits_per_pixel": 8}],
+      "biosignal": {"channels": 8, "sample_rate_hz": 2000, "bits_per_sample": 24},
+      "imu": {"axes": 6, "sample_rate_hz": 1000, "bits_per_sample": 32},
+      "power_w_at_rails": {"display_engine": 3.2, "world_cameras": 0.9, "eye_tracking": 0.35, "compute": 3.5, "radio": 0.8, "memory": 0.7, "audio_haptics": 0.3, "neural_frontend": 0.2, "miscellaneous": 0.4},
+      "battery_wh": 8.0, "target_runtime_h": 2.0,
+      "declared_mass_g": {"optical_assembly": 40, "frame_mechanics": 20, "compute_and_memory": 22, "battery_pack": 35, "sensors_and_biosignal": 11, "interconnect_and_mounts": 8},
+      "target_mass_g": 120,
+      "notes": "Ambitious scenario; active-pixel arithmetic excludes protocol/blanking/compression. 2-hour/120 g are competing hypotheses, not committed requirements."
+    }
+  ]
+}

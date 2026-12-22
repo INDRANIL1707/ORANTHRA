@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.local/schemas/product_profiles.v0.6.schema.json",
+  "title": "ORANTHRA product co-design profiles v0.6",
+  "description": "Exploratory design scenarios only; numeric values do not become requirements or measurements by passing this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["release","as_of","status","evidence_class","global_assumptions","profiles"],
+  "properties": {
+    "release": {"const":"ORANTHRA-Hardware-RnD-v0.6.0"},
+    "as_of":{"type":"string","format":"date"},
+    "status":{"const":"exploratory design scenarios, not product requirements or measurements"},
+    "evidence_class":{"const":"assumption_and_derived_scenario"},
+    "global_assumptions":{"type":"object","additionalProperties":false,"required":["transport_overhead_fraction","target_link_utilization_fraction","dc_dc_efficiency_fraction","battery_usable_fraction","battery_pack_specific_energy_wh_per_kg","notes"],"properties":{"transport_overhead_fraction":{"type":"number","minimum":0,"maximum":9.99},"target_link_utilization_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1},"dc_dc_efficiency_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1},"battery_usable_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1},"battery_pack_specific_energy_wh_per_kg":{"type":"number","exclusiveMinimum":0},"notes":{"type":"string","minLength":1}}},
+    "profiles":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/profile"}}
+  },
+  "$defs":{
+    "camera":{"type":"object","additionalProperties":false,"required":["name","width_px","height_px","fps","bits_per_pixel"],"properties":{"name":{"type":"string","minLength":1},"width_px":{"type":"integer","minimum":1},"height_px":{"type":"integer","minimum":1},"fps":{"type":"number","exclusiveMinimum":0},"bits_per_pixel":{"type":"number","exclusiveMinimum":0}}},
+    "profile":{"type":"object","additionalProperties":false,"required":["profile_id","name","purpose","architecture","display","cameras","eye_cameras","biosignal","imu","power_w_at_rails","battery_wh","target_runtime_h","declared_mass_g","target_mass_g","notes"],"properties":{
+      "profile_id":{"type":"string","pattern":"^[A-Z0-9_]+$"},"name":{"type":"string","minLength":1},"purpose":{"type":"string","minLength":1},"architecture":{"type":"string","minLength":1},
+      "display":{"type":"object","additionalProperties":false,"required":["eyes","width_px_per_eye","height_px_per_eye","refresh_hz","bits_per_pixel","horizontal_fov_deg","vertical_fov_deg","critical_path_budget_ms","latency_allocations_ms"],"properties":{"eyes":{"type":"integer","enum":[1,2]},"width_px_per_eye":{"type":"integer","minimum":1},"height_px_per_eye":{"type":"integer","minimum":1},"refresh_hz":{"type":"number","exclusiveMinimum":0},"bits_per_pixel":{"type":"number","exclusiveMinimum":0},"horizontal_fov_deg":{"type":"number","exclusiveMinimum":0,"maximum":180},"vertical_fov_deg":{"type":"number","exclusiveMinimum":0,"maximum":180},"critical_path_budget_ms":{"type":"number","exclusiveMinimum":0},"latency_allocations_ms":{"type":"object","minProperties":1,"additionalProperties":{"type":"number","minimum":0}}}},
+      "cameras":{"type":"array","items":{"$ref":"#/$defs/camera"}},"eye_cameras":{"type":"array","items":{"$ref":"#/$defs/camera"}},
+      "biosignal":{"type":"object","additionalProperties":false,"required":["channels","sample_rate_hz","bits_per_sample"],"properties":{"channels":{"type":"integer","minimum":1},"sample_rate_hz":{"type":"number","exclusiveMinimum":0},"bits_per_sample":{"type":"integer","minimum":1}}},
+      "imu":{"type":"object","additionalProperties":false,"required":["axes","sample_rate_hz","bits_per_sample"],"properties":{"axes":{"type":"integer","minimum":1},"sample_rate_hz":{"type":"number","exclusiveMinimum":0},"bits_per_sample":{"type":"integer","minimum":1}}},
+      "power_w_at_rails":{"type":"object","minProperties":1,"additionalProperties":{"type":"number","minimum":0}},"battery_wh":{"type":"number","minimum":0},"target_runtime_h":{"type":"number","exclusiveMinimum":0},"declared_mass_g":{"type":"object","minProperties":1,"additionalProperties":{"type":"number","minimum":0}},"target_mass_g":{"type":["number","null"],"exclusiveMinimum":0},"notes":{"type":"string","minLength":1}
+    }}
+  }
+}

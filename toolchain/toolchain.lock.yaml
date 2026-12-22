@@ -1,0 +1,59 @@
+release: ORANTHRA-Hardware-RnD-v0.6.0
+as_of: 2026-12-22
+status: proposed production matrix; exact environment pin required for every run
+layers:
+  architecture_and_contracts:
+    formats: [Markdown, JSON Schema Draft 2020-12, YAML, CSV, JSONL]
+    source_control: GitHub pull request + ADR + checksums
+    status: used in local package
+  core_cpu_validation:
+    python: "3.13.5"
+    pytest: "9.0.2"
+    jsonschema: "4.26.0"
+    numpy: "2.3.5"
+    status: environment observed; product co-design module uses standard library and pytest
+  product_cad:
+    openscad: "2021.01"
+    freecad: "26.3"
+    source: "https://github.com/FreeCAD/FreeCAD/releases"
+    status: OpenSCAD installed and used for schematic mesh; FreeCAD not installed here
+  digital_scene:
+    blender_production: "5.2.5 LTS"
+    blender_compatibility: "5.3.0"
+    openusd: "26.11.1"
+    isaac_lab: "3.0.x; pin exact commit and Isaac Sim patch before use"
+    unreal: "select exact version on workstation; never float"
+    status: upstream targets; Blender/Isaac Lab/Unreal/OpenUSD runtime not executed
+  optics:
+    geometric: "RayOptics 0.9.x; resolve exact version and hash"
+    diffractive_wave_optics: "select RCWA/FDTD/grating-capable solver after topology/license decision"
+    commercial_candidates: [Ansys Zemax OpticStudio, Synopsys CODE V, LightTools, LightTrans VirtualLab Fusion]
+    status: no optical prescription or solver result
+  pcb_and_analog:
+    kicad: "10.0"
+    analog_candidates: [ngspice, Xyce, Xschem]
+    biosignal_reference: "TI ADS1299-class evaluation path only if selected modality supports it"
+    status: not executed in authoring runtime
+  firmware_and_rtl:
+    zephyr: "4.5.0, only on supported board targets"
+    cocotb: "2.1.0"
+    rtl_simulators: [Verilator, Icarus Verilog]
+    formal: [Yosys, SymbiYosys, compatible solver]
+    fpga_implementation: "vendor tools chosen after target FPGA decision"
+    status: no FPGA/RTL run for product budget
+  neural_and_data:
+    mne_python: "resolve/hash after host environment is selected"
+    moabb: "resolve/hash for chosen benchmark"
+    standards: [BIDS EEG, NWB/HDMF when applicable]
+    status: research references, no human data analysis in this release
+  papers:
+    pandoc: "version observed in validation report"
+    libreoffice: "version observed in validation report"
+    pdf_qa: "pypdf and render_pdf.py"
+    status: used for v0.6 document build/render QA
+policy:
+  - never depend on mutable main/master in a repeatability-critical run
+  - record OS/architecture, GPU/driver/CUDA and container/environment digest for non-CPU experiments
+  - hash source, data, scene, model, firmware, configuration and outputs
+  - separate vendor claims, estimates, synthetic tests, simulation and measured evidence
+  - never infer tool execution from a pin or source file alone
