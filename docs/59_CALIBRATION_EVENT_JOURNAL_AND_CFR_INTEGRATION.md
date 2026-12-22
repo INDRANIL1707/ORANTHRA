@@ -10,11 +10,13 @@ The \`CalibrationEventPublisher\` consumes a graph assessment and a CFR-compatib
 
 ## Contract
 
-- A source calibration record remains immutable; new physical evidence creates a new record.
+- A source calibration record remains immutable; new physical evidence creates a new record ID.
+- A changed graph may replay older status events for unchanged record IDs only when their record hashes match exactly; the historical graph hash remains part of each event.
+- Reusing a record ID for changed calibration content is rejected. Calibration revisions use new record IDs and explicit parent/evidence links.
 - The event payload is a transition fact, not a calibration measurement or state attestation.
 - A retry after durable append does not duplicate the event because the prior status is replayed.
 - A partial publication can be resumed: already appended transitions are skipped; remaining transitions continue.
-- Event hash-chain integrity is supplied by the existing DurableJournal.
+- Event identity hashes and the outer journal hash chain are both checked during replay.
 - Calibration status never grants permission to execute an action.
 
 ## Intended end-to-end path
@@ -24,7 +26,7 @@ The \`CalibrationEventPublisher\` consumes a graph assessment and a CFR-compatib
 3. CalibrationGraph assesses all records at a host-monotonic time.
 4. CalibrationEventPublisher appends changed statuses to CFR's durable hash-chained journal.
 5. SIE refuses transforms whose CAL-C2 record is not VALID; AIE/NIRA/OIS/ODE consumers apply their own calibration-level requirements.
-6. A fresh calibration procedure creates a new immutable record linked to its parent evidence; old records remain in the journal.
+6. A fresh calibration procedure creates a new immutable record with a new ID linked to its parent evidence; old records and status events remain in the journal.
 
 ## Limits
 
@@ -37,5 +39,7 @@ This is single-journal process integration, not distributed consensus or multi-p
 - Camera remount invalidates only the spatial branch.
 - AFE replacement invalidates its channel and dependent model-calibration records, not unrelated spatial calibration.
 - Publisher restart reconstructs prior statuses and remains idempotent.
-- Corrupted predecessor status chain is rejected.
+- Corrupted event identity hash and transition predecessor are rejected.
+- Extending a graph with unchanged immutable records replays prior status without duplicate events.
+- Reusing a record ID with changed calibration content is rejected.
 - All events remain in the CFR hash chain and are reproducible from record IDs/graph hash/current state snapshot.
