@@ -75,3 +75,26 @@ No Lean verification, physical thermal measurement, optical bench measurement, n
 **Current verification:** submitted reference code/tests; Actions runner startup remains blocked, so no new test execution is claimed.
 
 **Next:** property-based DAG/event tests, continuous environmental-domain predicates and SIE/CFR consumer integration.
+
+
+## WP-OR-026 — consumer-specific calibration lineage and evidence policy
+
+**Research question:** can each engine declare exactly which calibration lineage and evidence classes are admissible for a specific use, preventing one subsystem's calibration from being used as an unsafe proxy for another?
+
+**Scope:** consumer identifier, target record, required CAL-C0–C5 levels, level-specific evidence allowlists, full explicit ancestry and status assessment. The policy is a typed schema object, not a command permission.
+
+**Acceptance:**
+1. The target record exists and is VALID.
+2. Every ancestor in the explicit dependency lineage is VALID.
+3. Every required calibration level appears in the lineage.
+4. Every ancestor's evidence class is allowed for that ancestor's CAL level.
+5. A missing evidence policy for a level is rejected; evidence for one level cannot stand in for another.
+6. A model/user-pilot C3 result cannot replace C0 instrument traceability or C1 physical channel transfer.
+7. The mapping codec rejects unknown fields/levels; no authorization or execution fields are present.
+8. The decision returns exact lineage IDs and rejection reasons; `authorizes_execution` is always false.
+
+**Policy seeds (not approved production requirements):** SIE overlay C0+C1+C2; IIPE/NIRA probability output C0+C1+C3 and C2 where cross-modal registration is required; AIE feature chain C0+C1 and C2 when cross-device synchronized; GIE/SIN C0+C1+C2 and C3 when probabilistic gesture state is used; ODE C0+C1+C2 plus C3 for learned perceptual calibration; connectivity/KSOI C0+C1+C2 and C3 for resource/latency estimators. C4/C5 are added only where the task and environmental qualification require them.
+
+**Falsifier:** if consumer-specific requirements do not reduce invalid calibration use or improve failure diagnosis compared with a single strict profile, remove the extra policy complexity.
+
+**Verification:** code, schema and regression tests submitted; no CI or local reproduction yet because the current GitHub Actions runner startup remains blocked.
