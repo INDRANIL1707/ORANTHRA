@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from oranthra.calibration_graph import (
     CalibrationGraph,
     CalibrationLevel,
@@ -120,4 +122,13 @@ def test_replay_rejects_status_chain_corruption(tmp_path):
     # Modify in-memory payload to simulate a corrupted decoded journal record.
     journal.records[0].payload["previous_status"] = "stale"
     with pytest.raises(ValueError, match="predecessor mismatch"):
+        CalibrationEventPublisher(g, journal).publish(assess(g))
+
+
+def test_replay_rejects_event_identity_hash_mismatch(tmp_path):
+    g = graph()
+    journal = DurableJournal(tmp_path / "events.jsonl")
+    CalibrationEventPublisher(g, journal).publish(assess(g))
+    journal.records[0].payload["event_id"] = "0" * 64
+    with pytest.raises(ValueError, match="identity hash mismatch"):
         CalibrationEventPublisher(g, journal).publish(assess(g))
