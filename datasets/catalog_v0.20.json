@@ -1,0 +1,548 @@
+{
+  "catalog_version": "0.20.0",
+  "snapshot_date": "2026-12-22",
+  "policy": {
+    "raw_participant_data_in_git": false,
+    "unknown_license": "blocked_pending_review",
+    "commercial_training": "requires explicit commercial rights",
+    "split": "participant/session/task/stimulus grouped; no window leakage"
+  },
+  "datasets": [
+    {
+      "id": "NEMAR-nm001812",
+      "version": "v1.0.2",
+      "domain": "neural-command",
+      "participants": 15,
+      "modalities": [
+        "EEG"
+      ],
+      "channels": 64,
+      "sampling_hz": 1000,
+      "hours": 21.06,
+      "tasks": [
+        "overt",
+        "imagined"
+      ],
+      "classes": 5,
+      "license": "CC BY 4.0",
+      "url": "https://www.nemar.org/dataset/nm001812",
+      "doi": "10.82901/nemar.nm001812",
+      "priority": "P0",
+      "caveat": "Current NEMAR BIDS conversion lacks per-trial events.tsv; recover upstream FIF annotations. Five fixed commands do not establish open-vocabulary thought decoding."
+    },
+    {
+      "id": "NEMAR-nm001794",
+      "version": "v1.0.2",
+      "domain": "neural-speech",
+      "participants": 31,
+      "modalities": [
+        "EEG"
+      ],
+      "channels": 14,
+      "sampling_hz": 128,
+      "recordings": 830,
+      "tasks": [
+        "envisioned digits",
+        "envisioned letters"
+      ],
+      "license": "CC BY 4.0",
+      "url": "https://www.nemar.org/dataset/nm001794",
+      "doi": "10.82901/nemar.nm001794",
+      "priority": "P0",
+      "caveat": "Inspect source paper/event metadata; small restricted symbol vocabulary."
+    },
+    {
+      "id": "NEMAR-nm000257",
+      "version": "v1.0.3",
+      "domain": "neural-speech",
+      "participants": 6,
+      "modalities": [
+        "EEG"
+      ],
+      "channels": 60,
+      "trials": 1800,
+      "sessions": 1,
+      "tasks": [
+        "imagined words: out/in/up"
+      ],
+      "license": "other-open; inspect exact terms",
+      "url": "https://www.nemar.org/dataset/nm000257",
+      "priority": "P0",
+      "caveat": "Cued three-word/single-session baseline, not spontaneous language."
+    },
+    {
+      "id": "NEMAR-nm001437",
+      "version": "v1.0.0",
+      "domain": "silent-speech-somatic",
+      "participants": 20,
+      "modalities": [
+        "facial sEMG",
+        "submental sEMG"
+      ],
+      "channels": 6,
+      "sessions": 5,
+      "words": 100,
+      "trials": 10000,
+      "sampling_hz": {
+        "raw": 2048,
+        "processed": 512
+      },
+      "license": "CC BY 4.0",
+      "url": "https://www.nemar.org/dataset/nm001437",
+      "doi": "10.82901/nemar.nm001437",
+      "priority": "P0",
+      "caveat": "Silent articulation EMG, not imagined EEG speech."
+    },
+    {
+      "id": "NEMAR-on007808",
+      "version": "v1.0.0",
+      "domain": "neural-speech",
+      "participants": 3,
+      "modalities": [
+        "EEG",
+        "behavior/audio-associated tasks"
+      ],
+      "channels": 128,
+      "size_tb": 1.54,
+      "tasks": [
+        "listening",
+        "covert listening",
+        "speech production"
+      ],
+      "license": "CC0 per NEMAR v1.0.0",
+      "url": "https://nemar.org/dataset/on007808",
+      "priority": "P1",
+      "caveat": "Very large; selective downloads; limited participant diversity."
+    },
+    {
+      "id": "NEMAR-nm001012",
+      "domain": "invasive-reference",
+      "participants": 1,
+      "modalities": [
+        "sEEG",
+        "audio"
+      ],
+      "tasks": [
+        "overt",
+        "whispered",
+        "imagined speech"
+      ],
+      "license": "verify clinical data terms",
+      "url": "https://www.nemar.org/dataset/nm001012",
+      "priority": "P1",
+      "caveat": "Single-participant invasive clinical reference only."
+    },
+    {
+      "id": "NEMAR-nm000251-VocalMind",
+      "domain": "invasive-reference",
+      "participants": 1,
+      "modalities": [
+        "sEEG",
+        "audio"
+      ],
+      "tasks": [
+        "overt",
+        "mimed",
+        "imagined Mandarin speech"
+      ],
+      "license": "verify clinical data terms",
+      "url": "https://www.nemar.org/dataset/nm000251",
+      "priority": "P2",
+      "caveat": "Imagined speech has no direct acoustic ground truth."
+    },
+    {
+      "id": "emg2pose-nm000281",
+      "domain": "somatic-motor",
+      "participants": 193,
+      "hours": 370,
+      "files": 25253,
+      "modalities": [
+        "sEMG",
+        "hand joint angles"
+      ],
+      "sampling_hz": 2000,
+      "license": "CC BY-NC-SA 4.0 dataset; code separate",
+      "url": "https://nemar.org/dataset/nm000281",
+      "repo": "https://github.com/facebookresearch/emg2pose",
+      "priority": "P0",
+      "caveat": "Non-commercial data terms; commercial model training needs separate permission."
+    },
+    {
+      "id": "NinaPro-DB1-DB10",
+      "domain": "somatic-motor",
+      "participants": "varies",
+      "modalities": [
+        "sEMG",
+        "kinematics",
+        "inertial",
+        "force",
+        "selected eye-hand"
+      ],
+      "license": "database-specific; verify each",
+      "url": "https://ninapro.hevs.ch/",
+      "priority": "P0",
+      "caveat": "Different DBs have different protocols/access terms."
+    },
+    {
+      "id": "MUniverse-nm000165",
+      "version": "v1.0.1",
+      "domain": "motor-unit-ground-truth",
+      "participants": 1,
+      "modalities": [
+        "128-channel HD-sEMG",
+        "force",
+        "motor-unit spike trains"
+      ],
+      "license": "CC0 BY 4.0",
+      "url": "https://www.nemar.org/dataset/nm000165",
+      "priority": "P1",
+      "caveat": "Narrow isometric lower-limb task."
+    },
+    {
+      "id": "MUniverse-nm000155",
+      "version": "v1.0.1",
+      "domain": "motor-unit-ground-truth",
+      "participants": 6,
+      "modalities": [
+        "HD-sEMG"
+      ],
+      "tasks": [
+        "isometric force 30/50% MVC"
+      ],
+      "license": "CC0 BY 4.0",
+      "url": "https://www.nemar.org/dataset/nm000155",
+      "priority": "P2",
+      "caveat": "Narrow isometric protocol."
+    },
+    {
+      "id": "A-mode-ultrasound-Sgambato",
+      "domain": "somatic-ultrasound",
+      "modalities": [
+        "32-channel A-mode ultrasound",
+        "hand/wrist kinematics"
+      ],
+      "license": "check exact Zenodo example record",
+      "url": "https://www.nature.com/articles/s41467-025-66001-6",
+      "example": "https://zenodo.org/records/17296287",
+      "priority": "P1",
+      "caveat": "Example subset and full paper dataset are distinct access questions."
+    },
+    {
+      "id": "WULPUS-A-mode",
+      "domain": "somatic-ultrasound",
+      "modalities": [
+        "A-mode ultrasound"
+      ],
+      "tasks": [
+        "23-DoF hand/wrist tracking"
+      ],
+      "paper_metrics": "29.1 ms, 0.73 mJ/inference, 33 mW reported",
+      "license": "public raw data not verified",
+      "url": "https://arxiv.org/abs/2606.22333",
+      "priority": "P2",
+      "caveat": "Paper results do not imply public dataset access."
+    },
+    {
+      "id": "Optomyography-2026",
+      "domain": "somatic-optical",
+      "participants": "8 able-bodied + 1 limb-loss participant",
+      "modalities": [
+        "50-channel optical myography"
+      ],
+      "license": "paper CC BY-NC-ND; raw data confidential",
+      "url": "https://www.nature.com/articles/s41598-025-32646-y",
+      "supplement": "https://osf.io/zepcg/",
+      "priority": "P2",
+      "caveat": "OSF supplements are not general training recordings."
+    },
+    {
+      "id": "GazeBase",
+      "domain": "gaze",
+      "participants": 322,
+      "recordings": 12334,
+      "sampling_hz": 1000,
+      "modalities": [
+        "eye movement",
+        "pupil area"
+      ],
+      "license": "CC BY 4.0; verify exact Figshare version",
+      "url": "https://figshare.com/articles/dataset/GazeBase_Data_Repository/12912257",
+      "paper": "https://www.nature.com/articles/s41597-021-00959-y",
+      "priority": "P0",
+      "caveat": "Lab EyeLink data, not eyewear-camera gaze."
+    },
+    {
+      "id": "ETH-XGaze",
+      "domain": "gaze",
+      "participants": 110,
+      "modalities": [
+        "eye/face images",
+        "calibrated gaze"
+      ],
+      "license": "CC BY-NC-SA 4.0 + access terms",
+      "url": "https://ait.ethz.ch/xgaze",
+      "priority": "P1"
+    },
+    {
+      "id": "GazeCapture",
+      "domain": "gaze",
+      "participants": "1450+",
+      "frames": "~2.5 million",
+      "modalities": [
+        "mobile front-camera images",
+        "gaze targets"
+      ],
+      "license": "research-only terms",
+      "url": "https://gazecapture.csail.mit.edu/",
+      "repo": "https://github.com/CSAILVision/GazeCapture",
+      "priority": "P1"
+    },
+    {
+      "id": "OpenEDS2020",
+      "domain": "gaze",
+      "participants": 80,
+      "modalities": [
+        "eye images",
+        "gaze vectors",
+        "segmentation"
+      ],
+      "sampling_hz": 100,
+      "license": "request/inspect agreement",
+      "url": "https://arxiv.org/abs/2005.03876",
+      "priority": "P1"
+    },
+    {
+      "id": "Ego4D",
+      "domain": "egocentric-world",
+      "participants": 926,
+      "hours": 3600,
+      "modalities": [
+        "first-person video",
+        "selected audio/3D/gaze"
+      ],
+      "license": "formal license and access approval",
+      "url": "https://ego4d-data.org/docs/start-here/",
+      "repo": "https://github.com/facebookresearch/Ego4d",
+      "priority": "P1"
+    },
+    {
+      "id": "Ego-Exo4D",
+      "domain": "egocentric-world",
+      "hours": 1200,
+      "modalities": [
+        "synchronized ego/exo video",
+        "audio",
+        "narrations",
+        "3D"
+      ],
+      "license": "license agreement",
+      "url": "https://docs.ego-exo4d-data.org/getting-started/",
+      "priority": "P2"
+    }
+  ],
+  "new_oranthra_corpora": [
+    {
+      "id": "ORA-NEURAL-01",
+      "status": "planned",
+      "capture": "EEG montage/receiver sweeps plus overt, imagined, whispered and null blocks",
+      "metadata": [
+        "raw ADC samples",
+        "electrode impedance",
+        "AFE transfer function",
+        "input-referred noise",
+        "CMRR",
+        "gain/filter response",
+        "ADC range/clipping",
+        "clock/event markers",
+        "participant/session/device"
+      ],
+      "gap": "Public EEG datasets rarely include full receiver diagnostics."
+    },
+    {
+      "id": "ORA-SOMATIC-01",
+      "status": "planned",
+      "capture": "sEMG+IMU baseline; add one FMG/ultrasound/OMG transducer at a time",
+      "metadata": [
+        "raw channels",
+        "placement/don-doff",
+        "calibration",
+        "continuous kinematic ground truth",
+        "null periods",
+        "task labels",
+        "timestamp uncertainty",
+        "power/latency"
+      ],
+      "gap": "No unified public corpus compares candidate body transducers under one protocol."
+    },
+    {
+      "id": "ORA-OPTICAL-01",
+      "status": "planned",
+      "capture": "bench images across RGB, field, pupil/eyebox, focus and alignment",
+      "metadata": [
+        "raw camera frames",
+        "settings",
+        "MTF/PSF",
+        "wavefront",
+        "luminance",
+        "colour",
+        "transmission",
+        "power/thermal",
+        "fabrication lot"
+      ],
+      "gap": "No public standard dataset spans complete wearable optical system metrics."
+    },
+    {
+      "id": "ORA-SPATIAL-01",
+      "status": "planned",
+      "capture": "camera/IMU/gaze/scene synchronized with object/task events",
+      "metadata": [
+        "intrinsics/extrinsics",
+        "transforms/covariance",
+        "pose ground truth",
+        "gaze ray",
+        "occlusion",
+        "relocalization",
+        "clock mapping"
+      ],
+      "gap": "Public egocentric corpora rarely provide complete device calibration and interaction labels."
+    },
+    {
+      "id": "ORA-INTERACTION-01",
+      "status": "planned",
+      "capture": "matched visual/audio/haptic/conventional/adaptive interaction tasks",
+      "metadata": [
+        "completion",
+        "time",
+        "errors",
+        "corrections",
+        "attention shifts",
+        "interruptions",
+        "workload",
+        "preference",
+        "energy"
+      ],
+      "gap": "No public corpus covers the full adaptive-interaction objective."
+    },
+    {
+      "id": "ORA-RUNTIME-01",
+      "status": "planned",
+      "capture": "multi-device handoff and transport fault traces",
+      "metadata": [
+        "event/arrival time",
+        "clock calibration",
+        "queueing",
+        "loss/reorder",
+        "checkpoints",
+        "provider receipts",
+        "bytes/energy"
+      ],
+      "gap": "App benchmarks seldom include sensor/human timing and task recovery."
+    }
+  ],
+  "repositories": [
+    {
+      "name": "MNE-Python",
+      "url": "https://github.com/mne-tools/mne-python",
+      "purpose": "EEG/MEG analysis",
+      "license": "BSD-3-Clause main project"
+    },
+    {
+      "name": "Braindecode",
+      "url": "https://github.com/braindecode/braindecode",
+      "purpose": "electrophysiology deep learning",
+      "license": "BSD-3-Clause main project; inspect extras"
+    },
+    {
+      "name": "MOABB",
+      "url": "https://github.com/NeuroTechX/moabb",
+      "purpose": "standardized BCI benchmarking",
+      "license": "verify release"
+    },
+    {
+      "name": "BrainFlow",
+      "url": "https://github.com/brainflow-dev/brainflow",
+      "purpose": "biosensor acquisition adapters",
+      "license": "MIT core; inspect subdependencies"
+    },
+    {
+      "name": "Lab Streaming Layer",
+      "url": "https://github.com/sccn/labstreaminglayer",
+      "purpose": "clock-aware acquisition/XDF",
+      "license": "verify release"
+    },
+    {
+      "name": "NeuroRVQ",
+      "url": "https://github.com/KonstantinosBarmpas/NeuroRVQ",
+      "purpose": "multi-scale biosignal tokenization",
+      "license": "CC BY-NC 4.0"
+    },
+    {
+      "name": "Brain2Qwerty",
+      "url": "https://github.com/facebookresearch/brain2qwerty",
+      "purpose": "continuous MEG/EEG sentence decoder baseline",
+      "license": "CC BY-NC 4.0 code; V2 data embargo"
+    },
+    {
+      "name": "emg2pose",
+      "url": "https://github.com/facebookresearch/emg2pose",
+      "purpose": "population sEMG-to-hand pose",
+      "license": "data CC BY-NC-SA; code separate"
+    },
+    {
+      "name": "MUniverse",
+      "url": "https://github.com/dfarinagroup/muniverse",
+      "purpose": "EMG simulation/decomposition benchmark",
+      "license": "GPL-3.0; external terms matter"
+    },
+    {
+      "name": "emgforge",
+      "url": "https://github.com/dhalatsis/emgforge",
+      "purpose": "first-principles forward EMG",
+      "license": "MIT"
+    },
+    {
+      "name": "SAWH",
+      "url": "https://github.com/choisuyeon/sawh",
+      "purpose": "waveguide holography",
+      "license": "MIT repo; verify data/dependencies"
+    },
+    {
+      "name": "Neural Holography",
+      "url": "https://github.com/computational-imaging/neural-holography",
+      "purpose": "camera-in-loop CGH",
+      "license": "CC BY-NC"
+    },
+    {
+      "name": "Meep",
+      "url": "https://github.com/NanoComp/meep",
+      "purpose": "FDTD photonics",
+      "license": "GPL-2.0"
+    },
+    {
+      "name": "RCWA",
+      "url": "https://github.com/edmundsj/rcwa",
+      "purpose": "grating simulation",
+      "license": "MIT declared"
+    },
+    {
+      "name": "OpenXR SDK",
+      "url": "https://github.com/KhronosGroup/OpenXR-SDK",
+      "purpose": "XR runtime interface"
+    },
+    {
+      "name": "Monado",
+      "url": "https://gitlab.freedesktop.org/monado/monado",
+      "purpose": "open XR runtime"
+    },
+    {
+      "name": "MuJoCo",
+      "url": "https://github.com/google-deepmind/mujoco",
+      "purpose": "physics simulation"
+    },
+    {
+      "name": "Isaac Lab",
+      "url": "https://github.com/isaac-sim/IsaacLab",
+      "purpose": "robotics simulation"
+    }
+  ]
+}
