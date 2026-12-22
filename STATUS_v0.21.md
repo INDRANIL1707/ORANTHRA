@@ -1,32 +1,45 @@
-# ORANTHRA v0.21.1 — RDC organisation bridge status
+# ORANTHRA v0.21 — consolidated integration status
 
-Branch: agentic/v0.21.1-rdc-organisation-bridge
-Base: current v0.20 integration candidate, after exact-PR-head CI checkout correction.
-Status: additive review candidate; remote CI pending. This document is not an acceptance decision.
+**Branch:** `agentic/v0.21.0-rdc-organisation-bridge`  
+**Current head at status update:** `c8e22dc8d29a1fd59ba8f5da05a87111cc68a221187ea0e0a537bf35f2102607`  
+**PR:** #20, open against main.  
+**Status:** SUBMITTED / CI INFRASTRUCTURE BLOCKED. Not accepted, not merged and not locally reproduced in this session.
 
-## Added reference work
-- Reference-only mapping between RHWCC's six typed state groups and the explicit RDC whole-machine state roles.
-- Strict bridge snapshot validation with clock uncertainty, calibration epoch, constitution digest, organisation epoch and parent-state digest.
-- Typed organisation proposals with a schema-compatible parser.
-- Supervisor-review-only precheck with resolvability checks for model invocation receipt, predicted joint trace and rollback reference.
-- Freshness, constitution, calibration, expiry, admitted configuration, energy, peak-temperature, memory and latency guards.
-- CAL-C0–C5 calibration evidence architecture, kept separate from CMD-C0–C3 command-authority assurance.
-- Paper P05 and a literature delta on near-eye optical and silent-speech/somatic research.
+## Included reference work
 
-## Verification boundary
-The local authoring environment could not execute the current Python test suite in this session. The new code is not marked locally reproduced. GitHub Actions is the authoritative next test gate. Schemas and code must pass the CI matrix before the branch can advance beyond SUBMITTED.
+- RHWCC six-component ↔ explicit RDC whole-machine state bridge; preserves non-equivalent state roles.
+- Organisation proposals with schema-compatible parser, freshness/constitution/calibration/expiry/configuration/resource guards, and resolvability checks for model receipt, predicted joint trace and rollback.
+- Passing proposals are admitted for supervisor review only; no authorization or execution path.
+- CAL-C0–C5 calibration/evidence taxonomy remains separate from CMD-C0–C3 command authority.
+- Immutable calibration record and dependency DAG:
+  - record/graph canonical hashes;
+  - parent graph validation and cycle rejection;
+  - current-config fingerprints and explicit invalidation triggers;
+  - validity interval and typed evidence class;
+  - selective downstream invalidation; missing fingerprints fail closed as UNVERIFIED.
+- CFR-compatible calibration status event publisher:
+  - durable `calibration.status_changed` events;
+  - prior/current status and reasons, record/graph hashes, deterministic event ID;
+  - restart replay and idempotent re-publication;
+  - event identity and transition predecessor checks.
+- Docs 55–59, schemas, tests, v0.21 work-package register, paper P05 and source-led literature update.
 
-The structural precheck does not dereference references, prove hardware state, authenticate providers, verify signatures, evaluate a time-indexed thermal trajectory, or grant authority. A successful result is admissible for independent supervisor review only.
+## Verification status
 
-## Integration dependencies
-1. v0.20 PR #18 must pass corrected full-tree CI and be accepted before this stacked branch is treated as an integration candidate.
-2. Hardware v0.5 PR #17 remains a separate draft review; L0 interface semantics can be reviewed, but L1 budgets and L2 component locks remain open.
-3. The 22 December RDC thermal/organisation reference is a parent research input, not a Lean proof or physical device result.
+The latest exact-head GitHub Actions runs are still infrastructure-blocked. Some jobs terminate with failure but expose `steps: null`, no usable runner identity and no retrievable logs; other matrix jobs remain queued. The test commands therefore have not been reached in a reproducible run. Tracking issue #24.
+
+The local authoring environment did not run the current Python test suite. Do not mark the new calibration graph/journal tests as passed until CI or an independently reproduced environment executes them. Prior v0.19 node/integration checks are historical evidence only and do not validate this increment.
+
+## Explicit non-claims
+
+No Lean proof, physical calibration, verified instrument traceability, actual sensor/clock/thermal revalidation, physical optics/eye-safety test, neural recording, trained NIRA/IIPE model, production provider trust store, distributed consensus, robust thermal MPC or physical RDC device is claimed.
 
 ## Next acceptance tasks
-- Run Python 3.10–3.13 test matrix and resolve failures.
-- Validate both JSON schemas against structural test fixtures.
-- Add crosswalk/property-based tests for every explicit RHWCC and RDC state role.
-- Formalize partial mapping and proposal safety properties in Lean; do not label proof machine-checked until Lake build succeeds.
-- Add thermal trajectory and parameter-belief references once the parent RDC schema is stable.
-- Compare against a stateless scheduler and exhaustive finite-horizon reference on matched workload/resource boundaries.
+
+1. Restore Actions runner availability; obtain named steps/logs for the exact PR head.
+2. Run Python 3.10–3.13 tests, JSON Schema validation, notebook/CLI checks and demo.
+3. Add property-based DAG and event-replay/fault-injection tests.
+4. Add calibrated continuous environment validity predicates and connect CAL-C2 assessment to SIE transform lookup.
+5. Formalize partial RHWCC/RDC mapping and proposal-safety properties in Lean; do not claim proof until a Lake build succeeds.
+6. Compare the organisation-proposal method against a simple constitution-aware scheduler and finite-horizon oracle on identical workloads/resources.
+7. Add time-indexed thermal trajectory and uncertainty references only after RDC schema ownership stabilizes.
