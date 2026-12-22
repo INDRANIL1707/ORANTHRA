@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oronthra:schema:coupling-evidence:v1",
+  "title": "ORANTHRA coupling evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidence_id",
+    "component",
+    "source_id",
+    "modality",
+    "event_time_ns",
+    "timestamp_uncertainty_ns",
+    "clock_domain",
+    "calibration_version",
+    "quality",
+    "kind",
+    "payload_ref",
+    "payload_sha256",
+    "privacy_scope"
+  ],
+  "properties": {
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "component": {
+      "enum": [
+        "body",
+        "world",
+        "task",
+        "machine",
+        "uncertainty",
+        "policy"
+      ]
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "modality": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timestamp_uncertainty_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "clock_domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "calibration_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quality": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "kind": {
+      "enum": [
+        "measured",
+        "derived",
+        "external"
+      ]
+    },
+    "payload_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "privacy_scope": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

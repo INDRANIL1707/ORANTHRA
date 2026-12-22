@@ -39,3 +39,8 @@ The integration workflow runs `python -m compileall -q src tests` and `PYTHONPAT
 2. Resolve the existing Apache-2.0 versus proprietary/research metadata inconsistency before broad merge.
 3. Keep `main` unchanged until explicit review/merge approval.
 4. Preserve local v0.12.0 ZIP, Git bundle and wheel; the archive and bundle are independent recoverability copies and the bundle has imported-archive ancestry, not upstream ancestry.
+
+
+## ORANTHRA v0.20 research and engineering
+
+See docs/ORANTHRA_V020_README.md for the RHWCC system architecture, neural/somatic reconstruction, optical/spatial engine, federated OS/connectivity, product ecosystem, dataset atlas, papers, agent prompts and test instructions. This release is additive to the v0.19 joined baseline. No trained model or hardware validation is claimed.
