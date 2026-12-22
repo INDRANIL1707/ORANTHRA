@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:calibration-status-event:1.0",
+  "title": "ORANTHRA calibration status transition event v1.0",
+  "description": "Append-only audit event for calibration status changes. It carries no command authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id", "record_id", "record_sha256", "graph_sha256",
+    "previous_status", "current_status", "reasons", "observed_at_ns"
+  ],
+  "properties": {
+    "event_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "record_id": {"type": "string", "minLength": 1},
+    "record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "graph_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "previous_status": {
+      "type": ["string", "null"],
+      "enum": ["valid", "not_yet_valid", "expired", "stale", "unverified", "dependency_invalid", null]
+    },
+    "current_status": {
+      "enum": ["valid", "not_yet_valid", "expired", "stale", "unverified", "dependency_invalid"]
+    },
+    "reasons": {"type": "array", "items": {"type": "string"}},
+    "observed_at_ns": {"type": "integer", "minimum": 0}
+  }
+}
