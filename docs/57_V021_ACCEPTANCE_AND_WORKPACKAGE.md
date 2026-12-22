@@ -53,3 +53,25 @@ The current proposal guard checks scalar energy and peak-temperature estimates; 
 The current v0.20 integration full-tree workflow initially failed during checkout because it attempted to fetch a missing synthetic PR merge ref. This is a CI-infrastructure failure before compile/tests, not a code/test failure. The workflow was changed to pin the PR head SHA. Re-run results must be recorded before marking v0.20 integrated. v0.21 test status remains pending until its own workflow completes.
 
 No Lean verification, physical thermal measurement, optical bench measurement, neural recording or trained model result is claimed by this package.
+
+## WP-OR-025 — calibration dependency graph and durable transition journal
+
+**Research question:** can physical calibration records be versioned immutably, invalidated only where their actual dependency graph requires, and made auditable across process restart?
+
+**Scope:** immutable CAL-C0–C5 records; current device/configuration fingerprints; parent dependencies; explicit invalidation triggers; validity intervals; evidence class; source hashes/units; deterministic DAG validation and canonical hash; CFR status transition events.
+
+**Acceptance:**
+1. Duplicate IDs, missing parents and dependency cycles are rejected.
+2. A record is VALID only when its time interval is active, all required current fingerprints are present and match, no invalidation trigger is active, and all parents are VALID.
+3. Missing fingerprints fail closed as UNVERIFIED.
+4. A change invalidates only the directly affected records and their declared descendants.
+5. Calibration events are appended to CFR with deterministic event ID, record/graph hashes, prior/current status, reasons and observed time.
+6. Replay reconstructs latest state and repeated publishing does not duplicate transitions.
+7. Event or journal hash corruption is detected.
+8. Calibration status is never interpreted as command authorization.
+
+**Falsifiers:** if explicit dependency invalidation adds no benefit over simpler configuration-version matching, or if event persistence cannot be made restart-idempotent without unacceptable latency/complexity, retain the simpler mechanism. A structurally valid record is not instrument traceability or physical-state attestation.
+
+**Current verification:** submitted reference code/tests; Actions runner startup remains blocked, so no new test execution is claimed.
+
+**Next:** property-based DAG/event tests, continuous environmental-domain predicates and SIE/CFR consumer integration.
