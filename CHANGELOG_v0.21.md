@@ -8,8 +8,9 @@
 - Explicit resolvability requirements for model invocation receipt, predicted joint trace and rollback reference.
 - CAL-C0–C5 evidence/calibration architecture separated from CMD-C0–C3 command authority.
 - Immutable calibration record and dependency graph with fingerprint, validity, provenance, deterministic hash, and selective invalidation.
-- CFR calibration status-change event publisher with deterministic event identity, journal replay and idempotent restart behavior.
-- Docs 55–59, v0.21 acceptance/work-package register, paper P05 and dated literature update.
+- CFR calibration status-change event publisher with deterministic event identity, graph-revision-safe replay and idempotent restart behavior.
+- Consumer-specific calibration-use gate with a strict schema codec and per-CAL-level evidence allowlists; no universal level ladder or command authority is inferred.
+- Docs 55–60, v0.21 acceptance/work-package register, paper P05 and dated literature update.
 
 ## Validation boundary
 
