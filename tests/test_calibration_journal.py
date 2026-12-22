@@ -121,7 +121,7 @@ def test_replay_rejects_status_chain_corruption(tmp_path):
     publisher.publish(assess(g))
     # Modify in-memory payload to simulate a corrupted decoded journal record.
     journal.records[0].payload["previous_status"] = "stale"
-    with pytest.raises(ValueError, match="predecessor mismatch"):
+    with pytest.raises(ValueError, match="identity hash mismatch"):
         CalibrationEventPublisher(g, journal).publish(assess(g))
 
 
