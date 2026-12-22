@@ -44,3 +44,15 @@ The integration workflow runs `python -m compileall -q src tests` and `PYTHONPAT
 ## ORANTHRA v0.20 research and engineering
 
 See docs/ORANTHRA_V020_README.md for the RHWCC system architecture, neural/somatic reconstruction, optical/spatial engine, federated OS/connectivity, product ecosystem, dataset atlas, papers, agent prompts and test instructions. This release is additive to the v0.19 joined baseline. No trained model or hardware validation is claimed.
+
+
+## ORANTHRA v0.21 — calibration and RDC organisation integration
+
+The current umbrella review branch adds a reference-only RHWCC↔RDC organisation bridge, constitution-constrained supervisor-review proposals, CAL-C0–C5 evidence separation from CMD-C0–C3 authority, and a calibration governance chain:
+
+- `src/oranthra/calibration_graph.py`: immutable calibration records, fingerprints, explicit dependency DAG, validity intervals and selective invalidation.
+- `src/oranthra/calibration_journal.py`: durable status-transition events in CFR's hash-chained journal, with identity validation and idempotent restart replay.
+- `src/oranthra/calibration_use.py`: consumer-specific required CAL levels and **per-level** evidence-class policies; a valid target requires valid ancestors and approved evidence for each level.
+- Schemas and regression tests are under `schemas/` and `tests/`; design/acceptance notes are docs 55–60.
+
+A calibration assessment or accepted calibration-use decision is not a command authorization, instrument attestation or proof of physical truth. The current v0.21 code/tests are submitted but not reproduced in this session. GitHub Actions runner-startup failures are tracked in [issue #24](https://github.com/INDRANIL1707/ORANTHRA/issues/24); recent jobs have failed before exposing executable steps or logs. Review the exact state in [PR #20](https://github.com/INDRANIL1707/ORANTHRA/pull/20). Keep hardware L0/L1/L2 locks open until calibrated P0 bench evidence supports numeric requirements and component selection.
