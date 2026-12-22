@@ -544,5 +544,10 @@
       "url": "https://github.com/isaac-sim/IsaacLab",
       "purpose": "robotics simulation"
     }
-  ]
+  ],
+  "ingestion_policy": {
+    "raw_participant_data_in_git": false,
+    "unknown_license": "blocked_pending_review",
+    "commercial_training": "requires explicit commercial rights"
+  }
 }

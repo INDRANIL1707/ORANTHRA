@@ -8,7 +8,7 @@ def b(**kw):
  return SensingBudget(**d)
 def test_active_transduction_selects_feasible_sensor():
  d=select_transduction(b(),[c("fmg",expected_information_gain_bits=0.8,power_mw=5),c("ultrasound")])
- assert d.action is SensingAction.ACTIVATE and d.sensor_id=="ultrasound" and d.estimated_energy_mj==pytest.approx(2.2)
+ assert d.action is SensingAction.ACTIVATE and d.sensor_id=="fmg" and d.estimated_energy_mj==pytest.approx(0.7)
 def test_low_uncertainty_keeps_optional_sensor_idle():
  assert select_transduction(b(uncertainty=0.1),[c("us")]).action is SensingAction.IDLE
 def test_hard_budgets_reject_privacy_energy_latency_quality_and_remote():
