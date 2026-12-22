@@ -20,8 +20,13 @@
 - CFR-compatible calibration status event publisher:
   - durable `calibration.status_changed` events;
   - prior/current status and reasons, record/graph hashes, deterministic event ID;
-  - restart replay and idempotent re-publication;
+  - restart replay and idempotent re-publication across graph revisions when immutable record hashes match;
   - event identity and transition predecessor checks.
+- Consumer-specific calibration-use gate:
+  - explicit target record and required CAL levels;
+  - level-specific evidence-class allowlists (C0 traceability cannot be substituted by C3 user-pilot evidence);
+  - all ancestors must be valid; missing levels or unapproved evidence reject use;
+  - strict JSON mapping codec/schema; accepted use is never command authority.
 - Docs 55–59, schemas, tests, v0.21 work-package register, paper P05 and source-led literature update.
 
 ## Verification status
