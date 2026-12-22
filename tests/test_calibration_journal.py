@@ -143,7 +143,7 @@ def test_graph_extension_replays_status_for_unchanged_immutable_records(tmp_path
     extension = record(
         "extra-optical-reference",
         CalibrationLevel.C0_REFERENCE,
-        fingerprints={"instrument": "optical-cert-7"},
+        fingerprints={"optical_instrument": "optical-cert-7"},
         triggers=("reference_replaced",),
     )
     extended = CalibrationGraph((*original.records, extension))
