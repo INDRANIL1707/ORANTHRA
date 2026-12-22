@@ -72,6 +72,10 @@ class CalibrationEventPublisher:
             }
             if set(payload) != required:
                 raise ValueError("calibration journal event has missing or unsupported fields")
+            event_body = {key: value for key, value in payload.items() if key != "event_id"}
+            expected_event_id = hashlib.sha256(_canonical(event_body)).hexdigest()
+            if payload["event_id"] != expected_event_id:
+                raise ValueError("calibration journal event identity hash mismatch")
             record_id = payload["record_id"]
             if record_id not in self._records:
                 raise ValueError(f"journal references unknown calibration record: {record_id}")
