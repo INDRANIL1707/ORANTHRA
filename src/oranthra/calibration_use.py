@@ -66,6 +66,43 @@ class CalibrationUseRequirement:
         if not self.required_levels.issubset(seen_levels):
             raise ValueError("every required calibration level needs an evidence policy")
 
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, object]) -> "CalibrationUseRequirement":
+        required = {
+            "consumer_id", "target_record_id", "required_levels", "allowed_evidence_by_level"
+        }
+        if not isinstance(value, Mapping) or set(value) != required:
+            raise ValueError("calibration-use requirement has missing or unsupported fields")
+        required_levels = value["required_levels"]
+        evidence_map = value["allowed_evidence_by_level"]
+        if not isinstance(required_levels, list) or not isinstance(evidence_map, Mapping):
+            raise ValueError("required_levels must be an array and evidence policy must be an object")
+        policies = []
+        for level_name, classes in evidence_map.items():
+            if not isinstance(level_name, str) or not isinstance(classes, list):
+                raise ValueError("evidence policy values must be arrays keyed by CAL level")
+            policies.append((
+                CalibrationLevel(level_name),
+                frozenset(EvidenceClass(item) for item in classes),
+            ))
+        return cls(
+            consumer_id=value["consumer_id"],
+            target_record_id=value["target_record_id"],
+            required_levels=frozenset(CalibrationLevel(item) for item in required_levels),
+            allowed_evidence_by_level=tuple(sorted(policies, key=lambda item: item[0].value)),
+        )
+
+    def to_mapping(self) -> dict[str, object]:
+        return {
+            "consumer_id": self.consumer_id,
+            "target_record_id": self.target_record_id,
+            "required_levels": sorted(level.value for level in self.required_levels),
+            "allowed_evidence_by_level": {
+                level.value: sorted(item.value for item in classes)
+                for level, classes in sorted(self.allowed_evidence_by_level, key=lambda item: item[0].value)
+            },
+        }
+
 
 @dataclass(frozen=True)
 class CalibrationUseDecision:
