@@ -132,3 +132,55 @@ def test_replay_rejects_event_identity_hash_mismatch(tmp_path):
     journal.records[0].payload["event_id"] = "0" * 64
     with pytest.raises(ValueError, match="identity hash mismatch"):
         CalibrationEventPublisher(g, journal).publish(assess(g))
+
+
+def test_graph_extension_replays_status_for_unchanged_immutable_records(tmp_path):
+    original = graph()
+    path = tmp_path / "events.jsonl"
+    journal = DurableJournal(path)
+    CalibrationEventPublisher(original, journal).publish(assess(original))
+
+    extension = record(
+        "extra-optical-reference",
+        CalibrationLevel.C0_REFERENCE,
+        fingerprints={"instrument": "optical-cert-7"},
+        triggers=("reference_replaced",),
+    )
+    extended = CalibrationGraph((*original.records, extension))
+    fingerprints = {
+        "instrument": "cert-1", "afe": "afe-1", "camera": "cam-1",
+        "model": "model-1", "optical-cert-7": "optical-cert-7",
+    }
+    recovered = DurableJournal(path)
+    transitions = CalibrationEventPublisher(extended, recovered).publish(
+        extended.assess(current_fingerprints=fingerprints, now_ns=110)
+    )
+    assert [item.record_id for item in transitions] == ["extra-optical-reference"]
+    assert recovered.verify()
+
+
+def test_reusing_record_id_for_changed_calibration_is_rejected(tmp_path):
+    original = graph()
+    path = tmp_path / "events.jsonl"
+    journal = DurableJournal(path)
+    CalibrationEventPublisher(original, journal).publish(assess(original))
+
+    changed_audio = record(
+        "audio",
+        CalibrationLevel.C1_CHANNEL_TRANSFER,
+        parents=("root",),
+        fingerprints={"afe": "afe-2"},
+        triggers=("afe_replaced",),
+    )
+    changed_records = [item for item in original.records if item.record_id != "audio"]
+    changed_graph = CalibrationGraph((*changed_records, changed_audio))
+    with pytest.raises(ValueError, match="record hash mismatch"):
+        CalibrationEventPublisher(changed_graph, DurableJournal(path)).publish(
+            changed_graph.assess(
+                current_fingerprints={
+                    "instrument": "cert-1", "afe": "afe-2",
+                    "camera": "cam-1", "model": "model-1",
+                },
+                now_ns=120,
+            )
+        )
