@@ -5,12 +5,15 @@ link-layer simulator, battery model, or product performance prediction. Inputs a
 scenario assumptions. Outputs are derived estimates with units and evidence labels.
 """
 from __future__ import annotations
+import math
 from typing import Any
 
 EVIDENCE_CLASS = "derived_from_design_assumptions"
 
 def _positive(value: float, name: str, *, allow_zero: bool = False) -> float:
     v = float(value)
+    if not math.isfinite(v):
+        raise ValueError(f"{name} must be finite")
     if v < 0 or (v == 0 and not allow_zero):
         raise ValueError(f"{name} must be {'non-negative' if allow_zero else 'positive'}")
     return v
