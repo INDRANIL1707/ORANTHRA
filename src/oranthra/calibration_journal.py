@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from typing import Any, Protocol
 
 from oranthra.calibration_graph import (
@@ -77,13 +78,18 @@ class CalibrationEventPublisher:
             if payload["event_id"] != expected_event_id:
                 raise ValueError("calibration journal event identity hash mismatch")
             record_id = payload["record_id"]
+            for digest_name in ("record_sha256", "graph_sha256"):
+                digest = payload[digest_name]
+                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    raise ValueError(f"journal {digest_name} is not a lowercase SHA-256 digest")
+            # The journal can span multiple graph revisions. Historical events
+            # for records no longer in the active graph remain auditable but do
+            # not participate in the active graph's status cache.
             if record_id not in self._records:
-                raise ValueError(f"journal references unknown calibration record: {record_id}")
+                continue
             calibration_record = self._records[record_id]
             if payload["record_sha256"] != calibration_record.record_sha256:
                 raise ValueError(f"journal calibration record hash mismatch: {record_id}")
-            if payload["graph_sha256"] != self.graph.graph_sha256:
-                raise ValueError("journal calibration graph hash mismatch")
             try:
                 current = CalibrationStatus(payload["current_status"])
                 previous_raw = payload["previous_status"]
