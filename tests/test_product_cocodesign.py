@@ -69,3 +69,15 @@ def test_profile_budget_keeps_independent_links_separate():
     row = profile_budget(PROFILES['P1_HOST_ASSISTED_MONO'], ASSUMPTIONS)
     assert row['aggregate_raw_flows_gbps_not_a_single_bus'] > row['display_raw_total_gbps']
     assert 'not_a_single_bus' in 'aggregate_raw_flows_gbps_not_a_single_bus'
+
+
+def test_input_validation_rejects_nan_and_infinite_values():
+    for invalid in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            raw_image_rate_bps(1920, 1080, invalid, 24)
+        with pytest.raises(ValueError):
+            raw_biosignal_rate_bps(8, invalid, 24)
+        with pytest.raises(ValueError):
+            link_capacity_bps(invalid, 0.2, 0.7)
+        with pytest.raises(ValueError):
+            battery_runtime_h(invalid, 2.0, 0.8, 0.9)
