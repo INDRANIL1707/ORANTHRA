@@ -36,7 +36,7 @@ class CalibrationUseRequirement:
     consumer_id: str
     target_record_id: str
     required_levels: frozenset[CalibrationLevel]
-    allowed_evidence_classes: frozenset[EvidenceClass]
+    allowed_evidence_by_level: tuple[tuple[CalibrationLevel, frozenset[EvidenceClass]], ...]
 
     def __post_init__(self) -> None:
         for name in ("consumer_id", "target_record_id"):
@@ -47,10 +47,24 @@ class CalibrationUseRequirement:
             raise ValueError("required_levels must be a non-empty frozenset")
         if any(not isinstance(level, CalibrationLevel) for level in self.required_levels):
             raise ValueError("required_levels contains an unknown calibration level")
-        if not isinstance(self.allowed_evidence_classes, frozenset) or not self.allowed_evidence_classes:
-            raise ValueError("allowed_evidence_classes must be a non-empty frozenset")
-        if any(not isinstance(item, EvidenceClass) for item in self.allowed_evidence_classes):
-            raise ValueError("allowed_evidence_classes contains an unknown evidence class")
+        if not isinstance(self.allowed_evidence_by_level, tuple) or not self.allowed_evidence_by_level:
+            raise ValueError("allowed_evidence_by_level must be a non-empty immutable tuple")
+        seen_levels: set[CalibrationLevel] = set()
+        for item in self.allowed_evidence_by_level:
+            if not isinstance(item, tuple) or len(item) != 2:
+                raise ValueError("evidence policy entries must be (level, allowed-classes) tuples")
+            level, classes = item
+            if not isinstance(level, CalibrationLevel):
+                raise ValueError("evidence policy contains an unknown calibration level")
+            if level in seen_levels:
+                raise ValueError("evidence policy contains a duplicate calibration level")
+            if not isinstance(classes, frozenset) or not classes:
+                raise ValueError("each evidence policy level needs a non-empty allowed class set")
+            if any(not isinstance(evidence, EvidenceClass) for evidence in classes):
+                raise ValueError("evidence policy contains an unknown evidence class")
+            seen_levels.add(level)
+        if not self.required_levels.issubset(seen_levels):
+            raise ValueError("every required calibration level needs an evidence policy")
 
 
 @dataclass(frozen=True)
@@ -128,9 +142,11 @@ def evaluate_calibration_use(
         requirement.required_levels - present_levels,
         key=lambda level: level.value,
     ))
+    evidence_policy = dict(requirement.allowed_evidence_by_level)
     disallowed = tuple(
         record_id for record_id in lineage
-        if record_map[record_id].evidence_class not in requirement.allowed_evidence_classes
+        if record_map[record_id].level not in evidence_policy
+        or record_map[record_id].evidence_class not in evidence_policy.get(record_map[record_id].level, frozenset())
     )
 
     reasons: list[CalibrationUseRejection] = []
