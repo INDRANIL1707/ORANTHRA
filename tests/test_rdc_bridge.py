@@ -37,17 +37,21 @@ def snapshot():
     }
 
 
-def proposal(**overrides):
+def proposal_mapping(**overrides):
     values = dict(
         proposal_id="org-proposal-1", source_model_invocation_receipt="receipt-17",
         base_organisation_epoch=4, constitution_digest=DIGEST, target_scope="tile-group-2",
         candidate_configuration_id="cfg-safe-1", expected_benefit=0.12, uncertainty_radius=0.03,
-        predicted_joint_trace_ref="trace:sha256:123", energy_j=0.8, peak_temperature_k=318.0,
-        memory_bytes=4096, latency_ns=2_000_000, calibration_epoch="cal-9",
-        rollback_ref="organisation:epoch-4", expires_at_ns=10_000,
+        predicted_joint_trace_ref="trace:sha256:123",
+        resource_estimates={"energy_j": 0.8, "peak_temperature_k": 318.0, "memory_bytes": 4096, "latency_ns": 2_000_000},
+        calibration_epoch="cal-9", rollback_ref="organisation:epoch-4", expires_at_ns=10_000,
     )
     values.update(overrides)
-    return OrganisationProposal(**values)
+    return values
+
+
+def proposal(**overrides):
+    return OrganisationProposal.from_mapping(proposal_mapping(**overrides))
 
 
 def limits(**overrides):
@@ -62,7 +66,11 @@ def limits(**overrides):
 def check(item, **overrides):
     values = dict(
         current_organisation_epoch=4, current_constitution_digest=DIGEST,
-        current_calibration_epoch="cal-9", limits=limits(), now_ns=100,
+        current_calibration_epoch="cal-9",
+        available_model_invocation_receipts=frozenset({"receipt-17"}),
+        available_joint_trace_refs=frozenset({"trace:sha256:123"}),
+        available_rollback_refs=frozenset({"organisation:epoch-4"}),
+        limits=limits(), now_ns=100,
     )
     values.update(overrides)
     return precheck_organisation_proposal(item, **values)
@@ -101,6 +109,31 @@ def test_bridge_snapshot_rejects_unknown_fields_and_raw_payload_injection():
     assert not result.accepted and any("unsupported fields" in error for error in result.errors)
 
 
+def test_bridge_snapshot_handles_unhashable_bad_reference_without_crashing():
+    item = snapshot()
+    item["rhwcc_component_refs"]["body"] = [[]]
+    result = validate_bridge_snapshot(item)
+    assert not result.accepted
+
+
+def test_proposal_schema_shape_maps_to_typed_proposal():
+    item = proposal()
+    assert item.energy_j == pytest.approx(0.8)
+    assert item.peak_temperature_k == pytest.approx(318.0)
+    assert item.memory_bytes == 4096
+
+
+def test_proposal_rejects_authority_fields_and_unknown_resource_fields():
+    data = proposal_mapping()
+    data["authorization"] = "self-granted"
+    with pytest.raises(ValueError):
+        OrganisationProposal.from_mapping(data)
+    data = proposal_mapping()
+    data["resource_estimates"]["thermal_margin"] = 4.0
+    with pytest.raises(ValueError):
+        OrganisationProposal.from_mapping(data)
+
+
 def test_proposal_is_admitted_for_supervisor_review_but_never_authorizes_execution():
     result = check(proposal())
     assert result.status is ProposalStatus.ADMITTED_FOR_SUPERVISOR_REVIEW
@@ -108,42 +141,52 @@ def test_proposal_is_admitted_for_supervisor_review_but_never_authorizes_executi
     assert result.authorizes_execution is False
 
 
-def test_proposal_rejects_stale_organisation_epoch():
-    result = check(proposal(), current_organisation_epoch=5)
-    assert RejectionCode.STALE_ORGANISATION_EPOCH in result.rejection_codes
+def test_proposal_rejects_stale_organisation_epoch_and_constitution_mismatch():
+    stale = check(proposal(), current_organisation_epoch=5)
+    wrong = check(proposal(), current_constitution_digest="c" * 64)
+    assert RejectionCode.STALE_ORGANISATION_EPOCH in stale.rejection_codes
+    assert RejectionCode.CONSTITUTION_MISMATCH in wrong.rejection_codes
 
 
-def test_proposal_rejects_constitution_mismatch():
-    result = check(proposal(), current_constitution_digest="c" * 64)
-    assert RejectionCode.CONSTITUTION_MISMATCH in result.rejection_codes
-
-
-def test_proposal_rejects_stale_calibration_and_expired_proposal():
+def test_proposal_rejects_stale_calibration_and_expiry():
     stale = check(proposal(), current_calibration_epoch="cal-10")
     expired = check(proposal(expires_at_ns=100), now_ns=100)
     assert RejectionCode.CALIBRATION_EPOCH_MISMATCH in stale.rejection_codes
     assert RejectionCode.EXPIRED in expired.rejection_codes
 
 
-def test_proposal_rejects_unadmitted_configuration():
-    result = check(proposal(candidate_configuration_id="cfg-unknown"))
-    assert RejectionCode.CONFIGURATION_NOT_ADMITTED in result.rejection_codes
+def test_proposal_requires_resolvable_invocation_trace_and_rollback_references():
+    result = check(
+        proposal(),
+        available_model_invocation_receipts=frozenset(),
+        available_joint_trace_refs=frozenset(),
+        available_rollback_refs=frozenset(),
+    )
+    assert RejectionCode.MODEL_RECEIPT_UNRESOLVED in result.rejection_codes
+    assert RejectionCode.JOINT_TRACE_UNRESOLVED in result.rejection_codes
+    assert RejectionCode.ROLLBACK_UNAVAILABLE in result.rejection_codes
 
 
-def test_proposal_enforces_energy_temperature_memory_and_latency_envelope():
-    item = proposal(energy_j=2.0, peak_temperature_k=330.0, memory_bytes=9000, latency_ns=6_000_000)
+def test_proposal_rejects_unadmitted_configuration_and_resource_envelope_violations():
+    item = proposal(candidate_configuration_id="cfg-unknown", resource_estimates={
+        "energy_j": 2.0, "peak_temperature_k": 330.0, "memory_bytes": 9000, "latency_ns": 6_000_000
+    })
     result = check(item)
     assert set(result.rejection_codes) == {
-        RejectionCode.ENERGY_LIMIT, RejectionCode.TEMPERATURE_LIMIT,
-        RejectionCode.MEMORY_LIMIT, RejectionCode.LATENCY_LIMIT,
+        RejectionCode.CONFIGURATION_NOT_ADMITTED, RejectionCode.ENERGY_LIMIT,
+        RejectionCode.TEMPERATURE_LIMIT, RejectionCode.MEMORY_LIMIT, RejectionCode.LATENCY_LIMIT,
     }
 
 
-def test_proposal_rejects_nonfinite_or_negative_uncertainty():
+def test_proposal_rejects_nonfinite_and_negative_uncertainty():
+    data = proposal_mapping()
+    data["expected_benefit"] = float("nan")
     with pytest.raises(ValueError):
-        proposal(expected_benefit=float("nan"))
+        OrganisationProposal.from_mapping(data)
+    data = proposal_mapping()
+    data["uncertainty_radius"] = -0.1
     with pytest.raises(ValueError):
-        proposal(uncertainty_radius=-0.1)
+        OrganisationProposal.from_mapping(data)
 
 
 def test_schema_forbids_authorization_and_execution_fields():

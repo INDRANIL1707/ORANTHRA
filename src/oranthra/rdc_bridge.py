@@ -55,7 +55,8 @@ def validate_bridge_snapshot(value: Mapping[str, Any]) -> BridgeValidation:
     if value.get("schema_version") != "1.0":
         errors.append("schema_version must be 1.0")
     for name in ("snapshot_id", "clock_domain", "calibration_epoch"):
-        if not isinstance(value.get(name), str) or not value.get(name, "").strip():
+        item = value.get(name)
+        if not isinstance(item, str) or not item.strip():
             errors.append(f"{name} must be a non-empty string")
     for name in ("created_at_ns", "event_time_ns", "event_time_uncertainty_ns", "organisation_epoch"):
         item = value.get(name)
@@ -76,7 +77,7 @@ def validate_bridge_snapshot(value: Mapping[str, Any]) -> BridgeValidation:
                 continue
             if any(not isinstance(ref, str) or not ref.strip() for ref in refs):
                 errors.append(f"RHWCC component {component} contains an invalid reference")
-            if len(refs) != len(set(refs)):
+            elif len(refs) != len(set(refs)):
                 errors.append(f"RHWCC component {component} contains duplicate references")
 
     rdc = value.get("rdc_state_refs")
@@ -99,6 +100,9 @@ class RejectionCode(str, Enum):
     CONSTITUTION_MISMATCH = "constitution_mismatch"
     CALIBRATION_EPOCH_MISMATCH = "calibration_epoch_mismatch"
     EXPIRED = "expired"
+    MODEL_RECEIPT_UNRESOLVED = "model_receipt_unresolved"
+    JOINT_TRACE_UNRESOLVED = "joint_trace_unresolved"
+    ROLLBACK_UNAVAILABLE = "rollback_unavailable"
     CONFIGURATION_NOT_ADMITTED = "configuration_not_admitted"
     ENERGY_LIMIT = "energy_limit"
     TEMPERATURE_LIMIT = "temperature_limit"
@@ -140,13 +144,47 @@ class OrganisationProposal:
             raise ValueError("memory_bytes must be a non-negative integer")
         if type(self.latency_ns) is not int or self.latency_ns < 0:
             raise ValueError("latency_ns must be a non-negative integer")
-        if not _SHA256.fullmatch(self.constitution_digest):
+        if not isinstance(self.constitution_digest, str) or not _SHA256.fullmatch(self.constitution_digest):
             raise ValueError("constitution_digest must be a lowercase SHA-256 digest")
         for name in ("expected_benefit", "uncertainty_radius", "energy_j", "peak_temperature_k"):
             if not math.isfinite(getattr(self, name)):
                 raise ValueError(f"{name} must be finite")
         if self.uncertainty_radius < 0 or self.energy_j < 0 or self.peak_temperature_k < 0:
             raise ValueError("uncertainty and resource estimates must be non-negative")
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "OrganisationProposal":
+        """Parse the public v0.1 schema shape without accepting authority fields."""
+        required = {
+            "proposal_id", "source_model_invocation_receipt", "base_organisation_epoch",
+            "constitution_digest", "target_scope", "candidate_configuration_id",
+            "expected_benefit", "uncertainty_radius", "predicted_joint_trace_ref",
+            "resource_estimates", "calibration_epoch", "rollback_ref", "expires_at_ns",
+        }
+        if not isinstance(value, Mapping) or set(value) != required:
+            raise ValueError("proposal mapping has missing or unsupported fields")
+        resources = value["resource_estimates"]
+        resource_fields = {"energy_j", "peak_temperature_k", "memory_bytes", "latency_ns"}
+        if not isinstance(resources, Mapping) or set(resources) != resource_fields:
+            raise ValueError("resource_estimates has missing or unsupported fields")
+        return cls(
+            proposal_id=value["proposal_id"],
+            source_model_invocation_receipt=value["source_model_invocation_receipt"],
+            base_organisation_epoch=value["base_organisation_epoch"],
+            constitution_digest=value["constitution_digest"],
+            target_scope=value["target_scope"],
+            candidate_configuration_id=value["candidate_configuration_id"],
+            expected_benefit=value["expected_benefit"],
+            uncertainty_radius=value["uncertainty_radius"],
+            predicted_joint_trace_ref=value["predicted_joint_trace_ref"],
+            energy_j=resources["energy_j"],
+            peak_temperature_k=resources["peak_temperature_k"],
+            memory_bytes=resources["memory_bytes"],
+            latency_ns=resources["latency_ns"],
+            calibration_epoch=value["calibration_epoch"],
+            rollback_ref=value["rollback_ref"],
+            expires_at_ns=value["expires_at_ns"],
+        )
 
 
 @dataclass(frozen=True)
@@ -187,10 +225,13 @@ def precheck_organisation_proposal(
     current_organisation_epoch: int,
     current_constitution_digest: str,
     current_calibration_epoch: str,
+    available_model_invocation_receipts: frozenset[str],
+    available_joint_trace_refs: frozenset[str],
+    available_rollback_refs: frozenset[str],
     limits: ProposalLimits,
     now_ns: int,
 ) -> ProposalCheck:
-    """Check freshness, constitution, calibration and resource limits only.
+    """Check references, freshness, constitution, calibration and resource limits.
 
     A passing result means the proposal may be presented to an authority-owned
     supervisor. It does not alter current organisation or grant any permission.
@@ -199,7 +240,7 @@ def precheck_organisation_proposal(
         raise ValueError("current_organisation_epoch must be a non-negative integer")
     if type(now_ns) is not int or now_ns < 0:
         raise ValueError("now_ns must be a non-negative integer")
-    if not _SHA256.fullmatch(current_constitution_digest):
+    if not isinstance(current_constitution_digest, str) or not _SHA256.fullmatch(current_constitution_digest):
         raise ValueError("current_constitution_digest must be a lowercase SHA-256 digest")
     if not isinstance(current_calibration_epoch, str) or not current_calibration_epoch.strip():
         raise ValueError("current_calibration_epoch is required")
@@ -213,6 +254,12 @@ def precheck_organisation_proposal(
         reasons.append(RejectionCode.CALIBRATION_EPOCH_MISMATCH)
     if proposal.expires_at_ns <= now_ns:
         reasons.append(RejectionCode.EXPIRED)
+    if proposal.source_model_invocation_receipt not in available_model_invocation_receipts:
+        reasons.append(RejectionCode.MODEL_RECEIPT_UNRESOLVED)
+    if proposal.predicted_joint_trace_ref not in available_joint_trace_refs:
+        reasons.append(RejectionCode.JOINT_TRACE_UNRESOLVED)
+    if proposal.rollback_ref not in available_rollback_refs:
+        reasons.append(RejectionCode.ROLLBACK_UNAVAILABLE)
     if proposal.candidate_configuration_id not in limits.allowed_configuration_ids:
         reasons.append(RejectionCode.CONFIGURATION_NOT_ADMITTED)
     if proposal.energy_j > limits.max_energy_j:
