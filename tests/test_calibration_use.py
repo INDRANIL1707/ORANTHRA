@@ -6,7 +6,6 @@ from oranthra.calibration_graph import (
     CalibrationGraph,
     CalibrationLevel,
     CalibrationRecord,
-    CalibrationStatus,
     EvidenceClass,
 )
 from oranthra.calibration_use import (
@@ -38,7 +37,10 @@ def spatial_graph(root_evidence=EvidenceClass.MEASURED_BENCH):
     root = rec("reference", CalibrationLevel.C0_REFERENCE, evidence=root_evidence)
     camera = rec("camera-transfer", CalibrationLevel.C1_CHANNEL_TRANSFER, parents=("reference",))
     spatial = rec("spatial-transform", CalibrationLevel.C2_TIME_GEOMETRY, parents=("camera-transfer",))
-    model = rec("gaze-probability", CalibrationLevel.C3_MODEL_UNCERTAINTY, parents=("spatial-transform",))
+    model = rec(
+        "gaze-probability", CalibrationLevel.C3_MODEL_UNCERTAINTY,
+        parents=("spatial-transform",), evidence=EvidenceClass.MEASURED_USER_PILOT,
+    )
     return CalibrationGraph((model, spatial, camera, root))
 
 
@@ -55,16 +57,20 @@ def assessment(graph, triggers=()):
     )
 
 
-def requirement(target="spatial-transform", levels=None, evidence=None):
+def requirement(target="spatial-transform", levels=None, evidence_by_level=None):
+    required = frozenset(levels or {
+        CalibrationLevel.C0_REFERENCE,
+        CalibrationLevel.C1_CHANNEL_TRANSFER,
+        CalibrationLevel.C2_TIME_GEOMETRY,
+    })
+    evidence = evidence_by_level or tuple(
+        (level, frozenset({EvidenceClass.MEASURED_BENCH})) for level in sorted(required, key=lambda x: x.value)
+    )
     return CalibrationUseRequirement(
         consumer_id="SIE.world-overlay",
         target_record_id=target,
-        required_levels=frozenset(levels or {
-            CalibrationLevel.C0_REFERENCE,
-            CalibrationLevel.C1_CHANNEL_TRANSFER,
-            CalibrationLevel.C2_TIME_GEOMETRY,
-        }),
-        allowed_evidence_classes=frozenset(evidence or {EvidenceClass.MEASURED_BENCH}),
+        required_levels=required,
+        allowed_evidence_by_level=tuple(evidence),
     )
 
 
@@ -77,17 +83,21 @@ def test_spatial_consumer_accepts_complete_measured_c0_c1_c2_lineage():
     assert decision.authorizes_execution is False
 
 
-def test_model_consumer_can_require_c3_without_implicitly_requiring_c4():
+def test_model_consumer_uses_level_specific_c3_pilot_evidence_without_requiring_c4():
     graph = spatial_graph()
-    req = requirement(
-        target="gaze-probability",
-        levels={
-            CalibrationLevel.C0_REFERENCE,
-            CalibrationLevel.C1_CHANNEL_TRANSFER,
-            CalibrationLevel.C2_TIME_GEOMETRY,
-            CalibrationLevel.C3_MODEL_UNCERTAINTY,
-        },
+    levels = {
+        CalibrationLevel.C0_REFERENCE,
+        CalibrationLevel.C1_CHANNEL_TRANSFER,
+        CalibrationLevel.C2_TIME_GEOMETRY,
+        CalibrationLevel.C3_MODEL_UNCERTAINTY,
+    }
+    evidence = (
+        (CalibrationLevel.C0_REFERENCE, frozenset({EvidenceClass.MEASURED_BENCH})),
+        (CalibrationLevel.C1_CHANNEL_TRANSFER, frozenset({EvidenceClass.MEASURED_BENCH})),
+        (CalibrationLevel.C2_TIME_GEOMETRY, frozenset({EvidenceClass.MEASURED_BENCH})),
+        (CalibrationLevel.C3_MODEL_UNCERTAINTY, frozenset({EvidenceClass.MEASURED_USER_PILOT})),
     )
+    req = requirement(target="gaze-probability", levels=levels, evidence_by_level=evidence)
     decision = evaluate_calibration_use(graph, assessment(graph), req)
     assert decision.accepted
     assert CalibrationLevel.C4_USER_TASK_ADAPTATION not in req.required_levels
@@ -124,6 +134,13 @@ def test_synthetic_evidence_is_rejected_by_measured_only_consumer():
     assert "reference" in decision.disallowed_evidence_records
 
 
+def test_user_pilot_evidence_cannot_substitute_for_instrument_traceability():
+    graph = spatial_graph(root_evidence=EvidenceClass.MEASURED_USER_PILOT)
+    decision = evaluate_calibration_use(graph, assessment(graph), requirement())
+    assert decision.status is CalibrationUseStatus.REJECTED
+    assert "reference" in decision.disallowed_evidence_records
+
+
 def test_missing_target_record_is_rejected():
     graph = spatial_graph()
     decision = evaluate_calibration_use(
@@ -133,13 +150,25 @@ def test_missing_target_record_is_rejected():
     assert decision.rejection_codes == (CalibrationUseRejection.TARGET_RECORD_MISSING,)
 
 
-def test_policy_must_name_nonempty_consumer_requirements():
+def test_policy_requires_level_specific_nonempty_evidence_rules():
     with pytest.raises(ValueError):
         CalibrationUseRequirement(
-            "SIE", "spatial-transform", frozenset(), frozenset({EvidenceClass.MEASURED_BENCH})
+            "SIE", "spatial-transform", frozenset(), ()
         )
     with pytest.raises(ValueError):
         CalibrationUseRequirement(
             "SIE", "spatial-transform",
-            frozenset({CalibrationLevel.C2_TIME_GEOMETRY}), frozenset()
+            frozenset({CalibrationLevel.C2_TIME_GEOMETRY}), ()
+        )
+    with pytest.raises(ValueError):
+        CalibrationUseRequirement(
+            "SIE", "spatial-transform",
+            frozenset({CalibrationLevel.C2_TIME_GEOMETRY}),
+            ((CalibrationLevel.C2_TIME_GEOMETRY, frozenset()),),
+        )
+    with pytest.raises(ValueError):
+        CalibrationUseRequirement(
+            "SIE", "spatial-transform",
+            frozenset({CalibrationLevel.C2_TIME_GEOMETRY}),
+            ((CalibrationLevel.C0_REFERENCE, frozenset({EvidenceClass.MEASURED_BENCH})),),
         )
