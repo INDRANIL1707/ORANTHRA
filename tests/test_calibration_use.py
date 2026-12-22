@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from oranthra.calibration_graph import (
@@ -172,3 +175,41 @@ def test_policy_requires_level_specific_nonempty_evidence_rules():
             frozenset({CalibrationLevel.C2_TIME_GEOMETRY}),
             ((CalibrationLevel.C0_REFERENCE, frozenset({EvidenceClass.MEASURED_BENCH})),),
         )
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_consumer_policy_mapping_round_trip_and_schema_is_closed():
+    original = requirement(
+        target="gaze-probability",
+        levels={
+            CalibrationLevel.C0_REFERENCE,
+            CalibrationLevel.C1_CHANNEL_TRANSFER,
+            CalibrationLevel.C2_TIME_GEOMETRY,
+            CalibrationLevel.C3_MODEL_UNCERTAINTY,
+        },
+        evidence_by_level=(
+            (CalibrationLevel.C0_REFERENCE, frozenset({EvidenceClass.MEASURED_BENCH})),
+            (CalibrationLevel.C1_CHANNEL_TRANSFER, frozenset({EvidenceClass.MEASURED_BENCH})),
+            (CalibrationLevel.C2_TIME_GEOMETRY, frozenset({EvidenceClass.MEASURED_BENCH})),
+            (CalibrationLevel.C3_MODEL_UNCERTAINTY, frozenset({EvidenceClass.MEASURED_USER_PILOT})),
+        ),
+    )
+    rebuilt = CalibrationUseRequirement.from_mapping(original.to_mapping())
+    assert rebuilt == original
+    schema = json.loads((ROOT / "schemas" / "calibration_use_requirement_v1.schema.json").read_text())
+    assert schema["additionalProperties"] is False
+    assert "authorization" not in schema["properties"]
+    assert "execution_command" not in schema["properties"]
+
+
+def test_consumer_policy_mapping_rejects_unknown_fields_and_bad_levels():
+    data = requirement().to_mapping()
+    data["authorization"] = "self-granted"
+    with pytest.raises(ValueError):
+        CalibrationUseRequirement.from_mapping(data)
+    data = requirement().to_mapping()
+    data["required_levels"] = ["CAL-C9"]
+    with pytest.raises(ValueError):
+        CalibrationUseRequirement.from_mapping(data)
