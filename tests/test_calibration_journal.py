@@ -149,13 +149,14 @@ def test_graph_extension_replays_status_for_unchanged_immutable_records(tmp_path
     extended = CalibrationGraph((*original.records, extension))
     fingerprints = {
         "instrument": "cert-1", "afe": "afe-1", "camera": "cam-1",
-        "model": "model-1", "optical-cert-7": "optical-cert-7",
+        "model": "model-1", "optical_instrument": "optical-cert-7",
     }
     recovered = DurableJournal(path)
     transitions = CalibrationEventPublisher(extended, recovered).publish(
         extended.assess(current_fingerprints=fingerprints, now_ns=110)
     )
     assert [item.record_id for item in transitions] == ["extra-optical-reference"]
+    assert transitions[0].current_status is CalibrationStatus.VALID
     assert recovered.verify()
 
 
