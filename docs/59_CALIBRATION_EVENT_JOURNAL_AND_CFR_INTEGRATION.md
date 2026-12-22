@@ -6,7 +6,7 @@
 
 Calibration validity is not useful to CFR/SIE/OIS if it exists only as a transient boolean. A camera remount, AFE change, clock reset, model update or environmental excursion should create a durable, auditable record of the affected calibration chain and the reason.
 
-The \`CalibrationEventPublisher\` consumes a graph assessment and a CFR-compatible append-only journal. It emits \`calibration.status_changed\` only when a record's status changes. Each event carries record and graph hashes, previous/current status, reason list and assessment time. The publisher reconstructs the latest state from the journal at startup, making retries idempotent across restarts.
+The `CalibrationEventPublisher` consumes a graph assessment and a CFR-compatible append-only journal. It emits `calibration.status_changed` only when a record's status changes. Each event carries record and graph hashes, previous/current status, reason list and assessment time. The publisher reconstructs the latest state from the journal at startup, making retries idempotent across restarts.
 
 ## Contract
 
