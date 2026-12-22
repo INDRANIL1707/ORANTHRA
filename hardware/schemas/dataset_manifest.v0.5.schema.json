@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.local/schemas/dataset_manifest.v0.5.schema.json",
+  "title": "ORANTHRA Dataset Manifest v0.5",
+  "description": "Manifest shape plus lineage hints; separate audit code must enforce split-group disjointness and source/evidence consistency.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","dataset_id","dataset_version","purpose","records","split_policy","created_at"],
+  "properties": {
+    "schema_version": {"const": "0.5.0"},
+    "dataset_id": {"type": "string", "minLength": 1},
+    "dataset_version": {"type": "string", "minLength": 1},
+    "purpose": {"type": "string", "minLength": 1},
+    "source_citation": {"type": ["string","null"]},
+    "license_or_consent_reference": {"type": ["string","null"]},
+    "data_use_constraints": {"type": "array", "items": {"type": "string"}},
+    "split_policy": {"type": "object","required": ["method","group_fields"],"properties": {"method": {"type": "string"},"group_fields": {"type": "array","items": {"type": "string"},"minItems": 1},"external_test_locked": {"type": "boolean"},"notes": {"type": ["string","null"]}},"additionalProperties": false},
+    "records": {"type": "array", "items": {"$ref": "#/$defs/record"}},
+    "created_at": {"type": "string", "format": "date-time"},
+    "producer_code_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"},
+    "environment_lock_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"}
+  },
+  "$defs": {
+    "record": {
+      "type": "object", "additionalProperties": false,
+      "required": ["record_id","origin","evidence_class","raw_sha256","split","device_group","session_group","calibration_ids","timestamp_semantics"],
+      "properties": {
+        "record_id": {"type": "string", "minLength": 1},
+        "origin": {"enum": ["synthetic","simulated","public_imported","measured_bench","measured_user"]},
+        "evidence_class": {"enum": ["synthetic","simulated","public_imported","measured","derived"]},
+        "raw_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "raw_uri": {"type": ["string","null"]},
+        "parent_record_ids": {"type": "array", "items": {"type": "string"}},
+        "split": {"enum": ["train","validation","test","external_test","unassigned"]},
+        "subject_group": {"type": ["string","null"]},
+        "session_group": {"type": "string", "minLength": 1},
+        "device_group": {"type": "string", "minLength": 1},
+        "placement_group": {"type": ["string","null"]},
+        "environment_group": {"type": ["string","null"]},
+        "task_group": {"type": ["string","null"]},
+        "calibration_ids": {"type": "array", "items": {"type": "string"}},
+        "firmware_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"},
+        "preprocessing_sha256": {"type": ["string","null"], "pattern": "^[a-fA-F0-9]{64}$"},
+        "timestamp_semantics": {"type": "string", "minLength": 1},
+        "clock_id": {"type": ["string","null"]},
+        "timestamp_uncertainty_ms": {"type": ["number","null"], "minimum": 0},
+        "label_source": {"type": ["string","null"]},
+        "quality_flags": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": ["string","null"]}
+      }
+    }
+  }
+}
