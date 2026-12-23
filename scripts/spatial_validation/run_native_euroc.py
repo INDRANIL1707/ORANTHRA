@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, Optional, Sequence
 
 from run_native_kitti import ensure_ros_master, run_logged, sha256_file
@@ -40,6 +41,26 @@ def numeric_rows(path: Path, expected_fields: int) -> list[list[float]]:
             raise ValueError("{}:{} contains a non-finite pose field".format(path,line_no))
         rows.append(values)
     return rows
+
+
+def timestamped_pose_rows(path: Path) -> list[list[float]]:
+    """Read TUM-like EuRoC rows while keeping nanosecond timestamps exact."""
+    parsed=[]
+    for line_no,line in enumerate(path.read_text(encoding="utf-8").splitlines(),1):
+        if not line.strip(): continue
+        fields=line.split()
+        if len(fields)!=8: raise ValueError("{}:{} expected 8 timestamped pose fields".format(path,line_no))
+        try:
+            stamp=int(Decimal(fields[0]).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+            values=[float(value) for value in fields[1:8]]
+        except Exception as exc: raise ValueError("{}:{} contains invalid pose data".format(path,line_no)) from exc
+        if not all(value==value and abs(value)!=float("inf") for value in values):
+            raise ValueError("{}:{} contains non-finite pose data".format(path,line_no))
+        parsed.append([stamp]+values)
+    for index in range(1,len(parsed)):
+        if parsed[index][0]<=parsed[index-1][0]:
+            raise ValueError("{} timestamps must be strictly increasing".format(path))
+    return parsed
 
 
 def pose_timestamp_match(rows: Sequence[Sequence[float]], camera_times_ns: Sequence[int], tolerance_ns: int) -> Dict[str, Any]:
@@ -190,7 +211,7 @@ def main() -> int:
             run["timestamp_file_path"]=str(stamp_path)
             run["timestamp_file_sha256"]=sha256_file(stamp_path)
             if run["exit_code"]==0 and trajectory.is_file():
-                rows=numeric_rows(trajectory,8)
+                rows=timestamped_pose_rows(trajectory)
                 timestamps_match=pose_timestamp_match(rows,camera_times,args.timestamp_tolerance_ns)
                 run.update(timestamps_match)
                 run["trajectory_rows"]=len(rows)
