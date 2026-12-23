@@ -16,7 +16,8 @@
         "ghosts",
         "pupil expansion",
         "eye safety"
-      ]
+      ],
+      "execution_command": "python hardware/HAA-0.3/models/reduced_order_screens.py"
     },
     {
       "id": "THERM-RC-03",
@@ -29,7 +30,8 @@
         "contact resistance",
         "human thermal boundary",
         "material identification"
-      ]
+      ],
+      "execution_command": "python hardware/HAA-0.3/models/reduced_order_screens.py"
     },
     {
       "id": "MECH-HINGE-01",
@@ -42,7 +44,8 @@
         "friction",
         "fatigue",
         "material identification"
-      ]
+      ],
+      "execution_command": "python hardware/HAA-0.3/models/reduced_order_screens.py"
     },
     {
       "id": "CAD-ENV-01",
@@ -83,5 +86,11 @@
     "Do not describe reduced-order runs as full digital-twin validation.",
     "Do not use assumed model parameters as product measurements or safety limits.",
     "Do not freeze components on the basis of these screens alone."
-  ]
+  ],
+  "reproduction": {
+    "install": "python -m pip install -r hardware/HAA-0.3/requirements-models.txt",
+    "run": "python hardware/HAA-0.3/models/reduced_order_screens.py",
+    "expected_output": "hardware/HAA-0.3/results/haa03_reduced_order_baseline.json",
+    "status": "RUNNER_DEFINED_EXECUTION_NOT_YET_REVIEWED"
+  }
 }
