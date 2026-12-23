@@ -61,6 +61,16 @@ def test_scene_snapshot_rejects_duplicate_and_orphan_paths() -> None:
         SceneSnapshot("s", "stage", "src", 0, 0, UpAxis.Y, Handedness.RIGHT, 1.0, (orphan,))
 
 
+def test_scene_snapshot_requires_direct_parent_relation() -> None:
+    root = SceneNode("/World", "/", "Xform", IDENTITY4)
+    nested = SceneNode("/World/Room/Chair", "/World", "Xform", IDENTITY4)
+    with pytest.raises(ValueError, match="direct parent"):
+        SceneSnapshot("s", "stage", "src", 0, 0, UpAxis.Y, Handedness.RIGHT, 1.0, (root, nested))
+    unparented = SceneNode("/Orphan", None, "Xform", IDENTITY4)
+    with pytest.raises(ValueError, match="direct parent"):
+        SceneSnapshot("s", "stage", "src", 0, 0, UpAxis.Y, Handedness.RIGHT, 1.0, (unparented,))
+
+
 def test_scene_node_rejects_non_affine_and_nonfinite_matrix() -> None:
     with pytest.raises(ValueError, match="homogeneous"):
         SceneNode("/A", "/", "Xform", ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 1)))
