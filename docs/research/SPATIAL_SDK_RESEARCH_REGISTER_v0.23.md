@@ -19,6 +19,7 @@ The SDK intentionally does not infer scene geometry from SLAM map points, silent
 - **schemas/spatial_scene_snapshot_v1.schema.json**
 - **schemas/localization_estimate_v1.schema.json**
 - **tests/test_spatial_sdk.py**
+- **tests/fixtures/spatial_scene_minimal_v1.usda** and **tests/test_openusd_integration.py** — committed real-`pxr` fixture, test currently skipped locally because `pxr.Usd` is not installed.
 - **src/oranthra/schemas/*.json** — byte-identical package resources for the three versioned contracts; parity is tested against canonical root schemas.
 - **src/oranthra/trajectory_eval.py** — timestamp-matched translation/rotation ATE and RPE, none/SE3/SIM3 alignment, and evaluation-protocol hash.
 - **tests/test_trajectory_eval.py** and **examples/spatial_sdk_synthetic_experiment.py** — deterministic synthetic transform checks.
@@ -98,7 +99,7 @@ The captured synthetic fixture contains two deterministic six-pose cases:
 - **Known SE(3) transform:** the recorded fixture injects a 90-degree yaw and translation; unit tests separately exercise a 150-degree yaw so the non-positive-trace quaternion-conversion branch is covered. Recovered scale 1.0; translational ATE RMSE 7.63e-16 m; rotational ATE RMSE 0 rad; translational RPE RMSE 8.31e-16 m; rotational RPE RMSE 0 rad.
 - **Known Sim(3) transform:** scale 2.5, yaw and translation. Recovered scale 2.4999999999999996; translational ATE RMSE 6.57e-16 m; rotational ATE RMSE 0 rad; translational RPE RMSE 3.03e-16 m; rotational RPE RMSE 0 rad.
 
-These near-zero values are expected from exact synthetic transformations. They prove only that the evaluator recovers the injected transform within floating-point tolerance; they are **not** OpenUSD, ORB-SLAM3, VINS-Fusion or physical-system results. The SIM3 output deliberately warns that scale alignment removes metric-scale error. The exact report lives at **experiments/spatial_sdk_v0.23/trajectory_eval_synthetic_v1.json** and is schema-validated locally. Focused suite: 29 tests passed in the authoring workspace, including the large-angle quaternion branch and metric-schema checks; compileall passed. These are not a full-tree or hosted-CI result.
+These near-zero values are expected from exact synthetic transformations. They prove only that the evaluator recovers the injected transform within floating-point tolerance; they are **not** OpenUSD, ORB-SLAM3, VINS-Fusion or physical-system results. The SIM3 output deliberately warns that scale alignment removes metric-scale error. The exact report lives at **experiments/spatial_sdk_v0.23/trajectory_eval_synthetic_v1.json** and is schema-validated locally. Focused suite: **30 passed, 1 skipped** in the authoring workspace (the optional live-OpenUSD integration test is skipped because `pxr.Usd` is not installed); compileall passed. The suite includes the large-angle quaternion branch, scene transform composition and stage-units-to-metres conversion, trajectory metrics, schema validation and packaged-schema parity. These are not full-tree or hosted-CI results. These are not a full-tree or hosted-CI result.
 ## 6. Licensing and process boundary
 
 The upstream ORB-SLAM3 README states GPLv3, and the upstream VINS-Fusion README states GPLv3. OpenUSD's repository contains an explicit top-level licence plus third-party notices; review the precise version and dependencies in use. Do not vendor or copy source code from any upstream project in this SDK increment. The current adapters define a neutral data contract and an integration boundary; this is not legal advice and does not by itself resolve combined-work obligations. Any distribution/linking decision needs review of the exact dependency graph and licence texts. ORB-SLAM3's upstream README also notes a commercial licensing contact.
@@ -116,18 +117,22 @@ The upstream ORB-SLAM3 README states GPLv3, and the upstream VINS-Fusion README 
 | Localization quaternion and covariance checks | Unit tests | Local candidate tests |
 | Provider identity/provenance/scale-state checks | Unit tests | Local candidate tests |
 | OpenUSD traversal boundary | Fake pxr stage and matrix fixture | Local interface test only |
-| OpenUSD real usd-core integration | Live stage fixture | Not run |
+| OpenUSD real usd-core integration | Committed `tests/fixtures/spatial_scene_minimal_v1.usda` and `tests/test_openusd_integration.py` check traversal, local/world transforms, axis, units and allowlisted metadata | Skipped locally because `pxr.Usd` is not installed |
 | ORB-SLAM3 native build/run | Native toolchain + dataset | Not run |
 | VINS-Fusion native build/run | Native toolchain + dataset | Not run |
 | ATE/RPE, relocalization and latency benchmark | Reproducible dataset campaign | Not run |
 | Physical sensor synchronization and calibration | Bench instrumentation | Not run |
 | GitHub Actions | Hosted runner logs | Deferred while repository compute allowance is exhausted; do not infer pass/fail |
 
+## 9. Packaging verification — local authoring environment
+
+The isolated v0.23 SDK increment wheel was rebuilt with the locally installed build backend using `python -m pip wheel . --no-deps --no-build-isolation -w dist-final`, then installed into a clean target directory without network resolution. A post-install import check exercised the public scene/provider/evaluator API and loaded all three JSON Schema resources through `importlib.resources`. Wheel SHA-256: `bb685175da40b52ce5fe83180fa1fc4b84a7b5eea8dd41f8714137dd2c0c36e1`. This local workspace packages the v0.23 spatial SDK increment; it is not the complete remote ORANTHRA source tree and must not be represented as a wheel of every umbrella module.
+
 ## 8. Next acceptance gates
 
 - Installable wheel and clean-environment import test on Python 3.10–3.13.
 - Schema validation from emitted to_dict outputs using JSON Schema 2020-12.
-- Real usd-core integration test with a committed minimal .usda fixture.
+- Run the committed real-`pxr` integration test with the optional `openusd` extra; it is present but has not passed in this environment.
 - One concrete subprocess/ROS bridge for either ORB-SLAM3 or VINS-Fusion, including framing, backpressure, process lifetime, restart behavior and stale-output rejection. Keep each engine independent.
 - Dataset benchmark harness with immutable manifests, ATE/RPE, held-out sequence, repeated runs and artifact hashes.
 - Licence/NOTICE review before native binaries, headers or linked native components are distributed.
