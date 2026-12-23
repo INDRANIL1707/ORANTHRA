@@ -114,4 +114,4 @@ def test_euroc_rosbag_and_runner_scripts_parse_without_ros_imports() -> None:
         ast.parse((SCRIPTS/filename).read_text(encoding="utf-8"),filename=filename)
     manifest=json.loads((ROOT/"toolchains/spatial_validation_manifest.v1.json").read_text())
     assert manifest["euroc_vio_profile"]["timestamp_tolerance_ns"]==5_000_000
-    assert "SaveTrajectoryEuRoC" in (SCRIPTS/"run_native_euroc.py").read_text()
+    assert "stereo_inertial_euroc" in (SCRIPTS/"run_native_euroc.py").read_text()
