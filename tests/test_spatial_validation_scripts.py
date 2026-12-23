@@ -81,6 +81,34 @@ def test_native_evaluator_rotation_and_translation_parser() -> None:
     assert abs(q[3]) == pytest.approx(2 ** -0.5)
 
 
+def test_orb_tum_timestamped_trajectory_parser_preserves_time_and_pose() -> None:
+    module = load_script("evaluate_native_kitti.py")
+    rows = [
+        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        [1.1, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        [1.2, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    ]
+    trajectory = module.build_tum_trajectory(
+        "orb-test", "orb_slam3", "orb-world", rows, "dataset-id",
+        "a" * 64, "b" * 64
+    )
+    assert [sample.timestamp_ns for sample in trajectory.samples] == [1_000_000_000, 1_100_000_000, 1_200_000_000]
+    assert trajectory.samples[1].position_m == pytest.approx((1.0, 0.0, 0.0))
+    assert trajectory.samples[2].orientation_xyzw == pytest.approx((0.0, 0.0, 0.0, 1.0))
+
+
+def test_orb_tum_timestamped_trajectory_parser_rejects_nonmonotonic_time() -> None:
+    module = load_script("evaluate_native_kitti.py")
+    rows = [
+        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        [1.2, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    ]
+    with pytest.raises(ValueError, match="strictly increasing"):
+        module.build_tum_trajectory("orb-test", "orb_slam3", "orb-world", rows,
+                                    "dataset-id", "a" * 64, "b" * 64)
+
+
 def test_native_evaluator_rejects_bad_pose_rows(tmp_path: Path) -> None:
     module = load_script("evaluate_native_kitti.py")
     path = tmp_path / "bad.txt"
