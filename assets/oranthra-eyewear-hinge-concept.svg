@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="820" viewBox="0 0 1440 820" role="img" aria-labelledby="t d">
+<title id="t">ORANTHRA original eyewear and hinge concept study</title><desc id="d">Original conceptual line illustration of a lightweight spatial eyewear frame, temple arm, bridge, optical aperture and an enlarged generic articulated hinge. Not manufacturing geometry.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b2a"/><stop offset="1" stop-color="#172b3a"/></linearGradient><linearGradient id="lens" x2="1" y2="1"><stop stop-color="#74d8d0" stop-opacity=".22"/><stop offset="1" stop-color="#6da5e8" stop-opacity=".06"/></linearGradient><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#e5f1f3"/><stop offset="1" stop-color="#8faab6"/></linearGradient></defs>
+<rect width="1440" height="820" rx="28" fill="url(#bg)"/>
+<g fill="#dce9ef" font-family="Arial,sans-serif"><text x="72" y="76" font-size="24" letter-spacing="4" fill="#79d7d0">ORANTHRA / FORM STUDY</text><text x="72" y="126" font-size="42" font-weight="600">Spatial eyewear — frame &amp; articulation</text><text x="72" y="166" font-size="18" fill="#9db4c1">Original concept illustration · proportions and hinge are exploratory, not production dimensions</text></g>
+<!-- main side three-quarter frame -->
+<g transform="translate(95 225)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M90 210 C118 126 218 91 365 103 L506 122 C546 129 571 157 572 194 L568 255 C564 293 537 318 495 322 L181 328 C125 326 87 287 90 210Z" fill="url(#lens)" stroke="#c5e0e7" stroke-width="9"/>
+<path d="M604 193 C618 153 653 137 706 145 L982 181 C1009 185 1027 204 1025 225 C1023 246 1004 260 977 258 L695 229 C647 224 618 218 604 193Z" fill="none" stroke="url(#metal)" stroke-width="16"/>
+<path d="M566 189 C584 174 600 173 616 184 L635 204 L619 229 L590 229 C576 222 566 207 566 189Z" fill="#284653" stroke="#8cded8" stroke-width="7"/>
+<circle cx="600" cy="202" r="10" fill="#8cded8"/><path d="M604 194 L620 180 M604 210 L621 225" stroke="#d5eef0" stroke-width="4"/>
+<path d="M89 208 C60 189 35 188 13 202" fill="none" stroke="#c5e0e7" stroke-width="8"/>
+<path d="M365 104 C389 83 419 83 445 111" fill="none" stroke="#c5e0e7" stroke-width="8"/>
+<path d="M445 111 C461 130 470 149 473 173" fill="none" stroke="#c5e0e7" stroke-width="8"/>
+<path d="M150 340 Q315 374 495 334" fill="none" stroke="#4e7586" stroke-width="3" stroke-dasharray="8 10"/>
+<g fill="#dce9ef" stroke="none" font-family="Arial,sans-serif"><text x="150" y="405" font-size="20">Optical aperture</text><text x="150" y="431" font-size="15" fill="#9db4c1">See-through display region</text><text x="720" y="115" font-size="20">Temple / load path</text><text x="720" y="141" font-size="15" fill="#9db4c1">Enclosure and flex routing remain conceptual</text></g>
+<path d="M280 324 L280 385 L265 385" fill="none" stroke="#79d7d0" stroke-width="2"/><path d="M835 153 L835 95" fill="none" stroke="#79d7d0" stroke-width="2"/>
+</g>
+<!-- hinge detail card -->
+<g transform="translate(1040 250)">
+<rect width="330" height="400" rx="22" fill="#1d3544" stroke="#496979" stroke-width="2"/>
+<text x="28" y="48" fill="#79d7d0" font-family="Arial,sans-serif" font-size="17" letter-spacing="2">DETAIL / HINGE</text>
+<text x="28" y="82" fill="#dce9ef" font-family="Arial,sans-serif" font-size="23">Articulated joint</text>
+<g transform="translate(40 130)" stroke-linejoin="round">
+<path d="M0 74 H93 Q111 74 111 92 V120 H0Z" fill="#718d9b" stroke="#d4e5e9" stroke-width="4"/>
+<path d="M111 83 Q130 55 154 70 L185 91 L166 119 L134 107 Q119 104 111 120Z" fill="#385a68" stroke="#9ce2dc" stroke-width="4"/>
+<path d="M166 91 L250 45 Q265 37 274 53 L282 67 L196 122Z" fill="#718d9b" stroke="#d4e5e9" stroke-width="4"/>
+<circle cx="148" cy="91" r="16" fill="#102331" stroke="#9ce2dc" stroke-width="5"/>
+<path d="M148 91 L148 35 M148 91 L207 150" stroke="#79d7d0" stroke-width="2" stroke-dasharray="5 6"/>
+<path d="M123 28 A43 43 0 0 1 190 42" fill="none" stroke="#79d7d0" stroke-width="3"/>
+<path d="M181 30 L191 42 L176 45" fill="none" stroke="#79d7d0" stroke-width="3"/>
+</g>
+<g fill="#dce9ef" font-family="Arial,sans-serif"><text x="28" y="310" font-size="17">Pivot / retention zone</text><text x="28" y="337" font-size="14" fill="#9db4c1">Conceptual articulation only;</text><text x="28" y="358" font-size="14" fill="#9db4c1">not a disclosed mechanism spec.</text></g>
+</g>
+<text x="72" y="760" fill="#8faab6" font-family="Arial,sans-serif" font-size="15">ORANTHRA · Original vector artwork · Concept-level public visual · No third-party product imagery</text>
+</svg>
