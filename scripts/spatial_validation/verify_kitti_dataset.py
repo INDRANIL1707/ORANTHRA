@@ -67,12 +67,18 @@ def main() -> int:
             break
 
     images: dict[str, list[Path]] = {}
+    expected_names = [f"{index:06d}.png" for index in range(len(times))]
     for camera in ("image_0", "image_1"):
         folder=seq/camera
         paths=sorted(folder.glob("*.png"))
         images[camera]=paths
         if len(paths)!=len(times):
             errors.append(f"{camera} PNG count {len(paths)} != times.txt rows {len(times)}")
+        actual_names=[path.name for path in paths]
+        if actual_names != expected_names:
+            missing=sorted(set(expected_names)-set(actual_names))
+            unexpected=sorted(set(actual_names)-set(expected_names))
+            errors.append(f"{camera} frame names must be contiguous six-digit KITTI indices; missing={missing[:10]} unexpected={unexpected[:10]}")
         if not paths:
             errors.append(f"{camera} contains no PNG frames")
     if len(gt_lines)!=len(times):
