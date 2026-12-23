@@ -133,7 +133,7 @@ The recorded synthetic SE3 and SIM3 cases recover their injected transforms to f
 
 ### Coordinate and safety contract
 
-Pose translation is expressed in metres. Quaternion order is x,y,z,w. Covariance order is [x,y,z,rotation_x,rotation_y,rotation_z], where rotation values are radians. Every pose states its world/body frames, timestamp uncertainty, calibration epoch, map identity, source event references, tracking state and scale status. Consumers must use an explicit calibrated frame transform before joining a SLAM pose with a scene frame. Metric scale must not be inferred from monocular output without external scale evidence.
+Pose translation is expressed in metres. Quaternion order is x,y,z,w. Covariance order is [x,y,z,rotation_x,rotation_y,rotation_z], where rotation values are radians. Every pose states its world/body frames, timestamp uncertainty, calibration epoch, map identity, source event references, tracking state and scale status. `world_transform(path)` composes local transforms in stage units; `world_transform_meters(path)` converts world-space translation using the stage's `meters_per_unit` metadata. Consumers must use an explicit calibrated frame transform before joining a SLAM pose with a scene frame. Metric scale must not be inferred from monocular output without external scale evidence.
 
 A localization estimate is evidence, not a command or permission. Command approval remains in the OS-layer policy boundary. This increment does not claim real-device calibration, native SLAM execution, trajectory accuracy, end-to-end latency or safety qualification.
 
