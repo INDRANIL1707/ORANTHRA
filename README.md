@@ -197,6 +197,7 @@ This follow-on adds an executable stereo-camera + IMU validation path, kept sepa
 - Host-side evaluator: scripts/spatial_validation/evaluate_native_euroc.py
 - End-to-end wrapper: scripts/spatial_validation/run_native_euroc.sh
 - Owner-controlled workflow: .github/workflows/euroc-vio-self-hosted.yml
+- Self-hosted runner/cloud setup: docs/CI_SELF_HOSTED_SPATIAL_VALIDATION_SETUP_v0.25.md
 
 ### Environment and invocation
 
