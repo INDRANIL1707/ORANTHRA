@@ -235,3 +235,6 @@ The first implementation must be small enough to inspect and formalize, but broa
 ## 13. Evidence status
 
 The v0.22 Sensorium, interaction, IIPE/NIRA, coupling, scheduler, federation and runtime modules are software reference implementations with CPU-level tests and explicit limitations. HAA-0.2 remains a proposed hardware architecture. The repository's paper programme and verification plan explicitly identify experiments that have not been performed. KEI-0.1 is therefore a research specification, not a tested user product, a trained model or a verified system.
+## 14. Executable reference increment
+
+The first CPU reference is described in docs/67_KEI_EXECUTABLE_KERNEL_GRAPH_AND_INTENT_REFERENCE_v0.1.md. It defines typed kernel contracts, finite graph validation, a restricted invocation lifecycle and a versioned persistent-intent ledger. The reference is model-independent and does not execute external effects. The intent ledger is currently in-memory; integration with the repository durable journal, Task Capsule, CFR and Sensorium is a distinct next increment. Local focused tests and schema validation are evidence of this implementation slice only, not a production or hardware result.
