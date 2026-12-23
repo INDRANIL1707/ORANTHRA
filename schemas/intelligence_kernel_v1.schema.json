@@ -1,0 +1,657 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:kei:intelligence-kernel:v1",
+  "title": "ORANTHRA KEI Intelligence Kernel Definition v1",
+  "description": "Typed bounded computation contract. It cannot grant permission or directly execute external effects.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kernel_id",
+    "version",
+    "kind",
+    "input_ports",
+    "output_ports",
+    "state_model",
+    "effect_class",
+    "evidence_policy",
+    "temporal_contract",
+    "resource_profile",
+    "privacy_policy",
+    "failure_policy",
+    "implementation",
+    "privacy_ceiling"
+  ],
+  "properties": {
+    "kernel_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "kind": {
+      "enum": [
+        "EVIDENCE",
+        "CONTEXT",
+        "HYPOTHESIS",
+        "PLANNING",
+        "PRESENTATION",
+        "OUTCOME",
+        "ADAPTATION"
+      ]
+    },
+    "input_ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "semantic_type",
+          "unit",
+          "time_domain",
+          "privacy_class",
+          "coordinate_frame",
+          "evidence_required"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantic_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "privacy_class": {
+            "enum": [
+              "PUBLIC",
+              "PERSONAL",
+              "SENSITIVE",
+              "BIOMETRIC",
+              "SAFETY_CRITICAL"
+            ]
+          },
+          "coordinate_frame": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_required": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "output_ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "semantic_type",
+          "unit",
+          "time_domain",
+          "privacy_class",
+          "coordinate_frame",
+          "evidence_required"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantic_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "privacy_class": {
+            "enum": [
+              "PUBLIC",
+              "PERSONAL",
+              "SENSITIVE",
+              "BIOMETRIC",
+              "SAFETY_CRITICAL"
+            ]
+          },
+          "coordinate_frame": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_required": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "state_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "read_set",
+        "write_set",
+        "commit_mode"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "STATELESS",
+            "INVOCATION",
+            "TASK",
+            "USER_APPROVED_PROFILE"
+          ]
+        },
+        "read_set": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "write_set": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "commit_mode": {
+          "enum": [
+            "NONE",
+            "PROPOSE_DELTA",
+            "APPEND_ONLY",
+            "VERSIONED_CAS"
+          ]
+        }
+      }
+    },
+    "effect_class": {
+      "enum": [
+        "PURE",
+        "PROPOSE_STATE_DELTA",
+        "PROPOSE_INTENT",
+        "REQUEST_AUTHORIZATION"
+      ]
+    },
+    "evidence_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provenance_required",
+        "preserve_source_evidence",
+        "allow_hypothesis_only"
+      ],
+      "properties": {
+        "provenance_required": {
+          "type": "boolean"
+        },
+        "preserve_source_evidence": {
+          "const": true
+        },
+        "allow_hypothesis_only": {
+          "type": "boolean"
+        },
+        "minimum_independent_sources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted_evidence_classes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "MEASURED",
+              "DERIVED",
+              "EXTERNAL",
+              "SIMULATED",
+              "ASSUMED"
+            ]
+          }
+        }
+      }
+    },
+    "temporal_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deadline_class",
+        "max_input_age_ns",
+        "max_clock_uncertainty_ns",
+        "output_ttl_ns",
+        "late_policy"
+      ],
+      "properties": {
+        "deadline_class": {
+          "enum": [
+            "HARD",
+            "FIRM",
+            "SOFT",
+            "BACKGROUND",
+            "UNSPECIFIED"
+          ]
+        },
+        "deadline_ns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "max_input_age_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_clock_uncertainty_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_ttl_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "late_policy": {
+          "enum": [
+            "ABSTAIN",
+            "DROP_STALE",
+            "DEFER",
+            "RECOMPUTE",
+            "REQUIRE_CLARIFICATION"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "deadline_class": {
+                "enum": [
+                  "HARD",
+                  "FIRM"
+                ]
+              }
+            },
+            "required": [
+              "deadline_class"
+            ]
+          },
+          "then": {
+            "required": [
+              "deadline_ns"
+            ],
+            "properties": {
+              "deadline_ns": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "resource_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_estimate_us",
+        "memory_bytes",
+        "network_bytes",
+        "evidence_class",
+        "operating_corner"
+      ],
+      "properties": {
+        "cpu_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "gpu_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "npu_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "dsp_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "network_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "power_estimate_mw": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "thermal_zone_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "placement_constraints": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "DEVICE_LOCAL",
+              "BODY_LOCAL",
+              "PHONE",
+              "RESERVOIR",
+              "WORKSTATION",
+              "REMOTE_ALLOWED",
+              "REMOTE_FORBIDDEN"
+            ]
+          }
+        },
+        "evidence_class": {
+          "enum": [
+            "MEASURED",
+            "ANALYTICAL_BOUND",
+            "SIMULATED",
+            "ASSUMED",
+            "UNKNOWN"
+          ]
+        },
+        "operating_corner": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "privacy_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "data_classes",
+        "locality",
+        "retention_class"
+      ],
+      "properties": {
+        "data_classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "PUBLIC",
+              "PERSONAL",
+              "SENSITIVE",
+              "BIOMETRIC",
+              "SAFETY_CRITICAL"
+            ]
+          }
+        },
+        "locality": {
+          "enum": [
+            "DEVICE_ONLY",
+            "USER_ECOSYSTEM",
+            "REMOTE_WITH_APPROVAL",
+            "REMOTE_ALLOWED"
+          ]
+        },
+        "retention_class": {
+          "enum": [
+            "EPHEMERAL",
+            "TASK_LIFETIME",
+            "USER_APPROVED_DURABLE",
+            "AUDIT_REFERENCE_ONLY"
+          ]
+        },
+        "raw_payload_export_allowed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "failure_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on_invalid_input",
+        "on_timeout",
+        "on_missing_dependency",
+        "cancellation_supported",
+        "idempotent",
+        "retry_limit"
+      ],
+      "properties": {
+        "on_invalid_input": {
+          "enum": [
+            "REJECT",
+            "ABSTAIN",
+            "REQUEST_CLARIFICATION"
+          ]
+        },
+        "on_timeout": {
+          "enum": [
+            "ABSTAIN",
+            "CANCEL",
+            "DEFER",
+            "RECOMPUTE"
+          ]
+        },
+        "on_missing_dependency": {
+          "enum": [
+            "FAIL",
+            "DEFER",
+            "ALTERNATIVE_KERNEL"
+          ]
+        },
+        "cancellation_supported": {
+          "type": "boolean"
+        },
+        "idempotent": {
+          "type": "boolean"
+        },
+        "retry_limit": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation_id",
+        "implementation_version",
+        "implementation_kind",
+        "provenance_ref"
+      ],
+      "properties": {
+        "implementation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "implementation_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "implementation_kind": {
+          "enum": [
+            "DETERMINISTIC_CODE",
+            "MODEL",
+            "EXISTING_ENGINE_ADAPTER",
+            "HARDWARE_PROVIDER",
+            "REMOTE_SERVICE",
+            "COMPOSITE_GRAPH"
+          ]
+        },
+        "artifact_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provenance_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "declassification_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cancellation_supported": {
+      "type": "boolean"
+    },
+    "idempotent": {
+      "type": "boolean"
+    },
+    "privacy_ceiling": {
+      "enum": [
+        "PUBLIC",
+        "PERSONAL",
+        "SENSITIVE",
+        "BIOMETRIC",
+        "SAFETY_CRITICAL"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "effect_class": {
+            "const": "PURE"
+          }
+        },
+        "required": [
+          "effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state_model": {
+            "properties": {
+              "write_set": {
+                "maxItems": 0
+              },
+              "commit_mode": {
+                "const": "NONE"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "effect_class": {
+            "const": "PROPOSE_STATE_DELTA"
+          }
+        },
+        "required": [
+          "effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state_model": {
+            "properties": {
+              "write_set": {
+                "minItems": 1
+              },
+              "commit_mode": {
+                "enum": [
+                  "PROPOSE_DELTA",
+                  "APPEND_ONLY",
+                  "VERSIONED_CAS"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "effect_class": {
+            "enum": [
+              "PROPOSE_INTENT",
+              "REQUEST_AUTHORIZATION"
+            ]
+          }
+        },
+        "required": [
+          "effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state_model": {
+            "properties": {
+              "write_set": {
+                "maxItems": 0
+              },
+              "commit_mode": {
+                "const": "NONE"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

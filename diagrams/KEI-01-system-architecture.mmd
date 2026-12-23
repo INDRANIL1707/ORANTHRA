@@ -1,0 +1,53 @@
+flowchart TB
+  subgraph HUMAN["Human and environment"]
+    VOICE["Voice / AIE"]
+    GAZE["Gaze / OIS"]
+    GESTURE["Gesture / GIE"]
+    NEURAL["Neural & somatic / NAE-NIRA"]
+    WORLD["World / SIE"]
+  end
+  subgraph EVIDENCE["Sensorium and evidence"]
+    ING["Event-time ingress"]
+    RHWCC["RHWCC state B/W/T/M/U/P"]
+    IIPE["IIPE hypotheses"]
+  end
+  subgraph KEI["Kernelized Ecosystem Intelligence"]
+    INTENT["Persistent intent graph"]
+    MEM["Governed memory & outcome ledger"]
+    PLANNER["Kernel graph compiler"]
+    RUNTIME["Kernel runtime / placement"]
+  end
+  subgraph INTERACTION["HCI and output"]
+    IC["Interaction Compiler"]
+    OPT["Optical engine + local compositor"]
+    AUD["Audio / haptic / conventional UI"]
+  end
+  subgraph AUTH["Authority and execution"]
+    CFR["CFR / command authority"]
+    BROKER["Federation / provider broker"]
+    DEV["Devices, apps, environment"]
+    OUT["Observed outcome / reconciliation"]
+  end
+  VOICE --> ING
+  GAZE --> ING
+  GESTURE --> ING
+  NEURAL --> ING
+  WORLD --> ING
+  ING --> RHWCC
+  RHWCC --> IIPE
+  IIPE --> INTENT
+  RHWCC <--> INTENT
+  MEM <--> INTENT
+  INTENT --> PLANNER
+  PLANNER --> RUNTIME
+  RUNTIME --> IC
+  IC --> OPT
+  IC --> AUD
+  RUNTIME --> CFR
+  CFR --> BROKER
+  BROKER --> DEV
+  DEV --> OUT
+  OUT --> MEM
+  OUT --> INTENT
+  OPT --> ING
+  AUD --> ING

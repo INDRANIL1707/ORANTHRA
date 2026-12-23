@@ -1,0 +1,26 @@
+stateDiagram-v2
+  [*] --> CAPTURED
+  CAPTURED --> INTERPRETED: evidence-linked hypothesis
+  INTERPRETED --> CLARIFICATION_REQUIRED: ambiguity / conflict
+  CLARIFICATION_REQUIRED --> INTERPRETED: user correction
+  INTERPRETED --> COMMITTED: explicit user commitment
+  COMMITTED --> PLANNED: task/kernel graph created
+  PLANNED --> AUTHORIZATION_PENDING: side effect required
+  AUTHORIZATION_PENDING --> AUTHORIZED: CFR permit + required confirmation
+  AUTHORIZATION_PENDING --> PAUSED: denied / waiting
+  AUTHORIZED --> EXECUTING: provider request sent
+  EXECUTING --> WAITING: external dependency
+  EXECUTING --> RESULT_REPORTED: receipt received
+  EXECUTING --> OUTCOME_UNKNOWN: timeout after possible effect
+  OUTCOME_UNKNOWN --> RECONCILING: query provider / observer
+  RECONCILING --> RESULT_REPORTED: effect established
+  RECONCILING --> FAILED: effect absent / irrecoverable
+  RESULT_REPORTED --> VERIFIED: success criteria evidenced
+  RESULT_REPORTED --> FAILED: negative outcome evidenced
+  VERIFIED --> CLOSED
+  FAILED --> PLANNED: explicit replan
+  COMMITTED --> CANCELLED
+  PLANNED --> CANCELLED
+  PAUSED --> PLANNED: authorized resume
+  CAPTURED --> EXPIRED
+  INTERPRETED --> EXPIRED
