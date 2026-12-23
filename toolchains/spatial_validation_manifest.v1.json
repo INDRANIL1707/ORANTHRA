@@ -55,8 +55,12 @@
     "vins_executable": "devel/lib/vins/kitti_odom_test",
     "metric_scale": true,
     "alignment_policy": "SE3 only for shared stereo metric-scale comparison; SIM3 results, if produced, must be reported separately and never labelled metric-scale accuracy.",
-    "strict_pose_count": true,
-    "note": "KITTI is user-provided due to dataset access/terms and size. Do not invent a dataset path or report a benchmark until raw images, timestamps, poses and checksums have been verified."
+    "strict_pose_count": false,
+    "note": "KITTI is user-provided due to dataset access/terms and size. Do not invent a dataset path or report a benchmark until raw images, timestamps, poses and checksums have been verified.",
+    "orb_output_format": "TUM timestamped pose: timestamp_seconds tx ty tz qx qy qz qw; the native headless patch switches SaveTrajectoryKITTI to SaveTrajectoryTUM.",
+    "vins_output_format": "One row-major 3x4 T_w_camera matrix per input frame from KITTIOdomTest.cpp; attach times.txt only if row count exactly matches.",
+    "orb_timestamp_tolerance_ns": 5000000,
+    "pose_association_policy": "ORB-SLAM3 timestamps must monotonically map to an input timestamp within 5 ms; VINS-Fusion output must have exactly one pose row per times.txt entry."
   },
   "outputs": {
     "run_manifest": "artifacts/spatial_validation/run_manifest.json",
@@ -65,6 +69,6 @@
     "native_build": "artifacts/spatial_validation/native_build_manifest.json",
     "kitti_metrics": "artifacts/spatial_validation/kitti_metrics_v1.json",
     "log_directory": "artifacts/spatial_validation/logs/",
-    "failure_policy": "Keep stdout/stderr logs, command, exit code, source commit, dataset artifact hashes and environment details. Missing output is FAIL/BLOCKED, not PASS."
+    "failure_policy": "Missing outputs, bad frame counts, timestamp mismatches, engine nonzero exit or invalid metrics are FAIL/BLOCKED; never claim PASS without validated artifacts."
   }
 }
