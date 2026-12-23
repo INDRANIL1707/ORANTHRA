@@ -1,0 +1,2 @@
+# JSON Schema validation dependency for KEI contract regression tests.
+jsonschema==4.26.0
