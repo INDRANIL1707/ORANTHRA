@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="700" viewBox="0 0 1440 700" role="img" aria-labelledby="t d">
+<title id="t">ORANTHRA spatial interaction and movement concept</title><desc id="d">Original diagram showing a neutral hand silhouette progressing through reach, pinch and release gestures, with motion arcs and a spatial interface plane. Conceptual interaction illustration, not a sensor or inference specification.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b2a"/><stop offset="1" stop-color="#1b3040"/></linearGradient><linearGradient id="plane" x2="1" y2="1"><stop stop-color="#62d3cb" stop-opacity=".18"/><stop offset="1" stop-color="#77a8e8" stop-opacity=".05"/></linearGradient></defs>
+<rect width="1440" height="700" rx="28" fill="url(#bg)"/>
+<g font-family="Arial,sans-serif"><text x="72" y="76" fill="#79d7d0" font-size="22" letter-spacing="4">ORANTHRA / INTERACTION STUDY</text><text x="72" y="126" fill="#e3edf1" font-size="40" font-weight="600">Movement as a continuous interaction signal</text><text x="72" y="165" fill="#9db4c1" font-size="18">Illustrative motion sequence · gestures are evidence interpreted in context, not unconditional commands</text></g>
+<g transform="translate(80 220)">
+<path d="M20 350 L1250 350 L1330 285 L100 285Z" fill="url(#plane)" stroke="#5d9b9e" stroke-width="2"/>
+<path d="M100 285 L100 75 L1330 75 L1330 285" fill="none" stroke="#426576" stroke-width="2" stroke-dasharray="8 10"/>
+<g stroke="#79d7d0" fill="none" stroke-width="3"><path d="M175 195 C275 65 390 65 485 190"/><path d="M485 190 C585 65 700 65 795 190"/><path d="M795 190 C895 65 1010 65 1105 190"/></g>
+<g fill="#79d7d0"><circle cx="175" cy="195" r="7"/><circle cx="485" cy="190" r="7"/><circle cx="795" cy="190" r="7"/><circle cx="1105" cy="190" r="7"/></g>
+<!-- hand silhouettes abstracted as paths -->
+<g fill="#8ba9b5" stroke="#d4e5e9" stroke-width="4" stroke-linejoin="round">
+<path d="M145 285 L145 228 Q145 210 161 210 Q177 210 177 228 L177 185 Q177 168 193 168 Q209 168 209 185 L209 216 L218 153 Q221 136 237 139 Q253 142 250 159 L241 220 L263 179 Q272 164 286 172 Q300 180 291 196 L267 245 Q255 269 238 285Z"/>
+<path d="M455 285 L455 220 Q455 204 471 204 Q487 204 487 220 L487 173 Q487 156 503 156 Q519 156 519 173 L519 216 L519 150 Q519 133 535 133 Q551 133 551 150 L551 220 L567 178 Q574 161 590 167 Q606 173 599 190 L578 250 Q567 276 548 285Z"/>
+<path d="M765 285 L765 220 Q765 204 781 204 Q797 204 797 220 L797 173 Q797 156 813 156 Q829 156 829 173 L829 216 L829 150 Q829 133 845 133 Q861 133 861 150 L861 220 L877 178 Q884 161 900 167 Q916 173 909 190 L888 250 Q877 276 858 285Z"/>
+<path d="M1075 285 L1075 235 Q1075 219 1091 219 Q1107 219 1107 235 L1107 190 Q1107 173 1123 173 Q1139 173 1139 190 L1139 225 L1160 200 Q1172 186 1184 197 Q1196 208 1184 222 L1150 261 Q1138 276 1120 285Z"/>
+</g>
+<g font-family="Arial,sans-serif" fill="#e3edf1" text-anchor="middle"><text x="215" y="410" font-size="20">Reach</text><text x="215" y="437" font-size="15" fill="#9db4c1">Motion onset</text><text x="525" y="410" font-size="20">Approach</text><text x="525" y="437" font-size="15" fill="#9db4c1">Trajectory context</text><text x="835" y="410" font-size="20">Pinch</text><text x="835" y="437" font-size="15" fill="#9db4c1">Candidate interaction</text><text x="1145" y="410" font-size="20">Release</text><text x="1145" y="437" font-size="15" fill="#9db4c1">Feedback / completion</text></g>
+</g>
+<text x="72" y="660" fill="#8faab6" font-family="Arial,sans-serif" font-size="15">ORANTHRA · Original vector artwork · Concept-level public visual · No third-party product imagery</text>
+</svg>
