@@ -230,6 +230,8 @@ def main() -> int:
         "source_revisions":manifest.get("source_revisions",{}),
         "native_build_manifest_sha256":manifest.get("native_build_manifest_sha256"),
         "alignment_policy":"SE3 only; estimates are compared in metric scale against EuRoC body-state ground truth.",
+        "scientific_interpretation_status":"REVIEW_REQUIRED",
+        "frame_convention_review":{"status":"REQUIRED","reason":"The pinned VINS-Fusion publisher sets header.frame_id and child_frame_id to world while publishing estimator body-state position/orientation. Independently verify the pose and ground-truth frame conventions before accepting a comparative scientific claim."},
         "timestamp_match_tolerance_ns":args.timestamp_tolerance_ns,
         "rpe_policy":"Per-engine sample delta is selected to approximate the same target time interval; actual median interval, chosen delta count and approximate interval are reported. These intervals may still differ under lost frames.",
         "results":results,
