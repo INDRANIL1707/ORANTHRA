@@ -142,6 +142,9 @@ def main() -> int:
     if integrity.get("status")!="PASS": return 2
 
     cam0_csv=seq/"mav0"/"cam0"/"data.csv"
+    ground_truth_csv=seq/"mav0"/"state_groundtruth_estimate0"/"data.csv"
+    shutil_copy(ground_truth_csv,out/"input"/"groundtruth.csv")
+    shutil_copy(cam0_csv,out/"input"/"cam0_data.csv")
     camera_times=[]
     import csv
     with cam0_csv.open("r",encoding="utf-8",newline="") as stream:
