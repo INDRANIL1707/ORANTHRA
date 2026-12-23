@@ -100,7 +100,7 @@ The spatial SDK increment adds a provider-neutral scene and localization contrac
 - **OpenUSD adapter:** optional pxr traversal via Usd.Stage.Traverse() and UsdGeom.Xformable. USD-native transforms are normalized to the SDK's documented column-vector, local-to-parent convention; native axis and unit metadata are preserved.
 - **LocalizationEstimate:** pose, frame IDs, timestamp uncertainty, calibration epoch, map ID, event provenance, tracking state and explicit scale status.
 - **Separate provider adapters:** ORBSLAM3Adapter and VINSFusionAdapter normalize external bridge output into the same contract. They do not build, launch, embed or benchmark either native SLAM system.
-- **Versioned schemas and tests:** JSON Schema 2020-12 contracts and synthetic/fake-stage tests for provenance, transforms, covariance, scale state, provider identity and bounded traversal.
+- **Versioned schemas and tests:** JSON Schema 2020-12 contracts and synthetic/fake-stage tests for provenance, transforms, covariance, scale state, provider identity and bounded traversal. Canonical repository schemas are mirrored as installed package resources under `src/oranthra/schemas/`; the suite verifies byte-for-byte parity and validates emitted payloads.
 - **Research register:** [v0.23 spatial SDK research, licensing and evaluation plan](docs/research/SPATIAL_SDK_RESEARCH_REGISTER_v0.23.md).
 
 ### Local development
