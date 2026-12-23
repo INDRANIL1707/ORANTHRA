@@ -139,6 +139,7 @@ def main() -> int:
     if not manifest_path.exists():
         raise FileNotFoundError("native build manifest missing; build image with build_native_engines.sh first")
     build_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    shutil.copy2(manifest_path, out / "native_build_manifest.json")
     dataset_report = out / "dataset_integrity.json"
     validator = Path("/opt/oranthra/scripts/verify_kitti_dataset.py")
     validation = run_logged(
