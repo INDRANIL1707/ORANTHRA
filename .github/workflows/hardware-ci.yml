@@ -9,6 +9,9 @@ on:
       - "experiments/v0.6/**"
       - "papers/v0.6/**"
       - "tests/test_product_cocodesign.py"
+      - "tests/test_realtime_admission.py"
+      - "tests/test_realtime_contract_adapter.py"
+      - "tests/test_verification_gate.py"
       - "scripts/validate_product_profiles.py"
       - "requirements-hardware.txt"
       - ".github/workflows/hardware-ci.yml"
@@ -20,6 +23,9 @@ on:
       - "experiments/v0.6/**"
       - "papers/v0.6/**"
       - "tests/test_product_cocodesign.py"
+      - "tests/test_realtime_admission.py"
+      - "tests/test_realtime_contract_adapter.py"
+      - "tests/test_verification_gate.py"
       - "scripts/validate_product_profiles.py"
       - "requirements-hardware.txt"
       - ".github/workflows/hardware-ci.yml"
@@ -49,14 +55,16 @@ jobs:
           cache-dependency-path: requirements-hardware.txt
       - name: Install declared CPU validation dependencies
         run: python -m pip install -r requirements-hardware.txt
-      - name: Run product co-design unit tests
-        run: python -m pytest -q tests/test_product_cocodesign.py
+      - name: Run product, admission and evidence-gate unit tests
+        run: python -m pytest -q tests/test_product_cocodesign.py tests/test_realtime_admission.py tests/test_realtime_contract_adapter.py tests/test_verification_gate.py
       - name: Validate scenario schema and semantics
         run: python scripts/validate_product_profiles.py
       - name: Recompute product interface and power budgets
         run: python experiments/v0.6/run_product_cocodesign.py
       - name: Run parameter sensitivity experiments
         run: python experiments/v0.6/run_sensitivity_sweep.py
+      - name: Validate and evaluate open P0 verification matrix
+        run: python experiments/v0.6/run_verification_gate.py
 
-# CPU contract/derived-scenario lane only. No optical, electrical, neural,
-# FPGA, physics-simulator, safety or human-subject validation is implied.
+# CPU contract/derived-scenario lane only. It does not run physical optical,
+# electrical, neural, FPGA, physics-simulator, safety or human-subject tests.

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/INDRANIL1707/ORANTHRA/blob/research/product-level-codesign-v0.6.0/hardware/schemas/product_verification_matrix.v0.6.3.schema.json",
+  "title": "ORANTHRA Product Verification Matrix v0.6.3",
+  "description": "Requirements-to-test-to-evidence linkage and release-gate metadata. Conformance does not prove product performance or safety.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "matrix_id", "baseline_commit", "profile_id", "requirements", "tests"],
+  "properties": {
+    "schema_version": {"const": "0.6.3"},
+    "matrix_id": {"type": "string", "pattern": "^OR-VTM-[A-Z0-9-]+$"},
+    "baseline_commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "profile_id": {"type": "string", "minLength": 1},
+    "requirements": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/requirement"}},
+    "tests": {"type": "array", "items": {"$ref": "#/$defs/test"}}
+  },
+  "$defs": {
+    "requirement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["requirement_id", "title", "domain", "lock_level", "requirement_status", "statement", "acceptance_test_ids", "allowed_evidence_classes"],
+      "properties": {
+        "requirement_id": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]+$"},
+        "title": {"type": "string", "minLength": 1},
+        "domain": {"type": "string", "minLength": 1},
+        "lock_level": {"enum": ["L0", "L1", "L2"]},
+        "requirement_status": {"enum": ["PROPOSED", "APPROVED", "DEFERRED", "RETIRED"]},
+        "statement": {"type": "string", "minLength": 1},
+        "acceptance_test_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "allowed_evidence_classes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["TEST_DESIGN_ONLY", "SYNTHETIC", "SIMULATED", "MEASURED_BENCH", "MEASURED_USER_STUDY", "INDEPENDENTLY_REPLICATED"]}},
+        "owner_role": {"type": "string"},
+        "approval_ref": {"type": "string"},
+        "notes": {"type": "string"}
+      }
+    },
+    "test": {
+      "type": "object", "additionalProperties": false,
+      "required": ["test_id", "title", "test_status", "evidence_class", "source_commit", "configuration_sha256", "raw_artifact_sha256", "instrument_refs", "calibration_refs", "uncertainty_ref", "independent_review_ref", "notes"],
+      "properties": {
+        "test_id": {"type": "string", "pattern": "^OR-TST-[A-Z0-9-]+$"},
+        "title": {"type": "string", "minLength": 1},
+        "test_status": {"enum": ["PLANNED", "NOT_RUN", "PASS", "FAIL", "INCONCLUSIVE"]},
+        "evidence_class": {"enum": ["TEST_DESIGN_ONLY", "SYNTHETIC", "SIMULATED", "MEASURED_BENCH", "MEASURED_USER_STUDY", "INDEPENDENTLY_REPLICATED"]},
+        "source_commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+        "configuration_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "raw_artifact_sha256": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+        "instrument_refs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "calibration_refs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "uncertainty_ref": {"type": ["string", "null"]},
+        "independent_review_ref": {"type": ["string", "null"]},
+        "governance_ref": {"type": ["string", "null"]},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}
