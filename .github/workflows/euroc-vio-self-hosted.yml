@@ -105,8 +105,8 @@ jobs:
           docker run --rm \
             -v "$EUROC_SEQUENCE_ROOT:/data/euroc_sequence:ro" \
             -v "$ORANTHRA_ARTIFACT_DIR/native_euroc:/results/native_euroc" \
-            "$image" \
-            "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_euroc.py --sequence-root /data/euroc_sequence --orb-timestamps /opt/oranthra-native/src/ORB_SLAM3/Examples/Stereo-Inertial/EuRoC_TimeStamps/$ORB_EUROC_TIMESTAMP_FILE --output /results/native_euroc --engines both"
+            "$image" \\
+            bash -lc "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_euroc.py --sequence-root /data/euroc_sequence --orb-timestamps /opt/oranthra-native/src/ORB_SLAM3/Examples/Stereo-Inertial/EuRoC_TimeStamps/$ORB_EUROC_TIMESTAMP_FILE --output /results/native_euroc --engines both"
           test -s "$ORANTHRA_ARTIFACT_DIR/native_euroc/euroc_run_manifest.json"
           python3 - "$ORANTHRA_ARTIFACT_DIR/native_euroc/euroc_run_manifest.json" "$ORANTHRA_ARTIFACT_DIR/native_docker_image.json" "$ORANTHRA_ARTIFACT_DIR/native_docker_base_image.json" <<'PY'
 import json,sys
