@@ -10,6 +10,7 @@ ROOT = Path(__file__).parents[1]
 NOTEBOOKS = (
     ROOT / "notebooks" / "ORANTHRA_SDK_OpenUSD_Validation_v0.24.ipynb",
     ROOT / "notebooks" / "ORANTHRA_Native_SLAM_KITTI_Benchmark_v0.24.ipynb",
+    ROOT / "notebooks" / "ORANTHRA_EuRoC_VIO_Benchmark_v0.25.ipynb",
 )
 
 
@@ -37,9 +38,13 @@ def test_validation_notebook_is_valid_json_and_python_cells_parse(path: Path) ->
 def test_notebooks_keep_native_and_sdk_compute_environments_separate() -> None:
     sdk = NOTEBOOKS[0].read_text(encoding="utf-8")
     native = NOTEBOOKS[1].read_text(encoding="utf-8")
+    euroc = NOTEBOOKS[2].read_text(encoding="utf-8")
     assert "verify_openusd.py" in sdk
     assert "run_sdk_validation.sh" in sdk
     assert "docker" in native.lower()
     assert "run_native_kitti.py" in native
     assert "KITTI_ROOT" in native
     assert "native_slam_executed" in sdk or "native_slam" in sdk.lower()
+    assert "run_native_euroc.py" in euroc
+    assert "EUROC_SEQUENCE_ROOT" in euroc
+    assert "evaluate_native_euroc.py" in euroc

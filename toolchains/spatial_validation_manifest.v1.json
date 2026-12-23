@@ -70,5 +70,26 @@
     "kitti_metrics": "artifacts/spatial_validation/kitti_metrics_v1.json",
     "log_directory": "artifacts/spatial_validation/logs/",
     "failure_policy": "Missing outputs, bad frame counts, timestamp mismatches, engine nonzero exit or invalid metrics are FAIL/BLOCKED; never claim PASS without validated artifacts."
+  },
+  "euroc_vio_profile": {
+    "dataset_family": "EuRoC MAV",
+    "sequence_example": "MH_01_easy",
+    "mode": "stereo camera + IMU",
+    "required_layout": [
+      "mav0/cam0/data.csv and image files",
+      "mav0/cam1/data.csv and image files",
+      "mav0/imu0/data.csv",
+      "mav0/state_groundtruth_estimate0/data.csv"
+    ],
+    "orb_executable": "Examples/Stereo-Inertial/stereo_inertial_euroc",
+    "orb_settings": "Examples/Stereo-Inertial/EuRoC.yaml",
+    "orb_timestamps": "Examples/Stereo-Inertial/EuRoC_TimeStamps/MH01.txt (explicit sequence-specific path required)",
+    "vins_executable": "rosrun vins vins_node",
+    "vins_settings": "config/euroc/euroc_stereo_imu_config.yaml",
+    "bag_generation": "scripts/spatial_validation/euroc_to_rosbag.py preserves source nanosecond timestamps and serializes mono8 images plus IMU on /cam0/image_raw, /cam1/image_raw and /imu0",
+    "pose_convention": "EuRoC ground-truth body pose; ORB SaveTrajectoryEuRoC IMU-mode body pose; VINS estimator P/Q body-state pose. Independently inspect pinned source/frame labels before accepting metrics.",
+    "timestamp_tolerance_ns": 5000000,
+    "alignment_policy": "SE3 only; metric-scale VIO; no Sim3 normalization",
+    "status": "Not run; this profile is executable harness, not an asserted result"
   }
 }
