@@ -12,6 +12,8 @@ from enum import Enum
 import math
 from typing import Any, Mapping, Protocol, Sequence
 
+import numpy as np
+
 JsonScalar = str | int | float | bool | None
 JsonValue = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 Matrix4 = tuple[tuple[float, float, float, float], ...]
@@ -198,6 +200,33 @@ class SceneSnapshot:
                 raise ValueError("parent_path must be the direct parent of path")
             if expected_parent != "/" and expected_parent not in by_path:
                 raise ValueError(f"missing parent node {expected_parent!r} for {node.path!r}")
+
+    def world_transform(self, path: str) -> Matrix4:
+        """Compose this snapshot's local-to-parent chain into a world transform.
+
+        The result follows the SDK's column-vector convention and is valid at
+        the snapshot's capture time; it is not a live USD query.
+        """
+        _required_text(path, "path")
+        by_path = {node.path: node for node in self.nodes}
+        if path != "/" and path not in by_path:
+            raise KeyError(f"scene path not found: {path}")
+        chain: list[np.ndarray] = []
+        current: str | None = path
+        while current is not None:
+            if current == "/":
+                if current in by_path:
+                    chain.append(np.asarray(by_path[current].local_transform_4x4, dtype=np.float64))
+                break
+            node = by_path.get(current)
+            if node is None:
+                raise ValueError(f"scene transform chain is missing {current!r}")
+            chain.append(np.asarray(node.local_transform_4x4, dtype=np.float64))
+            current = node.parent_path
+        composed = np.eye(4, dtype=np.float64)
+        for local in reversed(chain):
+            composed = composed @ local
+        return tuple(tuple(float(value) for value in row) for row in composed)  # type: ignore[return-value]
 
     def to_dict(self) -> dict[str, Any]:
         return {
