@@ -173,8 +173,8 @@ def evaluate_rate_envelope(
     """
     task_list = tuple(tasks)
     envelope_list = tuple(envelopes)
-    if not envelope_list:
-        raise ValueError("at least one resource envelope is required")
+    if not envelope_list and not task_list:
+        raise ValueError("an idle rate screen still requires at least one resource envelope")
     if len({task.task_id for task in task_list}) != len(task_list):
         raise ValueError("task_id values must be unique")
     if len({env.resource_id for env in envelope_list}) != len(envelope_list):
@@ -223,7 +223,8 @@ def evaluate_rate_envelope(
             evidence_complete = False
         results.append({
             "resource_id": resource_id,
-            "unit_per_second": env.unit,
+            "native_quantity_unit": env.unit,
+            "rate_unit": f"{env.unit}/s",
             "operating_corner": env.operating_corner,
             "capacity_per_second": env.capacity_per_second,
             "reserved_fraction": env.reserved_fraction,

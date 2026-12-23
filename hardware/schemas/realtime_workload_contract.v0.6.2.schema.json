@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/INDRANIL1707/ORANTHRA/blob/research/product-level-codesign-v0.6.0/hardware/schemas/realtime_workload_contract.v0.6.2.schema.json",
   "title": "ORANTHRA Real-Time Workload Contract v0.6.2",
-  "description": "Candidate typed contract. Validation of this document does not prove schedulability or safety.",
+  "description": "Candidate typed contract for the v0.6.2 sustained resource-rate screen. A partial rate screen does not prove heterogeneous schedulability, deadlines, thermal safety or system safety.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -116,7 +116,10 @@
           "resource_id",
           "domain",
           "capacity_model",
-          "evidence_class"
+          "evidence_class",
+          "reserved_headroom_fraction",
+          "fixed_overhead_per_second",
+          "interference_allowance_per_second"
         ],
         "properties": {
           "resource_id": {
@@ -169,7 +172,29 @@
                 "type": "string",
                 "minLength": 1
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "unit": {
+                      "enum": [
+                        "ns_per_window",
+                        "bytes_per_window"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "unit"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "window_ns"
+                  ]
+                }
+              }
+            ]
           },
           "evidence_class": {
             "enum": [
@@ -186,12 +211,59 @@
           "reserved_headroom_fraction": {
             "type": "number",
             "minimum": 0,
-            "maximum": 0.9
+            "maximum": 0.9,
+            "description": "Fraction of capacity reserved from application admission."
           },
           "thermal_zone_id": {
             "type": "string"
+          },
+          "fixed_overhead_per_second": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fixed overhead in native additive service units per second."
+          },
+          "interference_allowance_per_second": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Conservative interference allowance in native additive service units per second."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "evidence_class": {
+                  "const": "MEASURED"
+                }
+              },
+              "required": [
+                "evidence_class"
+              ]
+            },
+            "then": {
+              "required": [
+                "evidence_ref"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "evidence_class": {
+                  "const": "ANALYTICAL_BOUND"
+                }
+              },
+              "required": [
+                "evidence_class"
+              ]
+            },
+            "then": {
+              "required": [
+                "evidence_ref"
+              ]
+            }
+          }
+        ]
       }
     },
     "independent_safety_functions": {
@@ -256,7 +328,8 @@
           "execution_bound",
           "preemption",
           "resource_demands",
-          "late_policy"
+          "late_policy",
+          "optional"
         ],
         "properties": {
           "task_id": {
@@ -296,7 +369,8 @@
               },
               "min_interarrival_ns": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Conservative minimum separation for sporadic and event-triggered releases; not a burst arrival-curve bound."
               },
               "event_source": {
                 "type": "string",
@@ -355,7 +429,8 @@
                 },
                 "then": {
                   "required": [
-                    "event_source"
+                    "event_source",
+                    "min_interarrival_ns"
                   ]
                 }
               }
@@ -477,11 +552,8 @@
                     "milliwatts",
                     "frames_per_second",
                     "jobs_per_second"
-                  ]
-                },
-                "window_ns": {
-                  "type": "integer",
-                  "minimum": 1
+                  ],
+                  "description": "Native demand declaration; average per-second or mW rates are integrated over the task's declared minimum inter-arrival."
                 },
                 "evidence_class": {
                   "enum": [
@@ -495,7 +567,43 @@
                 "artifact_ref": {
                   "type": "string"
                 }
-              }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "evidence_class": {
+                        "const": "MEASURED"
+                      }
+                    },
+                    "required": [
+                      "evidence_class"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "artifact_ref"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "evidence_class": {
+                        "const": "ANALYTICAL_BOUND"
+                      }
+                    },
+                    "required": [
+                      "evidence_class"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "artifact_ref"
+                    ]
+                  }
+                }
+              ]
             }
           },
           "late_policy": {
@@ -513,6 +621,10 @@
           },
           "queue_id": {
             "type": "string"
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "Whether the workload may be deferred or shed; this adapter records but does not schedule it."
           }
         }
       }
