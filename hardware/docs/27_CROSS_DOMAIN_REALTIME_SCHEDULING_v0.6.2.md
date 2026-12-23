@@ -294,3 +294,15 @@ The model computes per-task native demand rate as quantity per release divided b
 Statuses distinguish measured/analytical-bound rate feasibility, assumption-conditioned feasibility, overload and resources that have not been modeled. Criticality and optionality remain in the report, but the model does not automatically shed, prioritize or schedule work.
 
 The focused local test suite contains 22 cases and passed in the authoring environment on Python 3.13.5; the files parse using Python 3.10 grammar. This is not repository-wide CI and does not establish SoC feasibility. In particular, the implementation does not model queueing, burst arrivals, precedence, per-task deadlines, WCET, heterogeneous accelerator interference, thermal dynamics or safety. No product resource capacity is selected by the synthetic test values.
+
+## 18. Contract adapter and resource-domain boundaries
+
+The v0.6.2 contract is now mapped to the sustained-rate reference screen by hardware/models/realtime_contract_adapter.py, with focused coverage in tests/test_realtime_contract_adapter.py.
+
+The adapter maps periodic releases by period_ns and sporadic/event-triggered releases by min_interarrival_ns. Event-triggered sources additionally require an event_source identity. Per-second demand declarations are integrated over the minimum inter-arrival interval into native per-release quantities; windowed capacity is converted to native service per second. For average power, milliwatts are integrated as milliwatt-seconds per release, so division by release interval returns an average milliwatt rate.
+
+Thermal zones are explicitly excluded from the additive-rate screen. Temperature is a dynamic state constraint coupled to heat capacity, thermal conductance, ambient conditions, placement and time; it is never treated as a temperature-per-second capacity or as an average-power substitute. The adapter returns PARTIAL_RATE_SCREEN when thermal or any other unsupported domain exists. Unknown resource IDs and incompatible domain/unit pairs are not silently treated as spare service.
+
+The schema now requires resource reserve, fixed overhead, interference allowance and evidence references for measured/analytical resource and demand values; it requires task optionality and a minimum inter-arrival bound for event-triggered releases. Windowed capacities require their analysis window. These are input-contract constraints, not a proof of schedulability.
+
+The adapter result explicitly lists non-rate analyses not performed: deadline/response time, precedence, burst arrivals, queues, blocking/interference, AoI/time joins, thermal dynamics, power transients and safety interlocks. No scheduler or automatic workload shedding is implemented.

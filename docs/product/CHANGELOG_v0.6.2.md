@@ -35,3 +35,11 @@ GitHub Actions checks are deferred while the private-account included compute al
 - Extended document 27 with the implementation boundary and test-evidence declaration.
 - Appended WP-0626–WP-0628 for the reference screen, JSON-contract adapter and later burst/queue/precedence analysis.
 - Local focused tests: 22 passed on Python 3.13.5; Python 3.10 grammar parsing passed. GitHub Actions and the repository-wide suite were not run. No deadline/WCET/SoC/thermal/safety result is claimed.
+
+## Schema-backed contract adapter
+
+- Added hardware/models/realtime_contract_adapter.py to map periodic, sporadic and event-triggered tasks into the additive sustained-rate reference screen.
+- Added tests/test_realtime_contract_adapter.py; together with the reference-model suite, 37 focused local tests pass on Python 3.13.5, with Python 3.10 grammar parsing.
+- Tightened realtime_workload_contract.v0.6.2.schema.json: event-triggered work requires event_source and min_interarrival_ns; task optionality is explicit; per-resource reserve, fixed overhead and interference allowances are required; windowed capacity requires window_ns; measured/analytical capacity and demand require artifact references.
+- Thermal zones and unsupported domain/unit pairs are reported as unmodelled, producing PARTIAL_RATE_SCREEN rather than silent admission.
+- Added WP-0629 for a separate spatial thermal-state and power-transient model. This adapter is not a scheduler or a deadline/safety proof.

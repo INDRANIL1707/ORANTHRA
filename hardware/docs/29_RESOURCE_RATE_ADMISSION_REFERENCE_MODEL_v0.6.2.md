@@ -63,3 +63,28 @@ Optionality and criticality are retained in the report; the model does not autom
 The unit tests use deliberately synthetic capacities and task demands to exercise arithmetic, headroom, multi-resource isolation, missing-resource rejection, unit mismatches and evidence downgrading. These numbers are test fixtures only; they are not ORANTHRA product requirements or measured platform capacities.
 
 The authoring environment ran the focused module suite with Python 3.13.5: 22 tests passed. The files also parse against Python 3.10 grammar. This is local module-level evidence only; the repository-wide suite and GitHub Actions checks remain deferred until the account's included compute allowance resets.
+
+## Contract adapter and unit discipline
+
+Module: hardware/models/realtime_contract_adapter.py
+
+The adapter consumes a v0.6.2 workload contract after separate JSON Schema validation. It maps each supported domain into a native additive unit and reports unsupported resources explicitly.
+
+| Contract capacity unit | Internal native quantity | Conversion |
+|---|---|---|
+| ns_per_window | ns | quantity × 1e9 / window_ns |
+| bytes_per_window | bytes | quantity × 1e9 / window_ns |
+| bytes_per_second | bytes | direct |
+| jobs_per_second | jobs | direct |
+| frames_per_second | frames | direct |
+| milliwatts | mW·s/release | paired with average mW demand over the declared task interval |
+
+Demand expressed as ns_per_release or bytes_per_release remains per-release; average bytes/s, frames/s, jobs/s and mW are integrated over the task's declared minimum inter-arrival. The resulting rate units are reported explicitly. Resource and demand units are constrained by domain allowlists.
+
+A thermal zone is not an additive resource: degrees Celsius is a state/limit and remains outside this rate screen. A contract with unsupported resources returns PARTIAL_RATE_SCREEN. If every declared resource is non-additive, the screen returns NOT_MODELED_RESOURCE with an empty additive result rather than fabricating a feasible result. Missing resource IDs remain explicit.
+
+The schema requires per-resource reserved headroom, fixed overhead, interference allowance, evidence references for measured/analytical values, explicit task optionality, and event-source minimum inter-arrival. These conditions keep unknown assumptions visible; they do not establish a theorem.
+
+Focused local verification after adapter implementation: 37 tests passed on Python 3.13.5; Python 3.10 grammar parsing passed. This is authoring-environment evidence only; repository-wide CI and GitHub Actions remain deferred. The unit fixtures are synthetic, not ORANTHRA platform requirements.
+
+The adapter does not validate deadlines, precedence, bursts, queues, blocking, accelerator interference, clock/AoI joins, thermal dynamics, power transients or safety. Those remain separate work packages.
