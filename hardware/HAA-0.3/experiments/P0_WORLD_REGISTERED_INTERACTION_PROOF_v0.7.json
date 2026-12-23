@@ -1,0 +1,84 @@
+{
+  "schema_version": "0.7.0",
+  "protocol_id": "OR-P0-PRF-01",
+  "title": "World-Registered Interaction Virtual-to-Physical Proof",
+  "status": "PROTOCOL_PROPOSED_NOT_EXECUTED",
+  "evidence_class": "TEST_DESIGN_ONLY",
+  "task": {
+    "name": "World-registered reticle over controlled head/device motion",
+    "success_definition": "Maintain target-relative eye-plane registration under controlled motion or explicitly fall back when validity predicates fail.",
+    "fixture": "Rigid headform/device fixture; artificial eye/pupil only; no human near-eye operation."
+  },
+  "conditions": [
+    {
+      "id": "C0",
+      "mode": "FIXED_SCREEN_OR_HEAD_LOCKED",
+      "purpose": "Conventional baseline and optical-path control"
+    },
+    {
+      "id": "C1",
+      "mode": "WORLD_REGISTERED",
+      "purpose": "Candidate integrated camera/IMU/pose/late-latch path"
+    },
+    {
+      "id": "C2",
+      "mode": "FAULT_INJECTION",
+      "purpose": "Verify stale/invalid state rejection and safe fallback"
+    }
+  ],
+  "levels": [
+    {
+      "id": "LEVEL_V",
+      "name": "Virtual/executable proof",
+      "status": "NOT_RUN_FULL_ENGINE",
+      "substeps": [
+        "geometry and scene",
+        "sensor/motion replay",
+        "typed runtime/dataflow",
+        "fault injection",
+        "freeze model predictions"
+      ]
+    },
+    {
+      "id": "LEVEL_P",
+      "name": "Direct physical bench proof",
+      "status": "NOT_RUN",
+      "substeps": [
+        "instrument chain",
+        "static alignment",
+        "C0/C1 matched trajectories",
+        "fault injection",
+        "thermal/reassembly repeats",
+        "post-run traceability"
+      ]
+    }
+  ],
+  "hypotheses": [
+    "H1 registration improvement",
+    "H2 temporal integrity",
+    "H3 correct degradation",
+    "H4 thermal/mechanical stability"
+  ],
+  "metrics": [
+    "angular_registration_error",
+    "capture_to_photon_latency",
+    "pose_age_at_display",
+    "clock_trigger_uncertainty",
+    "late_stale_presentation_rate",
+    "tracking_dropout_recovery",
+    "optical_state_validity",
+    "rail_energy_per_task",
+    "thermal_registration_drift"
+  ],
+  "acceptance_policy": "All numeric limits, sample counts and statistical decisions require owner-approved task requirements and instrument uncertainty budgets; do not invent thresholds.",
+  "engines": {
+    "python_reduced_order": "SOURCE_AVAILABLE_EXECUTION_PENDING",
+    "openscad": "SOURCE_AVAILABLE_MESH_CHECK_PENDING",
+    "blender": "NOT_RUN_ENGINE_UNAVAILABLE",
+    "isaac_lab": "NOT_RUN_ENGINE_UNAVAILABLE",
+    "optical_rcwa_fdtd": "NOT_RUN_ENGINE_UNAVAILABLE",
+    "thermal_fem_cfd": "NOT_RUN_ENGINE_UNAVAILABLE",
+    "physical_bench": "NOT_RUN"
+  },
+  "safety": "Artificial eye/pupil fixture only; independent source-disable and interlock observation; no near-eye human operation."
+}
