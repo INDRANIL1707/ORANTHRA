@@ -52,6 +52,18 @@ def test_scene_snapshot_serializes_units_axis_and_matrix_convention() -> None:
     assert result["nodes"][1]["parent_path"] == "/World"
 
 
+def test_scene_snapshot_composes_local_transforms_in_column_vector_order() -> None:
+    translate_x = ((1, 0, 0, 1), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))
+    translate_y = ((1, 0, 0, 0), (0, 1, 0, 2), (0, 0, 1, 0), (0, 0, 0, 1))
+    parent = SceneNode("/World", "/", "Xform", translate_x)
+    child = SceneNode("/World/Chair", "/World", "Xform", translate_y)
+    scene = SceneSnapshot("scene", "stage", "src", 10, 1, UpAxis.Y, Handedness.RIGHT, 1.0, (parent, child))
+    transform = scene.world_transform("/World/Chair")
+    assert (transform[0][3], transform[1][3], transform[2][3]) == pytest.approx((1.0, 2.0, 0.0))
+    with pytest.raises(KeyError, match="scene path not found"):
+        scene.world_transform("/World/Missing")
+
+
 def test_scene_snapshot_rejects_duplicate_and_orphan_paths() -> None:
     node = SceneNode("/World", "/", "Xform", IDENTITY4)
     with pytest.raises(ValueError, match="unique"):
