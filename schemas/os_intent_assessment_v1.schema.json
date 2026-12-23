@@ -19,6 +19,6 @@
     "event_interval_ns": {"oneOf": [{"type": "null"}, {"type": "array", "prefixItems": [{"type": "integer", "minimum": 0}, {"type": "integer", "minimum": 0}], "minItems": 2, "maxItems": 2}]}
   },
   "allOf": [
-    {"if": {"properties": {"assessment_status": {"const": "ready_for_authority"}}, "required": ["assessment_status"]}, "then": {"properties": {"action": {"type": "string", "minLength": 1}, "reason_codes": {"contains": {"const": "authority_gate_required"}}}}
+    {"if": {"properties": {"assessment_status": {"const": "ready_for_authority"}}, "required": ["assessment_status"]}, "then": {"properties": {"action": {"type": "string", "minLength": 1}, "reason_codes": {"contains": {"const": "authority_gate_required"}}}}}
   ]
 }

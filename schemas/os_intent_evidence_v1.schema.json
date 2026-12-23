@@ -32,7 +32,7 @@
     {"if": {"properties": {"role": {"const": "activation"}}, "required": ["role"]}, "then": {"properties": {"is_direct_user_input": {"const": true}}}, "else": {}},
     {"oneOf": [
       {"properties": {"frame_id": {"type": "null"}, "calibration_epoch": {"type": "null"}}},
-      {"properties": {"frame_id": {"type": "string", "minLength": 1}, "calibration_epoch": {"type": "string", "minLength": 1}}
+      {"properties": {"frame_id": {"type": "string", "minLength": 1}, "calibration_epoch": {"type": "string", "minLength": 1}}}
     ]}
   ]
 }

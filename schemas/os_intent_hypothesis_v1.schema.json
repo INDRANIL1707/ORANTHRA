@@ -34,6 +34,6 @@
   },
   "allOf": [
     {"if": {"properties": {"status": {"const": "proposed"}}, "required": ["status"]}, "then": {"properties": {"action": {"type": "string", "minLength": 1}}}},
-    {"properties": {"expires_at_ns": {"exclusiveMinimum": 0}, "created_at_ns": {"maximum": 9007199254740991}}
+    {"properties": {"expires_at_ns": {"exclusiveMinimum": 0}, "created_at_ns": {"maximum": 9007199254740991}}}
   ]
 }
