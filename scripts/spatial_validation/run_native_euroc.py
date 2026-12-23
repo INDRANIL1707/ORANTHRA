@@ -244,8 +244,8 @@ def main() -> int:
                 else:
                     vins_out=out/"vins"
                     settings=vins_root/"config"/"euroc"/"euroc_stereo_imu_config.yaml"
-                    if not settings.is_file() or not Path(build_manifest["build"]["vins_binary"]).is_file():
-                        raise FileNotFoundError("VINS-Fusion binary or EuRoC config missing")
+                    if not settings.is_file() or not Path(build_manifest["build"]["vins_binary"]).is_file() or not Path(build_manifest["build"]["vins_node_binary"]).is_file():
+                        raise FileNotFoundError("VINS-Fusion KITTI binary, ROS vins_node or EuRoC config missing")
                     original=settings.read_text(encoding="utf-8")
                     if not re.search(r"(?m)^\s*output_path\s*:",original):
                         raise ValueError("VINS EuRoC config has no output_path field")
