@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:haa03:optical-state-report:v0.7",
+  "title": "ORANTHRA OpticalStateReport v0.7",
+  "description": "Evidence-labelled optical and registration state report. It does not grant source enable or certify optical safety.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id",
+    "configuration_sha256",
+    "calibration_ids",
+    "report_time_ns",
+    "clock_id",
+    "epoch",
+    "clock_uncertainty_ns",
+    "quality",
+    "calibration_current",
+    "interlock_state",
+    "scanout_period_ns",
+    "pose_time_ns",
+    "pose_epoch",
+    "pose_frame_id",
+    "pose_error_bound_m",
+    "operating_mode"
+  ],
+  "properties": {
+    "report_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "configuration_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "calibration_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "report_time_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "clock_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "clock_uncertainty_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quality": {
+      "enum": [
+        "QUALIFIED",
+        "DEGRADED",
+        "STALE",
+        "INVALID",
+        "NOT_MEASURED"
+      ]
+    },
+    "calibration_current": {
+      "type": "boolean"
+    },
+    "interlock_state": {
+      "enum": [
+        "CLEAR",
+        "INHIBITED",
+        "FAULT",
+        "UNKNOWN"
+      ]
+    },
+    "scanout_period_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pose_time_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pose_epoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pose_frame_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pose_error_bound_m": {
+      "type": "number",
+      "minimum": 0
+    },
+    "operating_mode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "thermal_state_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "photometric_state_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "pose_time_ns": {
+          "maximum": {
+            "$data": "1/report_time_ns"
+          }
+        }
+      }
+    }
+  ]
+}
