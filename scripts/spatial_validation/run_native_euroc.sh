@@ -59,6 +59,7 @@ if [[ -z "$EVAL_PY" ]]; then
   "$EVAL_PY" -m pip install --upgrade pip
   "$EVAL_PY" -m pip install -e "$ROOT[test]"
 fi
+"$EVAL_PY" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3,10) else "ORANTHRA host evaluator requires Python >=3.10")'
 "$EVAL_PY" "$ROOT/scripts/spatial_validation/evaluate_native_euroc.py" \
   --native-output "$NATIVE_OUT" \
   --schema "$ROOT/schemas/trajectory_metrics_v1.schema.json" \
