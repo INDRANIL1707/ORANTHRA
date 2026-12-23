@@ -55,7 +55,14 @@ def normalize_quaternion(q: Sequence[float], source: str, row_index: int) -> Tup
     return tuple(value/norm for value in values)  # type: ignore[return-value]
 
 
-def parse_timestamped_rows(path: Path, *, csv_mode: bool) -> List[Tuple[int,List[float]]]:
+def parse_timestamped_rows(path: Path, *, csv_mode: bool, timestamp_unit: str = "nanoseconds") -> List[Tuple[int,List[float]]]:
+    if timestamp_unit not in ("seconds","nanoseconds"):
+        raise ValueError("timestamp_unit must be seconds or nanoseconds")
+    def to_ns(raw: str) -> int:
+        value=Decimal(raw.strip())
+        if not value.is_finite() or value < 0: raise ValueError("timestamp must be finite and non-negative")
+        if timestamp_unit=="seconds": value *= Decimal("1000000000")
+        return int(value.quantize(Decimal("1"),rounding=ROUND_HALF_UP))
     parsed=[]
     if csv_mode:
         with path.open("r",encoding="utf-8",newline="") as stream:
@@ -65,7 +72,7 @@ def parse_timestamped_rows(path: Path, *, csv_mode: bool) -> List[Tuple[int,List
             for line_index,row in enumerate(source_rows,1):
                 if len(row)<8: raise ValueError("{} row {} has fewer than 8 pose fields".format(path,line_index))
                 try:
-                    timestamp=int(Decimal(row[0].strip()).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+                    timestamp=to_ns(row[0])
                     values=[float(value) for value in row[1:8]]
                 except Exception as exc: raise ValueError("{} row {} contains invalid pose values".format(path,line_index)) from exc
                 if not all(math.isfinite(value) for value in values): raise ValueError("{} row {} contains non-finite pose values".format(path,line_index))
@@ -76,7 +83,7 @@ def parse_timestamped_rows(path: Path, *, csv_mode: bool) -> List[Tuple[int,List
             fields=line.split()
             if len(fields)!=8: raise ValueError("{}:{} expected 8 timestamped pose fields".format(path,line_index))
             try:
-                timestamp=int(Decimal(fields[0].strip()).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+                timestamp=to_ns(fields[0])
                 values=[float(value) for value in fields[1:8]]
             except Exception as exc: raise ValueError("{}:{} contains invalid pose values".format(path,line_index)) from exc
             if not all(math.isfinite(value) for value in values): raise ValueError("{}:{} contains non-finite pose values".format(path,line_index))
@@ -117,8 +124,9 @@ def make_ground_truth(path: Path, dataset_id: str) -> PoseTrajectory:
 
 
 def make_estimate(path: Path, *, trajectory_id: str, provider_id: str,
-                  frame_id: str, dataset_id: str, configuration_sha256: str) -> PoseTrajectory:
-    rows=parse_timestamped_rows(path,csv_mode=False)
+                  frame_id: str, dataset_id: str, configuration_sha256: str,
+                  timestamp_unit: str = "nanoseconds") -> PoseTrajectory:
+    rows=parse_timestamped_rows(path,csv_mode=False,timestamp_unit=timestamp_unit)
     samples=[]
     for index,(timestamp,values) in enumerate(rows):
         quaternion=normalize_quaternion(values[3:7],str(path),index)
@@ -186,7 +194,8 @@ def main() -> int:
         estimate=make_estimate(
             trajectory_path,trajectory_id=key+"-"+manifest["dataset_sequence"],
             provider_id=provider,frame_id=frame_id,dataset_id=dataset_id,
-            configuration_sha256=config_sha
+            configuration_sha256=config_sha,
+            timestamp_unit="seconds" if key=="orb_slam3" else "nanoseconds"
         )
         interval=median_interval_ns(estimate)
         if interval<=0: raise ValueError("{} has no measurable sample interval".format(key))
