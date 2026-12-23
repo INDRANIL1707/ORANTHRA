@@ -58,15 +58,11 @@ def main() -> int:
     probe="import sys, importlib.resources as r, oranthra; print('python='+sys.version.split()[0]); print('package='+str(oranthra.__file__)); names=('spatial_scene_snapshot_v1.schema.json','localization_estimate_v1.schema.json','trajectory_metrics_v1.schema.json'); missing=[n for n in names if not r.files('oranthra').joinpath('schemas',n).is_file()]; assert not missing, missing; print('schemas='+','.join(names))"
     steps.append(run("probe_installed_imports",[str(py),"-c",probe],cwd=out,env=base_env,log=logs/"installed_import_probe.log",timeout=60))
     tests=[str(repo/"tests"/"test_spatial_sdk.py"),str(repo/"tests"/"test_trajectory_eval.py"),str(repo/"tests"/"test_openusd_integration.py")]
+    empty_config=out/"empty_pytest.ini"
+    empty_config.write_text("[pytest]\n",encoding="utf-8")
     steps.append(run("test_installed_wheel",[
-        str(py),"-m","pytest","-c",str(out/"empty_pytest.ini"),"-q",*tests
+        str(py),"-m","pytest","-c",str(empty_config),"-q",*tests
     ],cwd=out,env=base_env,log=logs/"test_installed_wheel.log",timeout=3600))
-    (out/"empty_pytest.ini").write_text("[pytest]\n",encoding="utf-8")
-    # The test command is rerun if it reached pytest before the empty config was created.
-    # Move config creation before the actual test run in a separate deterministic retry.
-    if steps[-1]["exit_code"] != 0 and not (out/"empty_pytest.ini").exists():
-        (out/"empty_pytest.ini").write_text("[pytest]\n",encoding="utf-8")
-        steps[-1]=run("test_installed_wheel",[str(py),"-m","pytest","-c",str(out/"empty_pytest.ini"),"-q",*tests],cwd=out,env=base_env,log=logs/"test_installed_wheel.log",timeout=3600)
     import hashlib
     report={"schema_version":"1.0","created_utc":datetime.now(timezone.utc).isoformat(),
             "status":"PASS" if all(s["status"]=="PASS" for s in steps) else "FAIL",
