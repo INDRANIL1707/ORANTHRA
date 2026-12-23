@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:haa03:neural-evidence-window:v0.7",
+  "title": "ORANTHRA Neural/Somatic Evidence Window v0.7",
+  "description": "Acquisition window and quality lineage only; not an inferred intention or authorization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "window_id",
+    "sensor_id",
+    "modality",
+    "montage_or_channel_map_id",
+    "filter_chain_id",
+    "evidence_ref",
+    "clock_id",
+    "epoch",
+    "start_time_ns",
+    "end_time_ns",
+    "clock_uncertainty_ns",
+    "sample_rate_hz",
+    "expected_samples",
+    "received_samples",
+    "saturation_detected",
+    "contact_valid",
+    "quality",
+    "artifact_score",
+    "raw_payload_retention"
+  ],
+  "properties": {
+    "window_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sensor_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "modality": {
+      "enum": [
+        "EEG",
+        "EOG",
+        "EMG",
+        "SOMATIC"
+      ]
+    },
+    "montage_or_channel_map_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "filter_chain_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clock_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "start_time_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "end_time_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "clock_uncertainty_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sample_rate_hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "expected_samples": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "received_samples": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "saturation_detected": {
+      "type": "boolean"
+    },
+    "contact_valid": {
+      "type": "boolean"
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "DEGRADED",
+        "INVALID",
+        "UNKNOWN"
+      ]
+    },
+    "artifact_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "raw_payload_retention": {
+      "enum": [
+        "EPHEMERAL",
+        "TASK_LIFETIME",
+        "USER_APPROVED_DURABLE",
+        "NO_RAW_RETENTION"
+      ]
+    },
+    "raw_payload_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decoder_model_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decoder_model_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "received_samples": {
+          "maximum": {
+            "$data": "1/expected_samples"
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "end_time_ns": {
+          "minimum": {
+            "$data": "1/start_time_ns"
+          }
+        }
+      }
+    }
+  ]
+}
