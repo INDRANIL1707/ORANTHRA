@@ -30,6 +30,7 @@ if [[ "$FORCE_REBUILD" == "1" ]] || ! docker image inspect "$IMAGE" >/dev/null 2
 fi
 docker image inspect "$IMAGE" > "$ARTIFACTS/native_docker_image.json"
 docker image inspect ros:noetic-ros-base-focal > "$ARTIFACTS/native_docker_base_image.json"
+docker run --rm "$IMAGE" test -f "/opt/oranthra-native/src/ORB_SLAM3/Examples/Stereo-Inertial/EuRoC_TimeStamps/$ORB_TIMESTAMP_FILE" || { echo "Sequence-specific ORB timestamp file not found inside pinned image: $ORB_TIMESTAMP_FILE"; exit 47; }
 
 docker run --rm \
   -v "$EUROC_SEQUENCE_ROOT:/data/euroc_sequence:ro" \
