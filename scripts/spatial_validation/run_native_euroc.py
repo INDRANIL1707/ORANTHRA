@@ -43,15 +43,27 @@ def numeric_rows(path: Path, expected_fields: int) -> list[list[float]]:
     return rows
 
 
-def timestamped_pose_rows(path: Path) -> list[list[float]]:
-    """Read TUM-like EuRoC rows while keeping nanosecond timestamps exact."""
+def timestamped_pose_rows(path: Path, *, timestamp_unit: str) -> list[list[float]]:
+    """Read TUM-like pose rows and normalize timestamps to integer nanoseconds.
+
+    ORB-SLAM3 EuRoC exports timestamps in seconds (its example divides dataset
+    nanoseconds by 1e9 before calling TrackStereo/TrackMonocular). The VINS
+    recorder writes timestamp_ns as an integer. Keep both paths explicit.
+    """
+    if timestamp_unit not in ("seconds", "nanoseconds"):
+        raise ValueError("timestamp_unit must be 'seconds' or 'nanoseconds'")
     parsed=[]
     for line_no,line in enumerate(path.read_text(encoding="utf-8").splitlines(),1):
         if not line.strip(): continue
         fields=line.split()
         if len(fields)!=8: raise ValueError("{}:{} expected 8 timestamped pose fields".format(path,line_no))
         try:
-            stamp=int(Decimal(fields[0]).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+            raw_stamp=Decimal(fields[0])
+            if not raw_stamp.is_finite() or raw_stamp < 0:
+                raise ValueError("timestamp must be finite and non-negative")
+            stamp=(int((raw_stamp*Decimal("1000000000")).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+                   if timestamp_unit=="seconds"
+                   else int(raw_stamp.quantize(Decimal("1"),rounding=ROUND_HALF_UP)))
             values=[float(value) for value in fields[1:8]]
         except Exception as exc: raise ValueError("{}:{} contains invalid pose data".format(path,line_no)) from exc
         if not all(value==value and abs(value)!=float("inf") for value in values):
@@ -211,7 +223,7 @@ def main() -> int:
             run["timestamp_file_path"]=str(stamp_path)
             run["timestamp_file_sha256"]=sha256_file(stamp_path)
             if run["exit_code"]==0 and trajectory.is_file():
-                rows=timestamped_pose_rows(trajectory)
+                rows=timestamped_pose_rows(trajectory,timestamp_unit="seconds")
                 timestamps_match=pose_timestamp_match(rows,camera_times,args.timestamp_tolerance_ns)
                 run.update(timestamps_match)
                 run["trajectory_rows"]=len(rows)
@@ -288,7 +300,7 @@ def main() -> int:
                         overall="FAIL"
                     else:
                         capture=json.loads(recorder_status.read_text(encoding="utf-8"))
-                        captured_rows=timestamped_pose_rows(recorder)
+                        captured_rows=timestamped_pose_rows(recorder,timestamp_unit="nanoseconds")
                         stamps_match=pose_timestamp_match(captured_rows,camera_times,args.timestamp_tolerance_ns)
                         status="PASS" if play["exit_code"]==0 and recorder_rc in (0,-2) and vins_rc in (0,-2) and capture.get("status")=="PASS" and stamps_match["status"]=="PASS" else "FAIL"
                         results["vins_fusion"]={
