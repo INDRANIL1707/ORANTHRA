@@ -1,0 +1,38 @@
+flowchart LR
+  subgraph LOCAL["Local deterministic domain"]
+    A["Camera / IMU capture"]
+    B["Time / epoch / calibration"]
+    C["ISP / pose"]
+    D["Spatial state + covariance"]
+    E["Late-latch / compositor"]
+    F["Display scanout"]
+    A --> B --> C --> D --> E --> F
+  end
+  subgraph EVIDENCE["Multimodal evidence"]
+    N["Neural / somatic AFE"]
+    V["Voice / audio"]
+    G["Gaze / gesture"]
+    Q["Quality + abstention"]
+    N --> Q
+    V --> Q
+    G --> Q
+  end
+  subgraph INTELLIGENCE["Ecosystem intelligence"]
+    I["IIPE hypothesis"]
+    K["KEI intent / kernel graph"]
+    T["Task Capsule / RHWCC"]
+    I --> K --> T
+  end
+  Q --> I
+  D --> I
+  T --> C
+  T --> P["CFR request"]
+  P --> R["Scoped permit"]
+  R --> X["Provider request"]
+  X --> Y["Receipt / outcome"]
+  Y --> T
+  H["Phone / reservoir / workstation"] <--> K
+  H -. only async plans .-> E
+  L["Independent source-disable + watchdog"] --> F
+  style LOCAL fill:#e8f2ff,stroke:#3976b9
+  style INTELLIGENCE fill:#f2ecff,stroke:#7753a8
