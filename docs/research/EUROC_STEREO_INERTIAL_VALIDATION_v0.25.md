@@ -16,6 +16,10 @@ This follow-on is an actual stereo+IMU experiment path for the spatial SDK and i
 - scripts/spatial_validation/verify_euroc_dataset.py — input count/timestamp/image validation, stereo skew, finite-value checks and CSV/image-list hashes.
 - scripts/spatial_validation/euroc_to_rosbag.py — conversion of raw camera image/IMU CSV records to a ROS bag with original nanosecond message stamps and bag timestamps.
 - scripts/spatial_validation/run_native_euroc.py — runs ORB-SLAM3's pinned stereo_inertial_euroc example and VINS-Fusion's vins_node, retains raw logs/settings hashes and timestamp association results.
+- scripts/spatial_validation/run_native_euroc.sh — end-to-end host wrapper for dataset validation, Docker build/run, image provenance and host metrics.
+- .github/workflows/euroc-vio-self-hosted.yml — manual owner-controlled workflow with explicit host Python >=3.10 and dataset path inputs.
+- notebooks/ORANTHRA_EuRoC_VIO_Benchmark_v0.25.ipynb — cloud notebook that runs data validation, live OpenUSD, pinned native engines, metrics and artifact bundling.
+- prompts/EUROC_VIO_AGENT_v0.25.md and prompts/SUPERMASTER_ORANTHRA_SPATIAL_VALIDATION_v0.25.md — execution prompts for a connected cloud coding/notebook system.
 - scripts/spatial_validation/record_vins_odometry.py — captures odometry as timestamped TUM-like rows while recording frame labels, timestamp order, pose validity and output hash.
 - scripts/spatial_validation/evaluate_native_euroc.py — converts ground-truth and estimate trajectories to the SDK contract and produces JSON Schema validated ATE/RPE with SE3 alignment.
 
@@ -59,7 +63,7 @@ For each engine:
 - Physical hardware synchronization/user-task/product safety: out of scope for this dataset node.
 
 ## 8. Execution
-Use notebooks/ORANTHRA_EuRoC_VIO_Benchmark_v0.25.ipynb on a Docker-capable Linux VM. It downloads the exact source branch, validates the dataset, builds the native image, runs both engines, invokes the host evaluator and creates an evidence ZIP. Keep the dataset outside Git and upload only logs/reports/artifact hashes to the PR and Notion.
+Use notebooks/ORANTHRA_EuRoC_VIO_Benchmark_v0.25.ipynb or scripts/spatial_validation/run_native_euroc.sh on a Docker-capable Linux VM. The dedicated workflow .github/workflows/euroc-vio-self-hosted.yml is an alternative when an owner-controlled runner with label orantha-spatial-validation is available. They download/use the exact source branch, validate the dataset, build the native image, run both engines, invoke the host evaluator and preserve an evidence bundle. Keep the dataset outside Git and upload only logs/reports/artifact hashes to the PR and Notion.
 
 ## 9. Acceptance criteria
 A valid two-engine run requires successful dataset validation, correct sequence-specific ORB timestamp file, build manifest with both native binaries, successful actual process runs, raw trajectory files, all pose timestamps matching one-to-one within 5 ms, valid metric schema and complete environment/configuration/source hashes. A build success alone is not PASS.
