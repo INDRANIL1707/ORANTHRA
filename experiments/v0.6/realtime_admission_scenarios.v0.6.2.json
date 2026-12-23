@@ -1,0 +1,216 @@
+{
+  "schema_version": "0.6.2",
+  "suite_id": "OR-RT-ADMISSION-P0",
+  "status": "TEST_PLAN_NOT_EXECUTED",
+  "evidence_class": "TEST_DESIGN_ONLY",
+  "profile_id": "P0_BENCH_REFERENCE",
+  "parameter_policy": "All numeric limits, release rates, deadline values, reserve fractions and thermal boundaries must be supplied by the selected task, instrument calibration and owner-approved requirement. This suite intentionally contains no invented pass thresholds.",
+  "baseline_comparisons": [
+    {
+      "id": "BASE-A",
+      "description": "Priority-only scheduling with identical hardware, workload and logging."
+    },
+    {
+      "id": "BASE-B",
+      "description": "Receive-time-only stream alignment with identical hardware and workload."
+    },
+    {
+      "id": "CANDIDATE-C",
+      "description": "Resource-specific admission, bounded queues, source-time uncertainty/AoI gates and thermal-corner execution estimates."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "RT-F01",
+      "name": "Payload burst during cancellation",
+      "stimulus": "Saturate camera/display payload while repeatedly issuing cancellation and safe-disable requests.",
+      "required_invariants": [
+        "RT-01",
+        "RT-02"
+      ],
+      "observe": [
+        "cancel latency",
+        "source-disable response",
+        "payload queue occupancy",
+        "dropped/stale frames"
+      ],
+      "expected_policy": "Payload is rate-limited or shed; cancellation and independent source disable retain their reserved path."
+    },
+    {
+      "id": "RT-F02",
+      "name": "Accelerator and memory contention",
+      "stimulus": "Run long inference/render jobs with memory-bandwidth and DMA pressure.",
+      "required_invariants": [
+        "RT-02",
+        "RT-03"
+      ],
+      "observe": [
+        "GPU/DSP service and blocking",
+        "memory bandwidth",
+        "DMA wait",
+        "capture age",
+        "render tail latency"
+      ],
+      "expected_policy": "Noncritical work is bounded, deferred or shed; late state is not replayed as fresh."
+    },
+    {
+      "id": "RT-F03",
+      "name": "Host/radio interruption",
+      "stimulus": "Inject radio congestion, packet loss and complete host disconnect during an interaction.",
+      "required_invariants": [
+        "RT-01",
+        "RT-06"
+      ],
+      "observe": [
+        "local control state",
+        "command receipts",
+        "age of host data",
+        "reconciliation state"
+      ],
+      "expected_policy": "Local safe mode remains available; no blind replay of unknown side effects."
+    },
+    {
+      "id": "RT-F04",
+      "name": "Thermal throttle corner",
+      "stimulus": "Drive a sustained mixed workload through a measured thermal ramp and throttled operating corner.",
+      "required_invariants": [
+        "RT-02",
+        "RT-05"
+      ],
+      "observe": [
+        "per-zone temperature",
+        "effective frequency",
+        "stage service demand",
+        "deadline misses",
+        "mode transition"
+      ],
+      "expected_policy": "Admission uses the qualified throttled service envelope or enters a declared degraded mode before violating qualified limits."
+    },
+    {
+      "id": "RT-F05",
+      "name": "Clock reset during sensor fusion",
+      "stimulus": "Reset one sensor clock while camera, IMU and optional eye/somatic events are in flight.",
+      "required_invariants": [
+        "RT-04"
+      ],
+      "observe": [
+        "epoch transitions",
+        "clock-map validity",
+        "rejected joins",
+        "recalibration receipts"
+      ],
+      "expected_policy": "New epoch is created; cross-epoch joins are rejected until time mapping is requalified."
+    },
+    {
+      "id": "RT-F06",
+      "name": "DMA overwrite or descriptor exhaustion",
+      "stimulus": "Force payload buffer ownership violation and DMA descriptor pressure.",
+      "required_invariants": [
+        "RT-02",
+        "RT-03"
+      ],
+      "observe": [
+        "buffer lease",
+        "digest/canary",
+        "queue occupancy",
+        "control-path service"
+      ],
+      "expected_policy": "Affected payload is invalidated; critical control and cancellation resources remain available."
+    },
+    {
+      "id": "RT-F07",
+      "name": "Neural acquisition degradation",
+      "stimulus": "Inject AFE saturation, contact degradation, sample loss and motion artefact.",
+      "required_invariants": [
+        "RT-03"
+      ],
+      "observe": [
+        "signal-quality state",
+        "sample-gap markers",
+        "decoder abstention",
+        "conventional-input availability"
+      ],
+      "expected_policy": "Neural inference abstains on invalid windows; conventional control remains available."
+    },
+    {
+      "id": "RT-F08",
+      "name": "Camera obstruction and stale pose",
+      "stimulus": "Obstruct or saturate a camera and delay selected frames.",
+      "required_invariants": [
+        "RT-03"
+      ],
+      "observe": [
+        "frame age",
+        "tracking confidence",
+        "world-lock state",
+        "overlay attenuation/disable"
+      ],
+      "expected_policy": "Stale or low-quality state cannot silently sustain a world-registered overlay."
+    },
+    {
+      "id": "RT-F09",
+      "name": "Queue overflow and deadline burst",
+      "stimulus": "Inject a burst of event-triggered work above the declared arrival envelope.",
+      "required_invariants": [
+        "RT-02",
+        "RT-03"
+      ],
+      "observe": [
+        "queue growth",
+        "drop/defer reasons",
+        "age of newest accepted state",
+        "memory occupancy"
+      ],
+      "expected_policy": "Queue remains bounded and applies its typed overflow policy."
+    },
+    {
+      "id": "RT-F10",
+      "name": "Brownout and asymmetric reset",
+      "stimulus": "Inject a controlled supply droop and force one peripheral to restart before another.",
+      "required_invariants": [
+        "RT-01",
+        "RT-04"
+      ],
+      "observe": [
+        "safe output",
+        "reset reason",
+        "epoch changes",
+        "calibration invalidation"
+      ],
+      "expected_policy": "Independent safe state is entered; affected time and calibration lineage is invalidated."
+    },
+    {
+      "id": "RT-F11",
+      "name": "Matched sustained mixed workload",
+      "stimulus": "Run the same accepted task/workload across cold start, steady state and qualified hot/throttled corners for all three comparison policies.",
+      "required_invariants": [
+        "RT-02",
+        "RT-05"
+      ],
+      "observe": [
+        "p50/p95/p99/observed max latency",
+        "AoI",
+        "task success",
+        "power/energy",
+        "temperature",
+        "late/drop rates"
+      ],
+      "expected_policy": "Report matched outcomes with confidence intervals and uncertainty; do not infer WCET from observed maximum."
+    },
+    {
+      "id": "RT-F12",
+      "name": "Lost acknowledgement after side effect",
+      "stimulus": "Allow a controlled command side effect to occur, then drop its acknowledgement before the requester receives it.",
+      "required_invariants": [
+        "RT-06"
+      ],
+      "observe": [
+        "target state",
+        "receipt journal",
+        "idempotency token",
+        "reconciliation status"
+      ],
+      "expected_policy": "Mark UNKNOWN and reconcile target state before any retry."
+    }
+  ]
+}
