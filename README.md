@@ -153,6 +153,7 @@ The v0.24 branch adds the execution harness for the outstanding v0.23 validation
 - SDK/OpenUSD notebook (Python 3.10+): notebooks/ORANTHRA_SDK_OpenUSD_Validation_v0.24.ipynb
 - Native SLAM/KITTI notebook (Docker-capable Linux VM): notebooks/ORANTHRA_Native_SLAM_KITTI_Benchmark_v0.24.ipynb
 - Self-hosted runner workflow: .github/workflows/spatial-validation-self-hosted.yml
+- Self-hosted runner setup: docs/CI_SELF_HOSTED_SPATIAL_VALIDATION_SETUP_v0.24.md
 - Overall supermaster prompt: prompts/SUPERMASTER_ORANTHRA_SPATIAL_VALIDATION_v0.24.md
 - Cloud native SLAM agent prompt: prompts/CLOUD_NATIVE_SLAM_AGENT_v0.24.md
 - Notebook validation agent prompt: prompts/NOTEBOOK_VALIDATION_AGENT_v0.24.md
