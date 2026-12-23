@@ -20,8 +20,8 @@ run_step() {
   return 0
 }
 preflight_command=(python3 scripts/spatial_validation/preflight.py --repo-root "$ROOT" --output "$ARTIFACTS/preflight.json")
-if [[ -n "$KITTI_ROOT" ]]; then preflight_command+=(--kitti-root "$KITTI_ROOT"); fi
-run_step preflight " $KITTI_ROOT" 
+if [[ -n "${KITTI_ROOT:-}" ]]; then preflight_command+=(--kitti-root "$KITTI_ROOT"); fi
+run_step preflight "${preflight_command[@]}" 
 run_step install_validation_dependencies python3 -m pip install --upgrade pip setuptools wheel build
 run_step install_sdk_extras python3 -m pip install -e '.[test,openusd]'
 run_step compile_source python3 -m compileall -q src tests examples scripts/spatial_validation
