@@ -33,10 +33,10 @@ The sequence root, for example MH_01_easy, must contain:
 Datasets are user-provided; do not commit them to the repo. The validator also checks camera timestamp skew within 3 ms; the VINS image synchronizer in the pinned source drops frames when stereo skew exceeds 3 ms.
 
 ## 5. Sensor and pose handling
-- Raw EuRoC timestamps are integer nanoseconds.
+- Raw EuRoC CSV timestamps are integer nanoseconds. ORB-SLAM3's native EuRoC pose export uses seconds; `run_native_euroc.py` converts it to nanoseconds with Decimal. The VINS recorder stores integer nanoseconds directly.
 - Converter preserves those timestamps on ROS Image and Imu headers and as rosbag record times.
 - VINS publishes odometry only after its estimator is in nonlinear/initialized state. The recorder therefore may start late; the final output has fewer poses than camera frames. This is reported as coverage and is evaluated by timestamps, not by row index.
-- The pinned ORB-SLAM3 stereo-inertial example exports T_wb (body pose in world) in IMU mode via SaveTrajectoryEuRoC, with nanosecond-like timestamps printed from the original double timestamp. Timestamp parsing must retain the emitted integer precision with Decimal rather than converting 1.4e18 ns timestamps through float first.
+- The pinned ORB-SLAM3 stereo-inertial example receives timestamps in seconds (the EuRoC input loader converts CSV nanoseconds by 1e9) and its export is parsed as timestamp seconds, then converted to integer nanoseconds using Decimal arithmetic. The VINS recorder writes exact integer `timestamp_ns` fields. The two timestamp units must not share a parser default.
 - VINS-Fusion's pinned pubOdometry uses estimator.Ps and estimator.Rs but writes header.frame_id and child_frame_id as world. This is a known provenance/frame-label concern. Preserve those exact source labels, inspect the pinned estimator and VINS paper/data conventions, and document any explicit transform or frame normalization before interpreting the metrics.
 - Do not change timestamp or pose rows to force match; mismatches must fail.
 - Use SE3 alignment only for metric-scale EuRoC comparisons. Do not use Sim3 to hide scale or calibration error.
