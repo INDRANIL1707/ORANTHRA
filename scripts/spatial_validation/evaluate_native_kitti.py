@@ -96,13 +96,43 @@ def build_trajectory(
     )
 
 
+def build_tum_trajectory(
+    trajectory_id: str, provider_id: str, frame_id: str,
+    pose_rows: Sequence[Sequence[float]], dataset_id: str,
+    configuration_sha256: str, artifact_sha256: str
+) -> PoseTrajectory:
+    """Parse timestamped TUM rows: timestamp_seconds tx ty tz qx qy qz qw."""
+    samples=[]
+    previous=-1
+    for index,row in enumerate(pose_rows):
+        if len(row)!=8: raise ValueError("TUM pose rows must contain timestamp, xyz and qxyzw")
+        timestamp_ns=int(round(float(row[0])*1_000_000_000))
+        if timestamp_ns<=previous: raise ValueError("TUM trajectory timestamps must be strictly increasing at nanosecond resolution")
+        previous=timestamp_ns
+        position=(float(row[1]),float(row[2]),float(row[3]))
+        quaternion=tuple(float(v) for v in row[4:8])
+        norm=math.sqrt(sum(v*v for v in quaternion))
+        if abs(norm-1.0)>1e-3: raise ValueError("TUM pose quaternion is not unit length at row {}".format(index))
+        samples.append(TrajectorySample(
+            timestamp_ns=timestamp_ns,position_m=position,orientation_xyzw=quaternion,
+            tracking_state=TrackingState.TRACKING,timestamp_uncertainty_ns=500_000,
+            source_ref="{}:tum-row:{}".format(trajectory_id,index)
+        ))
+    return PoseTrajectory(
+        trajectory_id=trajectory_id,provider_id=provider_id,frame_id=frame_id,
+        scale_status=ScaleStatus.METRIC,samples=tuple(samples),dataset_id=dataset_id,
+        configuration_sha256=configuration_sha256,artifact_sha256=artifact_sha256,
+        clock_domain="kitti-times-seconds->ns"
+    )
+
+
 def main() -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-output",type=Path,required=True)
     parser.add_argument("--schema",type=Path,default=Path("schemas/trajectory_metrics_v1.schema.json"))
     parser.add_argument("--output",type=Path,help="Path to summary JSON; defaults to native-output/kitti_metrics_v1.json")
     parser.add_argument("--alignment",choices=("se3","none"),default="se3")
-    parser.add_argument("--timestamp-tolerance-ns",type=int,default=0)
+    parser.add_argument("--timestamp-tolerance-ns",type=int,default=5_000_000)
     parser.add_argument("--rpe-delta-samples",type=int,default=1)
     args=parser.parse_args()
 
@@ -131,22 +161,31 @@ def main() -> int:
         trajectory_path=Path(result["trajectory_path"])
         if not trajectory_path.is_absolute(): trajectory_path=root/trajectory_path
         if not trajectory_path.is_file(): raise FileNotFoundError("trajectory artifact missing: "+str(trajectory_path))
-        raw_rows=parse_numeric_rows(trajectory_path,12)
-        if len(raw_rows)!=len(timestamps):
-            raise ValueError("{} trajectory has {} rows but KITTI timestamps have {}; refusing index-based silent realignment".format(engine,len(raw_rows),len(timestamps)))
         settings_sha=result.get("settings_sha256")
         if not settings_sha:
             raise ValueError("{} run manifest lacks settings_sha256; rerun using the updated native runner".format(engine))
-        estimate=build_trajectory(
-            engine+"-"+manifest["dataset_sequence"],engine,engine+"-world",
-            timestamps,raw_rows,dataset_id,settings_sha,sha256_file(trajectory_path)
-        )
+        artifact_sha=sha256_file(trajectory_path)
+        if engine=="orb_slam3":
+            raw_rows=parse_numeric_rows(trajectory_path,8)
+            if len(raw_rows)<3: raise ValueError("ORB-SLAM3 TUM trajectory needs at least 3 valid timestamped poses")
+            estimate=build_tum_trajectory(
+                engine+"-"+manifest["dataset_sequence"],engine,engine+"-world",
+                raw_rows,dataset_id,settings_sha,artifact_sha
+            )
+        else:
+            raw_rows=parse_numeric_rows(trajectory_path,12)
+            if len(raw_rows)!=len(timestamps):
+                raise ValueError("{} trajectory has {} rows but KITTI timestamps have {}; refusing index-based silent realignment".format(engine,len(raw_rows),len(timestamps)))
+            estimate=build_trajectory(
+                engine+"-"+manifest["dataset_sequence"],engine,engine+"-world",
+                timestamps,raw_rows,dataset_id,settings_sha,artifact_sha
+            )
         metrics=evaluate_trajectories(
             reference,estimate,alignment=alignment,
             timestamp_tolerance_ns=args.timestamp_tolerance_ns,
             rpe_delta_samples=args.rpe_delta_samples
         )
-        runs.append({"engine":engine,"trajectory_file":str(trajectory_path),"trajectory_sha256":sha256_file(trajectory_path),"settings_sha256":settings_sha,"metrics":metrics.to_dict()})
+        runs.append({"engine":engine,"trajectory_file":str(trajectory_path),"trajectory_sha256":artifact_sha,"settings_sha256":settings_sha,"trajectory_rows":len(raw_rows),"tracking_coverage":result.get("tracking_coverage"),"metrics":metrics.to_dict()})
 
     schema=json.loads(args.schema.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
@@ -160,6 +199,7 @@ def main() -> int:
         "source_revisions":manifest.get("source_revisions",{}),
         "alignment_policy":alignment.value,
         "scale_note":"Stereo metric scale is reported under SE3 alignment. No Sim3 scale normalization is used in this comparison.",
+        "timestamp_matching_policy":"Explicit nearest timestamp matching, tolerance {} ns; ORB-SLAM3 uses TUM timestamps, VINS row order must equal the KITTI frame list.".format(args.timestamp_tolerance_ns),
         "runs":runs,
         "limitations":["These results are specific to the pinned source/configuration, dataset sequence, container and hardware recorded with the run.","A trajectory metric is not a guarantee of user-task utility or product safety.","Image contents are not individually hashed by default; dataset listing, times and ground-truth hashes are retained."]
     }
