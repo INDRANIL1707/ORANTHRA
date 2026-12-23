@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://oranthra.dev/schemas/spatial_scene_snapshot_v1.schema.json",
+  "$id": "urn:oranthra:schema:spatial-scene-snapshot:v1",
   "title": "ORANTHRA Spatial Scene Snapshot v1",
   "type": "object",
   "additionalProperties": false,
