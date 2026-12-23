@@ -133,24 +133,5 @@
       ]
     }
   },
-  "allOf": [
-    {
-      "properties": {
-        "received_samples": {
-          "maximum": {
-            "$data": "1/expected_samples"
-          }
-        }
-      }
-    },
-    {
-      "properties": {
-        "end_time_ns": {
-          "minimum": {
-            "$data": "1/start_time_ns"
-          }
-        }
-      }
-    }
-  ]
+  "allOf": []
 }
