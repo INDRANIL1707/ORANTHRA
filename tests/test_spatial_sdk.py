@@ -212,20 +212,22 @@ def test_openusd_adapter_refuses_partial_snapshot_when_node_limit_exceeded(monke
 
 def test_schema_files_are_valid_json_and_define_v1_contracts() -> None:
     schemas = Path(__file__).parents[1] / "schemas"
+    packaged_schemas = Path(__file__).parents[1] / "src" / "oranthra" / "schemas"
     for name in ("spatial_scene_snapshot_v1.schema.json", "localization_estimate_v1.schema.json"):
         schema = json.loads((schemas / name).read_text())
         assert schema["$schema"].endswith("2020-12/schema")
         assert schema["properties"]["schema_version"]["const"] == "1.0"
         Draft202012Validator.check_schema(schema)
+        assert (packaged_schemas / name).read_bytes() == (schemas / name).read_bytes()
 
     scene = SceneSnapshot(
         "scene-test", "fixture.usda", "fixture:scene", 100, 10,
         UpAxis.Y, Handedness.RIGHT, 1.0,
         (SceneNode("/World", "/", "Xform", IDENTITY4),),
     ).to_dict()
-    scene_schema = json.loads((schemas / "spatial_scene_snapshot_v1.schema.json").read_text())
+    scene_schema = json.loads((packaged_schemas / "spatial_scene_snapshot_v1.schema.json").read_text())
     Draft202012Validator(scene_schema).validate(scene)
 
     estimate = ORBSLAM3Adapter().adapt(sample_pose()).to_dict()
-    pose_schema = json.loads((schemas / "localization_estimate_v1.schema.json").read_text())
+    pose_schema = json.loads((packaged_schemas / "localization_estimate_v1.schema.json").read_text())
     Draft202012Validator(pose_schema).validate(estimate)
