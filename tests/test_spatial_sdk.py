@@ -6,6 +6,7 @@ import types
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from oranthra.spatial_sdk import (
     Handedness,
@@ -215,3 +216,16 @@ def test_schema_files_are_valid_json_and_define_v1_contracts() -> None:
         schema = json.loads((schemas / name).read_text())
         assert schema["$schema"].endswith("2020-12/schema")
         assert schema["properties"]["schema_version"]["const"] == "1.0"
+        Draft202012Validator.check_schema(schema)
+
+    scene = SceneSnapshot(
+        "scene-test", "fixture.usda", "fixture:scene", 100, 10,
+        UpAxis.Y, Handedness.RIGHT, 1.0,
+        (SceneNode("/World", "/", "Xform", IDENTITY4),),
+    ).to_dict()
+    scene_schema = json.loads((schemas / "spatial_scene_snapshot_v1.schema.json").read_text())
+    Draft202012Validator(scene_schema).validate(scene)
+
+    estimate = ORBSLAM3Adapter().adapt(sample_pose()).to_dict()
+    pose_schema = json.loads((schemas / "localization_estimate_v1.schema.json").read_text())
+    Draft202012Validator(pose_schema).validate(estimate)
