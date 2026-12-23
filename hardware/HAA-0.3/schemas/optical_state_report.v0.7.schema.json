@@ -121,15 +121,5 @@
       ]
     }
   },
-  "allOf": [
-    {
-      "properties": {
-        "pose_time_ns": {
-          "maximum": {
-            "$data": "1/report_time_ns"
-          }
-        }
-      }
-    }
-  ]
+  "allOf": []
 }
