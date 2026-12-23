@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_input_event_v1.schema.json",
+  "title": "ORANTHRA OS Input Event v1",
+  "description": "Clock-normalized event envelope for human, sensor, application and device-system inputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "source_id", "sequence", "channel", "event_type", "observed_at_ns", "timestamp_uncertainty_ns", "provenance_ref", "payload", "confidence", "privacy"],
+  "properties": {
+    "event_id": {"type": "string", "minLength": 1},
+    "source_id": {"type": "string", "minLength": 1},
+    "sequence": {"type": "integer", "minimum": 0},
+    "channel": {"enum": ["voice", "gaze", "gesture", "touch", "keyboard", "pointer", "physiology", "neural", "application", "device_state", "environment", "network", "automation"]},
+    "event_type": {"type": "string", "minLength": 1},
+    "observed_at_ns": {"type": "integer", "minimum": 0, "description": "Host-monotonic event time after adapter clock calibration; not wall time."},
+    "timestamp_uncertainty_ns": {"type": "integer", "minimum": 0},
+    "provenance_ref": {"type": "string", "minLength": 1},
+    "payload": {"type": "object"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "privacy": {"enum": ["public", "personal", "sensitive", "biometric", "safety_critical"]},
+    "expires_at_ns": {"type": ["integer", "null"], "minimum": 0},
+    "calibration_epoch": {"type": ["string", "null"], "minLength": 1},
+    "correlation_id": {"type": ["string", "null"], "minLength": 1}
+  }
+}

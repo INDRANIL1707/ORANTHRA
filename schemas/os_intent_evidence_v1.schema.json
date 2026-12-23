@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_intent_evidence_v1.schema.json",
+  "title": "ORANTHRA OS Intent Evidence v1",
+  "description": "One freshness-bounded, provenance-carrying item used to assess an intent hypothesis. Evidence is not authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evidence_id", "event_id", "source_id", "channel", "candidate_id", "role", "observed_at_ns", "timestamp_uncertainty_ns", "valid_for_ns", "quality", "confidence", "provenance_ref", "action", "target_id", "frame_id", "calibration_epoch", "is_direct_user_input"],
+  "properties": {
+    "schema_version": {"const": "os.intent-evidence.v1"},
+    "evidence_id": {"type": "string", "minLength": 1},
+    "event_id": {"type": "string", "minLength": 1},
+    "source_id": {"type": "string", "minLength": 1},
+    "channel": {"type": "string", "minLength": 1, "description": "Stable provider/modality channel name; adapters own channel registration."},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "role": {"enum": ["command", "target", "activation", "context", "neural_evidence"]},
+    "observed_at_ns": {"type": "integer", "minimum": 0, "description": "Host-monotonic estimate, never wall-clock time."},
+    "timestamp_uncertainty_ns": {"type": "integer", "minimum": 0},
+    "valid_for_ns": {"type": "integer", "minimum": 1},
+    "quality": {"enum": ["valid", "degraded", "invalid"]},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1, "description": "Provider/model-reported confidence; not a calibrated probability unless separately demonstrated."},
+    "provenance_ref": {"type": "string", "minLength": 1},
+    "action": {"type": ["string", "null"], "minLength": 1},
+    "target_id": {"type": ["string", "null"], "minLength": 1},
+    "frame_id": {"type": ["string", "null"], "minLength": 1},
+    "calibration_epoch": {"type": ["string", "null"], "minLength": 1},
+    "is_direct_user_input": {"type": "boolean"}
+  },
+  "allOf": [
+    {"if": {"properties": {"role": {"const": "command"}}, "required": ["role"]}, "then": {"properties": {"action": {"type": "string", "minLength": 1}}}},
+    {"if": {"properties": {"role": {"const": "target"}}, "required": ["role"]}, "then": {"properties": {"target_id": {"type": "string", "minLength": 1}}}},
+    {"if": {"properties": {"role": {"const": "activation"}}, "required": ["role"]}, "then": {"properties": {"is_direct_user_input": {"const": true}}}, "else": {}},
+    {"oneOf": [
+      {"properties": {"frame_id": {"type": "null"}, "calibration_epoch": {"type": "null"}}},
+      {"properties": {"frame_id": {"type": "string", "minLength": 1}, "calibration_epoch": {"type": "string", "minLength": 1}}}
+    ]}
+  ]
+}

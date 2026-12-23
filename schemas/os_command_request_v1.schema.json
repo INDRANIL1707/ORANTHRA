@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_command_request_v1.schema.json",
+  "title": "ORANTHRA OS Command Request v1",
+  "description": "A proposed operation separated from authority, confirmation and execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["request_id", "principal_id", "target_device_id", "operation", "required_capability", "idempotency_key", "parameters", "evidence_refs", "created_at_ns", "expires_at_ns", "risk", "origin", "schema_version", "local_only"],
+  "properties": {
+    "request_id": {"type": "string", "minLength": 1},
+    "principal_id": {"type": "string", "minLength": 1},
+    "target_device_id": {"type": "string", "minLength": 1},
+    "operation": {"type": "string", "minLength": 1},
+    "required_capability": {"type": "string", "minLength": 1},
+    "idempotency_key": {"type": "string", "minLength": 1},
+    "parameters": {"type": "object"},
+    "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "created_at_ns": {"type": "integer", "minimum": 0},
+    "expires_at_ns": {"type": "integer", "minimum": 1},
+    "risk": {"enum": [0, 1, 2, 3], "description": "0 low, 1 medium, 2 high, 3 irreversible."},
+    "origin": {"enum": ["human_direct", "model_hypothesis", "system_policy"]},
+    "schema_version": {"const": "os.command.v1"},
+    "local_only": {"type": "boolean"}
+  }
+}

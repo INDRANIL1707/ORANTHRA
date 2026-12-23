@@ -88,3 +88,44 @@ The current umbrella review branch adds a reference-only RHWCC↔RDC organisatio
 - Schemas and regression tests are under `schemas/` and `tests/`; design/acceptance notes are docs 55–60.
 
 A calibration assessment or accepted calibration-use decision is not a command authorization, instrument attestation or proof of physical truth. The current v0.21 code/tests are submitted but not reproduced in this session. GitHub Actions runner-startup failures are tracked in [issue #24](https://github.com/INDRANIL1707/ORANTHRA/issues/24); recent jobs have failed before exposing executable steps or logs. Review the exact state in [PR #20](https://github.com/INDRANIL1707/ORANTHRA/pull/20). Keep hardware L0/L1/L2 locks open until calibrated P0 bench evidence supports numeric requirements and component selection.
+
+
+## ORANTHRA v0.24 — reality-driven HCI and OS intent runtime
+
+The OS-layer review now adds a reference intent/experience path on top of the v0.22 Sensorium ingress and command authority boundary. This is a user-space reference, not a bootable OS or production security boundary; the PR remains open and unmerged.
+
+- **Architecture:** [Reality-driven HCI and intent runtime](docs/62_REALITY_DRIVEN_HCI_AND_INTENT_RUNTIME_v0.24.md)
+- **Research and acceptance register:** [OS-layer research register](docs/63_OS_LAYER_RESEARCH_AND_ACCEPTANCE_REGISTER_v0.24.md)
+- **Implementation:** \`src/oranthra/intent_runtime.py\`
+- **Contracts:** \`schemas/os_intent_evidence_v1.schema.json\`, \`schemas/os_intent_hypothesis_v1.schema.json\`, \`schemas/os_intent_assessment_v1.schema.json\`, \`schemas/os_spatial_target_v1.schema.json\`, and \`schemas/os_experience_state_v1.schema.json\`
+- **Tests/example:** \`tests/test_intent_runtime.py\`, \`tests/test_os_contract_schemas.py\`, and \`examples/intent_runtime_minimal.py\`
+
+The interaction-facing model communicates, clarifies and previews; kernelized intelligence plans and proposes candidate operations. Both cross the OS semantic boundary. Evidence is role-, quality-, freshness-, uncertainty- and provenance-aware. Gaze is not automatically activation; neural evidence is not a command; competing target/action hypotheses require disambiguation; \`ready_for_authority\` is not permission. The experience state distinguishes intent, authority, dispatch, verification and unknown side-effect outcomes.
+
+**Local evidence:** 31 focused tests passed; compileall passed; the five new v1 JSON Schemas were validated locally against Draft 2020-12. The repository’s existing event/command schemas were also retrieved and checked for valid JSON. No hosted Actions run, real-device test, human-participant study, physical timing result, or product-safety qualification is claimed by this increment. Follow the research register for staged acceptance gates.
+
+
+## ORANTHRA v0.25 — intent-to-command handoff
+
+This OS-layer node adds a narrow handoff from v0.24's evidence-backed assessment into the existing \`os.command.v1\` request contract. It is intentionally **not** an authority or execution implementation.
+
+- **Design and acceptance criteria:** [Intent-to-command handoff v0.25](docs/64_OS_INTENT_TO_COMMAND_HANDOFF_v0.25.md)
+- **Bridge:** \`src/oranthra/intent_command_bridge.py\`
+- **Reviewed operation/capability/risk mapping:** \`schemas/os_operation_binding_v1.schema.json\`
+- **Tests:** \`tests/test_intent_command_bridge.py\` and the extended \`tests/test_os_contract_schemas.py\`
+- **Synthetic example:** \`examples/intent_command_handoff.py\`
+
+The bridge re-assesses current evidence across all provided candidates, refuses unknown operations, obtains capability/risk only from a deployment-owned binding, preserves evidence/event/provenance references, carries the semantic target separately from the selected execution device, and limits request expiry to the shortest evidence validity/age bound and configured request TTL. It produces only a \`CommandRequest\`; the existing \`CommandAuthority\` must still evaluate grants, provider trust, target scope, locality, risk and confirmation. No provider or physical effect is executed.
+
+**Validation status for this node:** focused tests are authored but have not been independently executed in this tool session. The manual conformance workflow is defined but not dispatched because the included hosted compute allowance has been reported exhausted. No hosted CI pass is claimed. This remains a user-space reference node; durable side-effect reconciliation, authenticated IPC, provider-side permit verification and physical/user-study validation remain future gates.
+
+
+## Legacy semantic continuity — NEXUS lineage to ORANTHRA
+
+The current review also records a source-grounded continuity audit against the [legacy NEXUS OS architecture at a pinned commit](https://github.com/INDRANIL1707/NEXUS/blob/24f245aa56cec6fbaf17709f3a98fa45fa8d5bb9/nexus-os/NEXUS_OS_README.md). This is historical lineage, not a second active programme.
+
+- **Register:** [Legacy OS semantic continuity register v0.1](docs/65_LEGACY_OS_SEMANTIC_CONTINUITY_REGISTER_v0.1.md)
+- The earlier Intent IR explicitly includes \`verb\`, a \`targets\` list, \`parameters\`, \`context_refs\`, \`confidence\`, \`urgency\`, \`reversibility\` and \`evidence\`.
+- Current v0.24/v0.25 runtime contracts do **not** yet fully preserve all of these: especially multi-target intent, explicit context refs, urgency and reversibility. These are documented as compatibility gates, not silently treated as implemented.
+- The legacy architecture's provider-independent capability graph, workload-aware compute fabric, structured user-controlled memory, terminal-independent state and staged app-compatibility ladder remain design constraints for future OS-layer nodes.
+- The next contract-expansion node must use the exact additional archive references when available, add round-trip fixtures and explicit field-loss reporting, and keep model proposal confidence separate from per-modality evidence quality and policy authority.
