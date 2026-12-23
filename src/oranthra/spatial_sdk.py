@@ -228,6 +228,16 @@ class SceneSnapshot:
             composed = composed @ local
         return tuple(tuple(float(value) for value in row) for row in composed)  # type: ignore[return-value]
 
+    def world_transform_meters(self, path: str) -> Matrix4:
+        """Return a world transform with translation converted to metres.
+
+        Rotation and dimensionless scale remain unchanged. Raw stage-unit
+        coordinates are still available through world_transform(path).
+        """
+        matrix = np.asarray(self.world_transform(path), dtype=np.float64)
+        matrix[:3, 3] *= self.meters_per_unit
+        return tuple(tuple(float(value) for value in row) for row in matrix)  # type: ignore[return-value]
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": "1.0",
