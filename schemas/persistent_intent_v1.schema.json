@@ -8,17 +8,27 @@
   "required": [
     "intent_id",
     "version",
+    "state_version",
     "principal_id",
     "status",
     "goal",
     "source_evidence_refs",
+    "modalities",
+    "device_history",
     "hypothesis_refs",
+    "correction_refs",
     "task_capsule_refs",
+    "commitment_receipt_refs",
+    "authorization_refs",
+    "action_request_refs",
+    "provider_receipt_refs",
+    "provider_result_refs",
+    "verified_outcome_refs",
     "created_at_ns",
     "updated_at_ns",
     "valid_until_ns",
-    "state_version",
-    "authority_state"
+    "authority_state",
+    "last_event_id"
   ],
   "properties": {
     "intent_id": {
@@ -26,6 +36,10 @@
       "minLength": 1
     },
     "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "state_version": {
       "type": "integer",
       "minimum": 1
     },
@@ -38,6 +52,7 @@
         "CAPTURED",
         "INTERPRETED",
         "CLARIFICATION_REQUIRED",
+        "DENIED",
         "COMMITTED",
         "PLANNED",
         "AUTHORIZATION_PENDING",
@@ -72,63 +87,104 @@
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "modalities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "device_history": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
     "hypothesis_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "correction_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "task_capsule_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "kernel_graph_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "commitment_receipt_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "authorization_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "action_request_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
     "provider_receipt_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "provider_result_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
     "verified_outcome_refs": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "created_at_ns": {
@@ -143,10 +199,6 @@
       "type": "integer",
       "minimum": 1
     },
-    "state_version": {
-      "type": "integer",
-      "minimum": 1
-    },
     "authority_state": {
       "enum": [
         "NO_AUTHORITY",
@@ -157,19 +209,9 @@
         "EXPIRED"
       ]
     },
-    "memory_promotion_refs": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string"
-      }
-    },
-    "supersedes_intent_version": {
-      "type": [
-        "integer",
-        "null"
-      ],
-      "minimum": 1
+    "last_event_id": {
+      "type": "string",
+      "minLength": 1
     },
     "privacy_scope": {
       "enum": [
