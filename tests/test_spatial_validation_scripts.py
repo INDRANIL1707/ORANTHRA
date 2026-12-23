@@ -155,6 +155,8 @@ def test_toolchain_pins_are_explicit_and_datasets_are_not_downloaded_implicitly(
     assert "user-provided" in manifest["shared_kitti_benchmark"]["note"]
     dockerfile = (ROOT / "toolchains/native/Dockerfile").read_text()
     assert "ros:noetic-ros-base-focal" in dockerfile
+    assert "ENTRYPOINT" not in dockerfile
+    assert 'CMD ["bash", "-lc"' in dockerfile
     assert "run_native_kitti.py" in dockerfile
     workflow = (ROOT / ".github/workflows/spatial-validation-self-hosted.yml").read_text()
     assert "workflow_dispatch" in workflow
