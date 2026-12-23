@@ -82,3 +82,10 @@ The shared branch now includes a schema-backed product verification matrix and e
 The current baseline deliberately emits `OPEN`: ten candidate requirements are still `PROPOSED`, ten tests are `PLANNED`, and no requirement is closed for review. `READY_FOR_INDEPENDENT_REVIEW` is the maximum gate outcome; production/safety release authorization remains false.
 
 The owner reports the private GitHub Actions included compute allowance is exhausted. Continue pushing architecture and documentation commits; do not wait for hosted CI, and do not claim a remote CI pass. Latest local check results apply to the extracted v0.6.0 archive plus the v0.6.3 supplement, not to the full v0.6.2 shared branch or physical hardware. See `docs/release/SOURCE_SYNC_STATUS_v0.6.md` for the exact parity boundary.
+
+
+## v0.6.3 verification/evidence supplement — local recheck 23 Dec 2026
+
+The local v0.6.0 archive + v0.6.3 supplement was re-run: **94 Python tests passed**; package/schema/Python/notebook checks, synthetic dataset audit, profile validation, product co-design runner, 360-row power/runtime/mass sweep, 48-case link sizing, verification gate and evidence-importer fixture runner passed. The gate remains OPEN: 10 active proposed requirements, 0 closed, and production/safety release is unauthorized.
+
+This is local-only validation, not GitHub Actions and not a full clone of all shared v0.6.2 branch sources. Per owner direction, hosted Actions compute is deferred while the included allowance is exhausted. No physical hardware, optical, neural/BCI, power/thermal, EMC, FPGA/RTL, safety or human-subject claim is made. The local evidence importer cannot validate the upstream P0 v0.6.2 schema because it is not included in the v0.6.0 archived directory; the shared branch does contain it. Details: `artifacts/v0.6/VALIDATION_REPORT_v0.6.3.md`.

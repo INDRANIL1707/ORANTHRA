@@ -41,3 +41,8 @@ This stacked branch is a source-controlled review increment, not a mirror of eve
 - Added `docs/product/EVIDENCE_IMPORTER_P0_TRACE_AND_RATE_SCREEN_v0.6.3.md` and `papers/v0.6/07_P0_TRACE_AND_RESOURCE_EVIDENCE_IMPORT.md`.
 - CI workflow now includes importer tests and fixture runner. Hosted Actions compute allowance is exhausted per owner direction; this push makes no CI-pass claim.
 - Importer is provenance-only and preserves test status/evidence class; instrument attribution requires explicit procedure-level mapping. The fixture is not measurement data.
+
+
+## Latest local validation snapshot (23 Dec 2026)
+
+A local run against the v0.6.0 archived source plus the v0.6.3 supplement reports 94 passing Python tests and successful profile, package/schema/notebook, dataset, product scenario/sensitivity, verification-gate and synthetic importer-fixture checks. This does not prove the whole remote branch is locally reproducible and does not constitute a GitHub Actions result. Local importer caveat: upstream P0 v0.6.2 schema is absent in the archived local directory; the shared branch contains it. The 135-page combined local PDF contains the prior 128-page volume plus manuscripts 06/07 and is not binary parity for the shared branch.

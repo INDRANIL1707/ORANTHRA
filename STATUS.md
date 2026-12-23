@@ -36,3 +36,8 @@ A traceability evaluator now links proposed/approved/deferred/retired requiremen
 The current local directory passed **79 tests** on Python 3.13.5 for the v0.6.0 archived source plus the v0.6.3 supplement. Package/schema/notebook structure, historical dataset/profile validators, product scenario runner, 360-row power/runtime/mass sweep, 48-case link sizing sweep, and verification-gate baseline runner passed locally. These are local software/contract and derived-scenario checks, not GitHub Actions, not full v0.6.2 branch reproduction, and not physical product validation.
 
 GitHub Actions compute checks are deferred per the owner’s report that the included allowance is exhausted. Continue code/document pushes and PR updates without claiming a CI pass.
+
+
+## v0.6.3 local validation snapshot (23 Dec 2026)
+
+The archived v0.6.0 local workspace plus v0.6.3 gate/importer supplement passed **94 Python tests**; local package/schema/Python/notebook, dataset-manifest, product-profile, product-co-design, 360-row power/runtime/mass sensitivity, 48-case link sizing, verification-gate and importer-fixture checks passed. This is not a GitHub Actions pass. The evidence gate stays OPEN with ten proposed requirements and zero closed. The local P0 importer reports its missing upstream v0.6.2 manifest schema and performs core-structure-only checking; the full shared GitHub branch contains the schema. No physical hardware or product safety validation is claimed.
