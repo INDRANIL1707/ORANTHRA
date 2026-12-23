@@ -63,3 +63,22 @@ Blender, Isaac Lab/Sim, standalone OpenUSD runtime/parser, FreeCAD/Gmsh, circuit
 - **L2:** freeze exact optical topology, electronics, PCB, frame geometry, battery, suppliers and manufacturing process only after calibrated, repeated evidence.
 
 A white paper can be released now as a proposal. A methods/calibration paper needs reproducible instrumented data. Performance claims need locked held-out data, strong matched baselines, uncertainty and independent replication. Accepted Git commits and tests are canonical; Notion is a coordination mirror. Do not change `main` directly; use reviewed, stacked branches and PRs.
+
+
+
+## v0.6.3 supplement — requirements-to-evidence gate
+
+The shared branch now includes a schema-backed product verification matrix and evidence-aware gate evaluator:
+
+- `hardware/models/verification_gate.py`
+- `hardware/schemas/product_verification_matrix.v0.6.3.schema.json`
+- `experiments/v0.6/verification_matrix_baseline.v0.6.3.json`
+- `experiments/v0.6/run_verification_gate.py`
+- `tests/test_verification_gate.py`
+- `docs/product/PRODUCT_VERIFICATION_TRACEABILITY_v0.6.3.md`
+- `docs/product/WORK_PACKAGES_v0.6.3.csv`
+- `papers/v0.6/06_PRODUCT_VERIFICATION_AND_RELEASE_EVIDENCE_GATES.md`
+
+The current baseline deliberately emits `OPEN`: ten candidate requirements are still `PROPOSED`, ten tests are `PLANNED`, and no requirement is closed for review. `READY_FOR_INDEPENDENT_REVIEW` is the maximum gate outcome; production/safety release authorization remains false.
+
+The owner reports the private GitHub Actions included compute allowance is exhausted. Continue pushing architecture and documentation commits; do not wait for hosted CI, and do not claim a remote CI pass. Latest local check results apply to the extracted v0.6.0 archive plus the v0.6.3 supplement, not to the full v0.6.2 shared branch or physical hardware. See `docs/release/SOURCE_SYNC_STATUS_v0.6.md` for the exact parity boundary.

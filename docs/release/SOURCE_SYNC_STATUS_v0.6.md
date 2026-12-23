@@ -23,3 +23,13 @@ This stacked branch is a source-controlled review increment, not a mirror of eve
 4. Decide which PDF/DOCX assets belong in Git LFS or release assets rather than ordinary Git blobs.
 5. Clean-clone the branch, install dependencies, run the included CI path, compare artifact hashes and update the release manifest.
 6. Preserve main and the v0.5 draft branch until owner/independent review; never report this stack as merged unless GitHub confirms it.
+
+
+
+## v0.6.3 supplement now present on the shared branch
+
+- Added `hardware/models/verification_gate.py`, `hardware/schemas/product_verification_matrix.v0.6.3.schema.json`, baseline matrix JSON, gate runner and focused regression tests.
+- Added the product verification traceability document, v0.6.3 work-package CSV, changelog, and methods paper `papers/v0.6/06_PRODUCT_VERIFICATION_AND_RELEASE_EVIDENCE_GATES.md`.
+- The baseline intentionally stays OPEN: ten proposed requirement groups, ten planned tests, zero closed for review, and no safety/production release authorization.
+- The local v0.6.3 distribution remains an archived v0.6.0 source tree plus the v0.6.3 supplement. It does not yet mirror every v0.6.2 remote source/older historical dependency/generated artifact. The GitHub shared branch is the canonical review source.
+- GitHub Actions hosted compute is deferred per owner direction because the included compute allowance is exhausted. This is not a product-code diagnosis or a claim that remote tests passed. Local validation and GitHub compute status remain separate.

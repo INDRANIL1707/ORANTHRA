@@ -27,3 +27,12 @@ The v0.5 review remains a draft PR. The v0.6 product branch is stacked above the
 ## v0.6.1 method supplement
 
 Added a metrology-spine and thermal-registration methodology. It formalizes transform/covariance composition, time-to-space error, thermal-to-geometry calibration invalidation and staged P0/P1/P2 evidence gates. Four new work packages (WP-0613–WP-0616) cover calibration dependencies, thermal drift, capture-to-photon instrumentation and conventional-vs-somatic task comparison. This is a method proposal; no new physical measurements are claimed.
+
+
+## v0.6.3 requirements-to-evidence gate
+
+A traceability evaluator now links proposed/approved/deferred/retired requirements to acceptance-test IDs, allowed evidence classes, source/configuration hashes, raw result hashes, calibration/instrument/uncertainty provenance and independent-review references. Its baseline is correctly OPEN: ten proposed requirement groups and ten planned test procedures; no physical test is claimed.
+
+The current local directory passed **79 tests** on Python 3.13.5 for the v0.6.0 archived source plus the v0.6.3 supplement. Package/schema/notebook structure, historical dataset/profile validators, product scenario runner, 360-row power/runtime/mass sweep, 48-case link sizing sweep, and verification-gate baseline runner passed locally. These are local software/contract and derived-scenario checks, not GitHub Actions, not full v0.6.2 branch reproduction, and not physical product validation.
+
+GitHub Actions compute checks are deferred per the owner’s report that the included allowance is exhausted. Continue code/document pushes and PR updates without claiming a CI pass.
