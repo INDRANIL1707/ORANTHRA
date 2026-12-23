@@ -119,7 +119,7 @@ OpenUSD bindings are optional:
 python -m pip install -e '.[openusd]'
 ```
 
-A native USD fixture/integration test is still an acceptance gate; current unit tests use a fake pxr stage and do not count as a real OpenUSD integration run. The optional SLAM adapters expect a versioned mapping emitted by a separately managed process/device bridge.
+A minimal `.usda` fixture and optional live `pxr` integration test are committed. The test was skipped in the recorded local run because `pxr.Usd` is not installed; run with the `openusd` extra before marking live integration complete. The fake-stage test is not a substitute. The optional SLAM adapters expect a versioned mapping emitted by a separately managed process/device bridge.
 
 ### Reproducible trajectory evaluation
 
