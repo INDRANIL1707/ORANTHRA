@@ -196,7 +196,10 @@ def main() -> int:
                 env=env, timeout=args.timeout_seconds,
             )
             trajectory = orb_dir / "CameraTrajectory.txt"
-            run["trajectory_path"] = str(trajectory)
+            run["trajectory_path"] = str(trajectory.relative_to(out))
+            run["settings_path"] = str(settings)
+            run["settings_sha256"] = sha256_file(settings)
+            shutil.copy2(settings, out / "input" / "orb_kitti_settings.yaml")
             if run["exit_code"] == 0 and trajectory.is_file():
                 row_count = len(numeric_rows(trajectory, 12))
                 run["trajectory_rows"] = row_count
@@ -214,12 +217,16 @@ def main() -> int:
             if not vins_binary.is_file() or not settings.is_file():
                 raise FileNotFoundError("VINS binary/config missing; check native_build_manifest.json")
             original = settings.read_text(encoding="utf-8")
-            if not re.search(r"(?m)^\\s*output_path\\s*:", original):
+            shutil.copy2(settings, out / "input" / "vins_kitti_settings_base.yaml")
+            run_base_settings_sha256 = sha256_file(settings)
+            if not re.search(r"(?m)^\s*output_path\s*:", original):
                 raise ValueError("VINS config has no output_path field; do not silently write output elsewhere")
             config_temp = settings.parent / ("oranthra_kitti_validation_" + str(os.getpid()) + ".yaml")
             replacement = "output_path: " + str(vins_out) + "/"
-            configured = re.sub(r"(?m)^\\s*output_path\\s*:.*$", replacement, original, count=1)
+            configured = re.sub(r"(?m)^\s*output_path\s*:.*$", replacement, original, count=1)
             config_temp.write_text(configured, encoding="utf-8")
+            shutil.copy2(config_temp, out / "input" / "vins_kitti_settings_effective.yaml")
+            effective_settings_sha256 = sha256_file(config_temp)
             run = run_logged(
                 "vins_fusion_stereo_kitti",
                 [str(vins_binary), str(config_temp), str(seq_path)],
