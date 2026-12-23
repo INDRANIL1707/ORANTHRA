@@ -1,0 +1,16 @@
+Component_ID,Block,ORANTHRA_owned_design,Sourced_or_licensed_boundary,Custom_candidate,Lock_status,Evidence_required
+IPP-CPU,Local control CPU,task ABI and safety partition,CPU core IP,no custom core until benchmark,OPEN,control WCET and power at hot corner
+IPP-ISP,ISP/spatial front-end,sensor mode timing calibration/pose interface,ISP IP or sensor ISP,task-specific image pre-processing only,OPEN,capture-to-pose trace and image quality
+IPP-DSP,Vector signal engine,audio/neural window contracts,DSP core/IP,selected deterministic filters if measured win,OPEN,AFE transfer and task matched latency/energy
+IPP-NPU,Neural/matrix engine,kernel ABI compiler precision mapping,NPU IP,custom operator fusion only after profiling,OPEN,operator-level benchmark and memory energy
+IPP-TIME,Sensor/time fabric,epoch/trigger/uncertainty semantics,timer primitives,event timestamp/reset RTL,PROPOSAL,trigger skew/reset and timebase bench
+IPP-DMA,DMA and descriptor queues,buffer ownership/provenance/expiry contract,DMA IP,lease/generation and reserved ring RTL,PROPOSAL,overwrite and starvation fault injection
+IPP-NOC,Interconnect QoS,traffic classes,service budgets and telemetry,NoC IP,per-channel QoS/admission wrappers,PROPOSAL,contention and non-preemptive blocking traces
+IPP-MEM,Memory hierarchy,bank/lifetime/privacy allocation,SRAM macros and DRAM PHY,buffer allocator/ownership logic,OPEN,bytes moved per task and contention
+OPT-MOD,Optical module,eye-plane requirement and calibration datum,microdisplay/waveguide fabrication,custom prescription/alignment only after solver+bench,OPEN,eye-plane field/MTF/eyebox and tolerance
+NEU-AFE,Neural AFE,signal quality/montage/sample lineage,AFE/ADC/electrode module,board protection and fixture,OPEN,input impedance/noise/CMRR and sample gap tests
+AUDIO-FE,Audio front-end,voice evidence and privacy contract,microphone and codec/DSP IP,low-power VAD/feature only if benchmarked,OPEN,noise/latency/false activation
+RF-MOD,Connectivity,locality/offline/federation semantics,RF transceiver and antenna vendor,link scheduler/time aware transport,OPEN,coexistence,throughput,energy,loss and recovery
+PMIC,Power manager,rail/task/thermal budgets,PMIC/battery/protection IC,system admission/DVFS policy,OPEN,rail transients and thermal correlation
+MECH-FRAME,Frame/hinge/datum,datums,package,fit and service architecture,fabrication/hinge supplier,original parametric geometry and fixtures,PROPOSAL,fit/tolerance/remount/flexural/thermal data
+SEC-AUTH,Secure authority,permit/CFR receiver semantics,secure element/root of trust IP,permit-verification glue and local disable,OPEN,negative tests,expiry,rollback and receiver receipts
