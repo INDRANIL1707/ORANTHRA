@@ -28,9 +28,10 @@ run_step create_validation_venv "$BASE_PYTHON" -m venv "$VENV"
 PY="$VENV/bin/python"
 if [[ ! -x "$PY" ]]; then echo "ERROR: isolated validation Python was not created at $PY"; exit 2; fi
 
-run_step preflight "$PY" scripts/spatial_validation/preflight.py --repo-root "$ROOT" --output "$ARTIFACTS/preflight.json"
 if [[ -n "${KITTI_ROOT:-}" ]]; then
-  run_step preflight_with_kitti "$PY" scripts/spatial_validation/preflight.py --repo-root "$ROOT" --kitti-root "$KITTI_ROOT" --output "$ARTIFACTS/preflight.json"
+  run_step preflight "$PY" scripts/spatial_validation/preflight.py --repo-root "$ROOT" --kitti-root "$KITTI_ROOT" --output "$ARTIFACTS/preflight.json"
+else
+  run_step preflight "$PY" scripts/spatial_validation/preflight.py --repo-root "$ROOT" --output "$ARTIFACTS/preflight.json"
 fi
 run_step install_validation_dependencies "$PY" -m pip install --upgrade pip setuptools wheel build
 run_step install_sdk_extras "$PY" -m pip install -e '.[test,openusd]'
