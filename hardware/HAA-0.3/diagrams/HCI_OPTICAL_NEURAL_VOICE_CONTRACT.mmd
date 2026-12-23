@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant S as Sensors (camera/IMU/eye/AFE/mic)
+  participant T as Sensorium time + calibration
+  participant I as IIPE/NIRA/AIE
+  participant K as KEI intent/task graph
+  participant O as OIS/SIE + optical renderer
+  participant C as CFR
+  participant R as Provider/receiver
+  S->>T: Samples with native counters, epoch, quality
+  T->>I: Evidence references + age/uncertainty
+  I->>K: Hypotheses, alternatives, abstention
+  K->>O: PresentationPlan (semantic content + target frame)
+  O->>O: Validate pose, calibration, age, scanout deadline
+  O-->>S: OpticalStateReport / physical feedback
+  K->>C: Scoped action request
+  C->>R: Permit with scope, expiry and nonce
+  R-->>K: Request receipt / result state
+  K->>K: Reconcile UNKNOWN and independently verify outcome
+  Note over O: Local pose-to-photon path never waits for remote reasoning
+  Note over C,R: Model hypothesis is not a permit
