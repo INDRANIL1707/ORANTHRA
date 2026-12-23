@@ -1,0 +1,21 @@
+flowchart LR
+  SRC["RGB Microdisplay / Source"] --> COL["Collection + Collimation"]
+  COL --> INC["Input Coupler"]
+  INC --> WG["Waveguide Slab"]
+  WG --> X["X-axis Pupil Expansion"]
+  X --> Y["Y-axis Expansion / Extractor"]
+  Y --> OUT["Output Coupler"]
+  OUT --> EYE["Eye Box / Pupil"]
+  CAM["Eye Tracking + Calibration"] -. feedback .-> CTRL["Local Display Controller"]
+  CTRL --> SRC
+  CTRL -->|Frame timing| WG
+  subgraph MODEL["Optical model / verification"]
+    K["k-space + TIR screening"]
+    RCWA["RCWA / FDTD / FEM"]
+    RAY["Ray trace / stray light"]
+    MEAS["2D eye-box metrology"]
+  end
+  INC -. design .-> K
+  WG -. design .-> RCWA
+  OUT -. design .-> RAY
+  EYE -. validation .-> MEAS

@@ -1,0 +1,21 @@
+req_id,subsystem,requirement,metric,provisional_target_or_rule,verification,evidence_class,status,notes
+SYS-001,System,Optical stabilization remains local on eyewear,node path,No mandatory reservoir round-trip for pose/display,Fault-injection and latency trace,MEASURED,PROPOSED,Do not freeze exact latency until display pipeline is selected
+SYS-002,System,Neural inference cannot directly execute actions,architecture invariant,Policy authorization required,Software/RTL interface review,FORMAL+TEST,PROPOSED,Confidence is not authorization
+OPT-001,Optics,Report eye-plane radiance over full field and eye box,spatial spectral radiance map,No center-only acceptance,Calibrated camera/photometer/spectrometer,MEASURED,PROPOSED,Per wavelength and polarization
+OPT-002,Optics,Report FOV together with eye box and eye relief,degrees mm mm,No standalone FOV claim,Optical bench grid,MEASURED,PROPOSED,Product targets remain open
+OPT-003,Optics,Validate grating model against coupon measurement,efficiency angle wavelength,Model error documented,RCWA/FDTD plus optical bench,MEASURED,PROPOSED,Per order and polarization
+OPT-004,Optics,Control RGB chromaticity variation over eye box,Delta u'v',Set after display task study,Imaging colorimeter,MEASURED,OPEN,Do not set unsupported threshold
+OPT-005,Optics,Optical faults force safe display state,shutdown latency and fault coverage,Independent hardware safety boundary,Fault injection and safety review,QUALIFIED,PROPOSED,Any laser concept has separate gate
+NEU-001,Neural acquisition,AFE input noise must be reported under specified source impedance,noise spectral density and RMS,Full conditions published,Electrical test with dummy electrode network,BENCH-MEASURED,PROPOSED,Nominal ADC bit depth is insufficient
+NEU-002,Neural acquisition,No silent sample loss,sequence gaps,Every gap counted and windows invalidated,Drop/overflow injection,BENCH-MEASURED,PROPOSED,Preserve raw timestamps
+NEU-003,Neural acquisition,Separate EEG/EOG and sEMG signal configurations,analog configuration,Distinct validated gain/filter settings,Schematic review and bench tests,BENCH-MEASURED,PROPOSED,Shared enclosure possible later
+BCI-001,BCI,Posterior includes NONE/ABSTAIN,probability vector,All probabilities finite normalized and null-inclusive,Schema/property tests,TESTED,PROPOSED,No forced class under uncertainty
+BCI-002,BCI,EEG tested for incremental value above non-neural baseline,held-out log score and task metrics,Pre-registered minimum effect,Blocked cross-validation and artifact controls,HUMAN-RECORDED,HYPOTHESIS,May be rejected without invalidating product architecture
+BCI-003,BCI,Report false activation rate and exposure,events per hour and CI,No accuracy-only claim,Null-class session tests,HUMAN-RECORDED,PROPOSED,Rule-of-three only under appropriate event assumptions
+OCSF-001,Connectivity,Every stream has capture timestamp and clock-domain identity,metadata completeness,Required,Schema validation and replay,TESTED,PROPOSED,Arrival time is not capture time
+OCSF-002,Connectivity,Time mapping reports uncertainty,ns distribution,Measured for every link,Two-node clock experiment,BENCH-MEASURED,PROPOSED,Wireless uncertainty not PTP-equivalent
+OCSF-003,Connectivity,Traffic classes enforce bounded isolation,queue delay and drops,C0 visual/C1 command/C2 biosignal protected,Saturation testing,MEASURED,PROPOSED,C4 bulk must not starve critical lanes
+IPP-001,IPP,IPP proves value against CPU/DSP baseline,energy and latency per workload,No custom silicon before measured bottleneck,Same-input benchmark and FPGA resource report,MEASURED,HYPOTHESIS,ASIC is later gated work
+PWR-001,Power,Measure energy per completed interaction,J/task and average/peak W,Report workload,temperature and radio state,Power analyzer trace,BENCH-MEASURED,PROPOSED,Do not use component TDP sum as product estimate
+THERM-001,Thermal,Measure skin-contact and junction temperatures,deg C and thermal resistance,Within applicable safety/comfort design limits,Instrumented operating profile,MEASURED,PROPOSED,Requires actual enclosure/material stack
+SEC-001,Security,Authenticated devices do not automatically gain action permission,authorization result,Independent capability/policy check,Threat-model and replay tests,TESTED,PROPOSED,Device identity != authority

@@ -1,0 +1,30 @@
+flowchart TB
+  subgraph L0["Physical + link substrates"]
+    CSI["CSI-2 / D-PHY or C-PHY"]
+    DSI["DSI-2 / vendor display bridge"]
+    SPI["SPI + DRDY"]
+    I3C["I3C / I2C / GPIO"]
+    AUDIO["PDM / I2S / TDM / SoundWire"]
+    NOC["AXI / NoC / DMA"]
+    WIFI["Wi-Fi"]
+    BLE["BLE control"]
+    USB["USB4 / Ethernet"]
+  end
+  subgraph OCSF["OCSF LOGICAL FABRIC"]
+    ID["Device + Stream Identity"]
+    TIME["Capture Time / Clock Domain / Epoch / Uncertainty"]
+    ENV["Versioned Envelope + Calibration + Quality"]
+    QOS["QoS / Deadline / Bounded Buffer / Loss Semantics"]
+    SEC["Authentication / Encryption / Replay / Expiry"]
+    REC["Recovery / Capability Discovery"]
+    ID --> TIME --> ENV --> QOS --> SEC --> REC
+  end
+  CSI --> ID
+  SPI --> ID
+  I3C --> ID
+  AUDIO --> ID
+  NOC --> ID
+  WIFI --> ID
+  BLE --> ID
+  USB --> ID
+  DSI --> QOS
