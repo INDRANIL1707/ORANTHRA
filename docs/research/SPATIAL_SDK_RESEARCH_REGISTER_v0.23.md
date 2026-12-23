@@ -19,6 +19,7 @@ The SDK intentionally does not infer scene geometry from SLAM map points, silent
 - **schemas/spatial_scene_snapshot_v1.schema.json**
 - **schemas/localization_estimate_v1.schema.json**
 - **tests/test_spatial_sdk.py**
+- **src/oranthra/schemas/*.json** — byte-identical package resources for the three versioned contracts; parity is tested against canonical root schemas.
 - **src/oranthra/trajectory_eval.py** — timestamp-matched translation/rotation ATE and RPE, none/SE3/SIM3 alignment, and evaluation-protocol hash.
 - **tests/test_trajectory_eval.py** and **examples/spatial_sdk_synthetic_experiment.py** — deterministic synthetic transform checks.
 - **experiments/spatial_sdk_v0.23/trajectory_eval_synthetic_v1.json** — captured synthetic experiment output with input/configuration hashes and explicit evidence-class labels.
@@ -30,6 +31,7 @@ The SDK intentionally does not infer scene geometry from SLAM map points, silent
 ### Scene snapshot
 
 - Scene node paths are absolute and unique; non-root nodes must name their direct parent, and non-root parents must exist. Orphan nodes and skipped intermediate parents are rejected.
+- `SceneSnapshot.world_transform(path)` composes the captured local-to-parent chain using the SDK column-vector convention; its result applies at the snapshot's capture time, not as a live USD query.
 - Capture time and uncertainty are stored separately from USD time codes; callers must identify the source clock domain before providing these values.
 - Native USD row-vector matrices are transposed at the adapter boundary to the SDK column-vector, local-to-parent storage convention.
 - Meters per unit and up-axis are retained; this increment does not silently rewrite stage axes or rescale every node.
@@ -93,10 +95,10 @@ The evaluator pairs estimate/reference samples using explicit timestamp toleranc
 
 The captured synthetic fixture contains two deterministic six-pose cases:
 
-- **Known SE(3) transform:** 150-degree yaw and translation. Recovered scale 1.0; translational ATE RMSE 7.63e-16 m; rotational ATE RMSE 0 rad; translational RPE RMSE 8.31e-16 m; rotational RPE RMSE 0 rad.
+- **Known SE(3) transform:** the recorded fixture injects a 90-degree yaw and translation; unit tests separately exercise a 150-degree yaw so the non-positive-trace quaternion-conversion branch is covered. Recovered scale 1.0; translational ATE RMSE 7.63e-16 m; rotational ATE RMSE 0 rad; translational RPE RMSE 8.31e-16 m; rotational RPE RMSE 0 rad.
 - **Known Sim(3) transform:** scale 2.5, yaw and translation. Recovered scale 2.4999999999999996; translational ATE RMSE 6.57e-16 m; rotational ATE RMSE 0 rad; translational RPE RMSE 3.03e-16 m; rotational RPE RMSE 0 rad.
 
-These near-zero values are expected from exact synthetic transformations. They prove only that the evaluator recovers the injected transform within floating-point tolerance; they are **not** OpenUSD, ORB-SLAM3, VINS-Fusion or physical-system results. The SIM3 output deliberately warns that scale alignment removes metric-scale error. The exact report lives at **experiments/spatial_sdk_v0.23/trajectory_eval_synthetic_v1.json** and is schema-validated locally. Focused suite: 28 tests passed in the authoring workspace, including the large-angle quaternion branch and metric-schema checks; compileall passed. These are not a full-tree or hosted-CI result.
+These near-zero values are expected from exact synthetic transformations. They prove only that the evaluator recovers the injected transform within floating-point tolerance; they are **not** OpenUSD, ORB-SLAM3, VINS-Fusion or physical-system results. The SIM3 output deliberately warns that scale alignment removes metric-scale error. The exact report lives at **experiments/spatial_sdk_v0.23/trajectory_eval_synthetic_v1.json** and is schema-validated locally. Focused suite: 29 tests passed in the authoring workspace, including the large-angle quaternion branch and metric-schema checks; compileall passed. These are not a full-tree or hosted-CI result.
 ## 6. Licensing and process boundary
 
 The upstream ORB-SLAM3 README states GPLv3, and the upstream VINS-Fusion README states GPLv3. OpenUSD's repository contains an explicit top-level licence plus third-party notices; review the precise version and dependencies in use. Do not vendor or copy source code from any upstream project in this SDK increment. The current adapters define a neutral data contract and an integration boundary; this is not legal advice and does not by itself resolve combined-work obligations. Any distribution/linking decision needs review of the exact dependency graph and licence texts. ORB-SLAM3's upstream README also notes a commercial licensing contact.
