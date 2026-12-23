@@ -103,3 +103,18 @@ The OS-layer review now adds a reference intent/experience path on top of the v0
 The interaction-facing model communicates, clarifies and previews; kernelized intelligence plans and proposes candidate operations. Both cross the OS semantic boundary. Evidence is role-, quality-, freshness-, uncertainty- and provenance-aware. Gaze is not automatically activation; neural evidence is not a command; competing target/action hypotheses require disambiguation; \`ready_for_authority\` is not permission. The experience state distinguishes intent, authority, dispatch, verification and unknown side-effect outcomes.
 
 **Local evidence:** 31 focused tests passed; compileall passed; the five new v1 JSON Schemas were validated locally against Draft 2020-12. The repository’s existing event/command schemas were also retrieved and checked for valid JSON. No hosted Actions run, real-device test, human-participant study, physical timing result, or product-safety qualification is claimed by this increment. Follow the research register for staged acceptance gates.
+
+
+## ORANTHRA v0.25 — intent-to-command handoff
+
+This OS-layer node adds a narrow handoff from v0.24's evidence-backed assessment into the existing \`os.command.v1\` request contract. It is intentionally **not** an authority or execution implementation.
+
+- **Design and acceptance criteria:** [Intent-to-command handoff v0.25](docs/64_OS_INTENT_TO_COMMAND_HANDOFF_v0.25.md)
+- **Bridge:** \`src/oranthra/intent_command_bridge.py\`
+- **Reviewed operation/capability/risk mapping:** \`schemas/os_operation_binding_v1.schema.json\`
+- **Tests:** \`tests/test_intent_command_bridge.py\` and the extended \`tests/test_os_contract_schemas.py\`
+- **Synthetic example:** \`examples/intent_command_handoff.py\`
+
+The bridge re-assesses current evidence across all provided candidates, refuses unknown operations, obtains capability/risk only from a deployment-owned binding, preserves evidence/event/provenance references, carries the semantic target separately from the selected execution device, and limits request expiry to the shortest evidence validity/age bound and configured request TTL. It produces only a \`CommandRequest\`; the existing \`CommandAuthority\` must still evaluate grants, provider trust, target scope, locality, risk and confirmation. No provider or physical effect is executed.
+
+**Validation status for this node:** focused tests are authored but have not been independently executed in this tool session. The manual conformance workflow is defined but not dispatched because the included hosted compute allowance has been reported exhausted. No hosted CI pass is claimed. This remains a user-space reference node; durable side-effect reconciliation, authenticated IPC, provider-side permit verification and physical/user-study validation remain future gates.

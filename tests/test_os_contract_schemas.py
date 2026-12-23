@@ -13,6 +13,8 @@ from oranthra.intent_runtime import (
     IntentEvidence,
     IntentPolicy,
 )
+from oranthra.intent_command_bridge import OperationBinding
+from oranthra.os_layer import CommandRisk
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = ROOT / "schemas"
@@ -134,3 +136,14 @@ def test_experience_state_schema_matches_runtime_transition_and_unknown_is_expli
     value = unknown.to_dict()
     schema("os_experience_state_v1.schema.json").validate(value)
     assert value["state"] == "unknown"
+
+
+def test_operation_binding_contract_uses_deployment_owned_capability_and_risk():
+    value = OperationBinding("document.open", "document.open", CommandRisk.MEDIUM, True).to_dict()
+    schema("os_operation_binding_v1.schema.json").validate(value)
+    forged = dict(value, execution_permit="permit")
+    with pytest.raises(Exception):
+        schema("os_operation_binding_v1.schema.json").validate(forged)
+    wrong_risk = dict(value, risk=4)
+    with pytest.raises(Exception):
+        schema("os_operation_binding_v1.schema.json").validate(wrong_risk)

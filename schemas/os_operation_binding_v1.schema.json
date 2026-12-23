@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_operation_binding_v1.schema.json",
+  "title": "ORANTHRA OS Operation Binding v1",
+  "description": "Reviewed mapping from a stable operation name to the required capability and risk ceiling. This configuration is deployment-owned and is not produced by a model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation", "required_capability", "risk", "requires_target"],
+  "properties": {
+    "schema_version": {"const": "os.operation-binding.v1"},
+    "operation": {"type": "string", "minLength": 1},
+    "required_capability": {"type": "string", "minLength": 1},
+    "risk": {"type": "integer", "enum": [0, 1, 2, 3], "description": "0 low, 1 medium, 2 high, 3 irreversible; sourced from deployment-owned catalog."},
+    "requires_target": {"type": "boolean"}
+  }
+}
