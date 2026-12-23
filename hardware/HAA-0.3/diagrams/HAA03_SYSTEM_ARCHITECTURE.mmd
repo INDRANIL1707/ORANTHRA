@@ -1,0 +1,70 @@
+flowchart TB
+  subgraph P0["P0 — Transduction and Acquisition"]
+    CAM["Outward cameras"]
+    IMU["IMU / eye sensor"]
+    AFE["Neural / somatic AFE"]
+    MIC["Microphones"]
+    OPT["Optical engine / source"]
+  end
+  subgraph P1["P1 — Sensor and Time Integrity"]
+    TSC["Sensor / Time Control Island"]
+    CAL["Calibration + epoch registry"]
+    DMA["DMA ownership + descriptor queues"]
+  end
+  subgraph P2["P2 — Deterministic Spatial and Output"]
+    ISP["ISP / spatial front-end"]
+    POSE["Pose / registration state"]
+    COMP["Late-latch compositor"]
+    SCAN["Display scanout"]
+  end
+  subgraph P3["P3 — Multimodal Evidence"]
+    VSE["Vector signal engine"]
+    NIRA["Neural / interaction interpretation"]
+    AIE["Audio interpretation"]
+    GEST["Gaze / gesture interpretation"]
+  end
+  subgraph P4["P4 — Ecosystem Intelligence"]
+    IIPE["IIPE hypothesis / projection"]
+    KEI["KEI intent + kernel graph"]
+    TASK["Task Capsule / RHWCC"]
+  end
+  subgraph P5["P5 — Policy and Effect Control"]
+    CFR["CFR authorization"]
+    PROVIDER["Receiver / provider"]
+    OUTCOME["Receipt + outcome reconciliation"]
+  end
+  subgraph P6["P6 — Connectivity and Federation"]
+    RADIO["Radio / local links"]
+    PHONE["Phone / reservoir / workstation"]
+  end
+  CAM --> TSC
+  IMU --> TSC
+  AFE --> TSC
+  MIC --> TSC
+  TSC --> CAL
+  TSC --> DMA
+  DMA --> ISP
+  ISP --> POSE
+  CAL --> POSE
+  POSE --> COMP
+  OPT --> SCAN
+  COMP --> SCAN
+  AFE --> VSE
+  MIC --> VSE
+  VSE --> NIRA
+  VSE --> AIE
+  IMU --> GEST
+  NIRA --> IIPE
+  AIE --> IIPE
+  GEST --> IIPE
+  POSE --> IIPE
+  IIPE --> KEI
+  KEI --> TASK
+  TASK --> CFR
+  CFR --> PROVIDER
+  PROVIDER --> OUTCOME
+  OUTCOME --> TASK
+  KEI <--> RADIO
+  RADIO <--> PHONE
+  PHONE <--> TASK
+  SCAN -. physical feedback / sensor reports .-> P0
