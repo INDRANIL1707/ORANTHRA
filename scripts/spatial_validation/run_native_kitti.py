@@ -202,10 +202,23 @@ def main() -> int:
             run["settings_sha256"] = sha256_file(settings)
             shutil.copy2(settings, out / "input" / "orb_kitti_settings.yaml")
             if run["exit_code"] == 0 and trajectory.is_file():
-                row_count = len(numeric_rows(trajectory, 12))
+                rows = numeric_rows(trajectory, 8)  # TUM: timestamp seconds + xyz + qxyzw.
+                row_count = len(rows)
+                timestamps_ns = [int(round(row[0] * 1_000_000_000)) for row in rows]
+                input_times_ns = [int(round(float(line) * 1_000_000_000)) for line in times.read_text().splitlines() if line.strip()]
+                tolerance_ns = 5_000_000  # KITTI timestamps are seconds; TUM export uses 6 decimal places.
+                if any(a >= b for a, b in zip(timestamps_ns, timestamps_ns[1:])):
+                    run["status"] = "FAIL_NONMONOTONIC_TIMESTAMPS"
+                else:
+                    errors = [min(abs(stamp - input_stamp) for input_stamp in input_times_ns) for stamp in timestamps_ns]
+                    run["timestamp_tolerance_ns"] = tolerance_ns
+                    run["matched_timestamp_count"] = sum(error <= tolerance_ns for error in errors)
+                    run["max_timestamp_error_ns"] = max(errors) if errors else None
+                    run["tracking_coverage"] = row_count / float(integrity["frame_count"])
+                    run["trajectory_format"] = "tum_timestamp_seconds_xyz_qxyzw"
+                    run["status"] = "PASS" if row_count >= 3 and all(error <= tolerance_ns for error in errors) else "FAIL_TIMESTAMP_MATCH"
                 run["trajectory_rows"] = row_count
                 run["trajectory_sha256"] = sha256_file(trajectory)
-                run["status"] = "PASS" if row_count == integrity["frame_count"] else "FAIL_ROW_COUNT"
             else:
                 run["status"] = "FAIL_NO_TRAJECTORY" if run["exit_code"] == 0 else "FAIL"
             results["orb_slam3"] = run
@@ -244,6 +257,8 @@ def main() -> int:
                 row_count = len(numeric_rows(trajectory, 12))
                 run["trajectory_rows"] = row_count
                 run["trajectory_sha256"] = sha256_file(trajectory)
+                run["trajectory_format"] = "kitti_3x4_per_frame_with_times_txt_indices"
+                run["tracking_coverage"] = row_count / float(integrity["frame_count"])
                 run["status"] = "PASS" if row_count == integrity["frame_count"] else "FAIL_ROW_COUNT"
             else:
                 run["status"] = "FAIL_NO_TRAJECTORY" if run["exit_code"] == 0 else "FAIL"
@@ -273,7 +288,7 @@ def main() -> int:
         "dataset_sequence":args.sequence,
         "dataset_root":str(kitti_root),
         "pose_count_expected":integrity["frame_count"],
-        "pose_count_policy":"strict exact count; a mismatch fails so timestamps are never silently reassigned",
+        "pose_count_policy":"ORB-SLAM3 uses timestamped TUM export and each timestamp must map to KITTI times.txt within 5ms; VINS-Fusion emits one untimestamped 3x4 matrix per input frame and must match times.txt row count exactly.",
         "engine_results":results,
         "limitations":[
             "Native process execution is not a guarantee of accuracy.",
