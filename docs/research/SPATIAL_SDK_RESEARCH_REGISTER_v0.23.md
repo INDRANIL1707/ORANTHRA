@@ -25,7 +25,7 @@ The SDK intentionally does not infer scene geometry from SLAM map points, silent
 
 ### Scene snapshot
 
-- Scene node paths are absolute and unique; non-root parents must exist and be ancestors.
+- Scene node paths are absolute and unique; non-root nodes must name their direct parent, and non-root parents must exist. Orphan nodes and skipped intermediate parents are rejected.
 - Capture time and uncertainty are stored separately from USD time codes; callers must identify the source clock domain before providing these values.
 - Native USD row-vector matrices are transposed at the adapter boundary to the SDK column-vector, local-to-parent storage convention.
 - Meters per unit and up-axis are retained; this increment does not silently rewrite stage axes or rescale every node.
