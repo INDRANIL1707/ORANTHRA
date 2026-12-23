@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:localization-estimate:v1",
+  "title": "ORANTHRA Localization Estimate v1",
+  "description": "Provider-neutral pose with explicit frame, time, uncertainty, scale, calibration and source-event provenance. Covariance ordering is translation metres then rotation radians.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider_id", "timestamp_ns", "timestamp_uncertainty_ns", "world_frame", "body_frame", "position_m", "orientation_xyzw", "covariance_6x6", "tracking_state", "scale_status", "calibration_epoch", "map_id", "source_event_ids"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "provider_id": {"type": "string", "minLength": 1},
+    "timestamp_ns": {"type": "integer", "minimum": 0},
+    "timestamp_uncertainty_ns": {"type": "integer", "minimum": 0},
+    "world_frame": {"type": "string", "minLength": 1},
+    "body_frame": {"type": "string", "minLength": 1},
+    "position_m": {"$ref": "#/$defs/vector3"},
+    "orientation_xyzw": {"$ref": "#/$defs/quaternion"},
+    "covariance_6x6": {"$ref": "#/$defs/matrix6"},
+    "tracking_state": {"enum": ["initializing", "tracking", "degraded", "lost"]},
+    "scale_status": {"enum": ["metric", "unobservable", "unverified"]},
+    "calibration_epoch": {"type": "string", "minLength": 1},
+    "map_id": {"type": "string", "minLength": 1},
+    "source_event_ids": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "vector3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "quaternion": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}, "description": "x,y,z,w; unit norm is checked by the runtime contract."},
+    "matrix6": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "number"}}, "description": "Runtime additionally validates symmetry and positive semidefiniteness."}
+  }
+}

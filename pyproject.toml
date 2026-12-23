@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oranthra-sdk"
+version = "0.23.0"
+description = "Provider-neutral spatial scene and localization contracts for ORANTHRA"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "ORANTHRA contributors" }]
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+openusd = ["usd-core>=24.0"]
+test = ["pytest>=8.0", "jsonschema>=4.21"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["oranthra*"]
+
+[tool.setuptools.package-data]
+oranthra = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
