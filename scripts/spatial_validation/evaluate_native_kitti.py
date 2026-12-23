@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Evaluate raw native KITTI trajectories with the ORANTHRA Python >=3.10 SDK.
 
-Expected native run output is written by run_native_kitti.py. Strictly requires
-successful runs and exact row count before assigning KITTI timestamps to rows.
+ORB-SLAM3 exports timestamped TUM poses; each timestamp must associate with a
+KITTI input time within the declared tolerance. VINS-Fusion exports one 3x4
+matrix per input frame, requiring exact row-count equality before index mapping.
 """
 from __future__ import annotations
 
