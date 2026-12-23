@@ -41,3 +41,7 @@ GitHub Actions compute checks are deferred per the owner’s report that the inc
 ## v0.6.3 local validation snapshot (23 Dec 2026)
 
 The archived v0.6.0 local workspace plus v0.6.3 gate/importer supplement passed **94 Python tests**; local package/schema/Python/notebook, dataset-manifest, product-profile, product-co-design, 360-row power/runtime/mass sensitivity, 48-case link sizing, verification-gate and importer-fixture checks passed. This is not a GitHub Actions pass. The evidence gate stays OPEN with ten proposed requirements and zero closed. The local P0 importer reports its missing upstream v0.6.2 manifest schema and performs core-structure-only checking; the full shared GitHub branch contains the schema. No physical hardware or product safety validation is claimed.
+
+
+## v0.6.4 — artifact integrity and guarded acceptance
+Local validation: 127 tests passed; schema/package/notebook, synthetic dataset, profile, budget/sensitivity, verification-gate, P0 importer and v0.6.4 integrity/decision runners passed. Synthetic file result is ALL_VERIFIED; decision remains OPEN_UNAPPROVED_REQUIREMENT, matrix closure NONE and release false. These are local software checks only, not hosted CI or physical hardware. No physical optical/neural/power/thermal/EMC/FPGA/safety/human result is claimed.

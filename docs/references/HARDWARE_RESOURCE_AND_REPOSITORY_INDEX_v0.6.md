@@ -48,3 +48,9 @@ This is an entry point to upstream tools and evidence sources. A link is not pro
 
 ## Product lock strategy
 Freeze L0 contracts first, L1 measured interface budgets second, L2 physical parts only after correlated virtual-to-bench verification. Use a separate agent to falsify each major claim; the authoring agent cannot self-accept.
+
+## v0.6.4 artifact integrity and acceptance decisions
+- Local byte verifier: hardware/models/content_addressed_artifacts.py; verifies SHA-256 below a declared root and rejects traversal/symlink escape.
+- Guard-banded acceptance: hardware/models/acceptance_decision.py; uncertainty interval over upper/lower/within-limit rules; no automatic gate closure.
+- Schemas: hardware/schemas/evidence_artifact_manifest.v0.6.4.schema.json and hardware/schemas/acceptance_decision.v0.6.4.schema.json.
+- experiments/v0.6/run_evidence_integrity.py validates a synthetic byte manifest while keeping the decision open; no physical data.

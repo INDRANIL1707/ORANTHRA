@@ -57,3 +57,8 @@ policy:
   - hash source, data, scene, model, firmware, configuration and outputs
   - separate vendor claims, estimates, synthetic tests, simulation and measured evidence
   - never infer tool execution from a pin or source file alone
+
+evidence_integrity_and_decision_rules:
+  implementation: "Python standard library; jsonschema for fixture schema validation"
+  methods: ["literal-byte SHA-256", "root-confined local path resolution", "guard-banded uncertainty interval decision"]
+  status: "local software-contract checks executed; remote artifact fetch and physical metrology not claimed"

@@ -46,3 +46,10 @@ This stacked branch is a source-controlled review increment, not a mirror of eve
 ## Latest local validation snapshot (23 Dec 2026)
 
 A local run against the v0.6.0 archived source plus the v0.6.3 supplement reports 94 passing Python tests and successful profile, package/schema/notebook, dataset, product scenario/sensitivity, verification-gate and synthetic importer-fixture checks. This does not prove the whole remote branch is locally reproducible and does not constitute a GitHub Actions result. Local importer caveat: upstream P0 v0.6.2 schema is absent in the archived local directory; the shared branch contains it. The 135-page combined local PDF contains the prior 128-page volume plus manuscripts 06/07 and is not binary parity for the shared branch.
+
+
+## v0.6.4 artifact integrity and guarded acceptance
+- Added content-addressed local artifact verifier, evidence-class-aware decision helper, two schemas, focused regression tests, synthetic manifest/template and runner.
+- Added method note and paper 08 source. DOCX/PDF are local release outputs unless explicitly uploaded as binaries.
+- Local archived v0.6.0 source plus v0.6.3/v0.6.4 supplements: 127 tests passed; synthetic file hash verifies while acceptance stays OPEN.
+- No GitHub Actions pass is claimed; hosted compute is deferred per owner direction. No physical performance/safety result is claimed. Local tree is not full parity with all v0.6.2 remote sources.
