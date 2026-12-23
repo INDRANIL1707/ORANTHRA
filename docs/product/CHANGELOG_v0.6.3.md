@@ -1,0 +1,20 @@
+# ORANTHRA Product Co-Design v0.6.3 — Verification Traceability Increment
+
+**Status:** architecture/verification workflow increment. Not a product acceptance or physical validation release.
+
+## Added
+
+- JSON Schema for product requirement → acceptance test → evidence linking.
+- Evidence-aware Python gate evaluator and test matrix runner.
+- Baseline with ten proposed requirements and ten planned test procedures across product data, timing, optics, power/thermal, source-disable, resource admission, command reconciliation, mechanical metrology and AFE/ADC.
+- Requirement-to-evidence policy that distinguishes approved/proposed/deferred/retired requirements; planned/not-run/pass/fail/inconclusive tests; evidence allowlists; hash provenance; and class-specific metrology, governance and independent-review references.
+- Regression tests for failure blocking, unapproved requirements, planned tests, disallowed evidence classes, missing calibration/uncertainty, bad hashes, missing IDs, unmapped tests and unqualified design-only records.
+- Work packages WP-0630–WP-0636.
+
+## Expected baseline behavior
+
+`python experiments/v0.6/run_verification_gate.py` should succeed as a document/schema/evaluator check while emitting overall gate status `OPEN`, zero closed requirements and `production_or_safety_release_authorized: false`. A successful command is not a claim of product readiness.
+
+## Not claimed
+
+No requirement has been owner-approved by this increment. No P0 physical measurement, optical/thermal/BCI/EMC test, FPGA run, safety validation or human-subject study is included. The GitHub-hosted Actions compute allowance is exhausted per the project owner; Git pushes and PR updates continue, but hosted compute checks are deferred. Local Python/schema checks are reported separately.
