@@ -174,3 +174,6 @@ KEI kernelization is not justified by having small functions. The abstraction is
 - auditing the path from input evidence to verified task outcome.
 
 If a simpler typed workflow/Task Capsule runtime achieves the same results with lower complexity, the kernel terminology and abstraction should be reduced or rejected.
+## 12. Executable contract correspondence
+
+The first reference implementation is in src/oranthra/kei/contracts.py and src/oranthra/kei/graph.py; machine-readable contracts are schemas/intelligence_kernel_v1.schema.json and schemas/kei_execution_graph_v1.schema.json. Incompatible unit/frame/time/semantic ports require an explicit adapter kernel node. Privacy declassification requires an explicit review reference. Mutable state writes are rejected when they are unordered, unless both are explicitly append-only. The implementation is deliberately non-executing: it validates a proposed graph but cannot invoke a device/provider or issue permission.
