@@ -210,13 +210,28 @@ def main() -> int:
                 if any(a >= b for a, b in zip(timestamps_ns, timestamps_ns[1:])):
                     run["status"] = "FAIL_NONMONOTONIC_TIMESTAMPS"
                 else:
-                    errors = [min(abs(stamp - input_stamp) for input_stamp in input_times_ns) for stamp in timestamps_ns]
+                    # Order-preserving one-to-one timestamp association; never reuse a KITTI frame.
+                    errors = []
+                    input_index = 0
+                    for stamp in timestamps_ns:
+                        while input_index < len(input_times_ns) and input_times_ns[input_index] < stamp - tolerance_ns:
+                            input_index += 1
+                        candidates = [idx for idx in (input_index, input_index + 1)
+                                      if idx < len(input_times_ns) and abs(input_times_ns[idx] - stamp) <= tolerance_ns]
+                        if not candidates:
+                            errors.append(None)
+                            continue
+                        matched_index = min(candidates, key=lambda idx: (abs(input_times_ns[idx] - stamp), input_times_ns[idx]))
+                        errors.append(abs(input_times_ns[matched_index] - stamp))
+                        input_index = matched_index + 1
+                    matched_errors = [error for error in errors if error is not None]
                     run["timestamp_tolerance_ns"] = tolerance_ns
-                    run["matched_timestamp_count"] = sum(error <= tolerance_ns for error in errors)
-                    run["max_timestamp_error_ns"] = max(errors) if errors else None
+                    run["matched_timestamp_count"] = len(matched_errors)
+                    run["unmatched_tum_timestamp_count"] = len(errors) - len(matched_errors)
+                    run["max_timestamp_error_ns"] = max(matched_errors) if matched_errors else None
                     run["tracking_coverage"] = row_count / float(integrity["frame_count"])
                     run["trajectory_format"] = "tum_timestamp_seconds_xyz_qxyzw"
-                    run["status"] = "PASS" if row_count >= 3 and all(error <= tolerance_ns for error in errors) else "FAIL_TIMESTAMP_MATCH"
+                    run["status"] = "PASS" if row_count >= 3 and not run["unmatched_tum_timestamp_count"] else "FAIL_TIMESTAMP_MATCH"
                 run["trajectory_rows"] = row_count
                 run["trajectory_sha256"] = sha256_file(trajectory)
             else:
