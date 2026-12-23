@@ -35,8 +35,8 @@ docker run --rm "$IMAGE" test -f "/opt/oranthra-native/src/ORB_SLAM3/Examples/St
 docker run --rm \
   -v "$EUROC_SEQUENCE_ROOT:/data/euroc_sequence:ro" \
   -v "$NATIVE_OUT:/results/native_euroc" \
-  "$IMAGE" \
-  "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_euroc.py --sequence-root /data/euroc_sequence --orb-timestamps /opt/oranthra-native/src/ORB_SLAM3/Examples/Stereo-Inertial/EuRoC_TimeStamps/$ORB_TIMESTAMP_FILE --output /results/native_euroc --engines both" \
+  "$IMAGE" \\
+  bash -lc "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_euroc.py --sequence-root /data/euroc_sequence --orb-timestamps /opt/oranthra-native/src/ORB_SLAM3/Examples/Stereo-Inertial/EuRoC_TimeStamps/$ORB_TIMESTAMP_FILE --output /results/native_euroc --engines both" \
   2>&1 | tee "$LOG_DIR/native-euroc-run.log"
 
 test -s "$NATIVE_OUT/euroc_run_manifest.json" || { echo "No euroc_run_manifest.json created."; exit 44; }
