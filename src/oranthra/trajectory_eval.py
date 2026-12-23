@@ -100,7 +100,7 @@ def _matrix_to_quat(matrix: np.ndarray) -> np.ndarray:
             q = np.array([(m[0, 1] + m[1, 0]) / s, 0.25 * s,
                           (m[1, 2] + m[2, 1]) / s, (m[0, 2] - m[2, 0]) / s])
         else:
-            s = math.sqrt(max(0.0, 1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2.0
+            s = math.sqrt(max(0.0, 1.0 + m[2, 2] - m[0, 0] - m[1, 1])) * 2.0
             q = np.array([(m[0, 2] + m[2, 0]) / s,
                           (m[1, 2] + m[2, 1]) / s, 0.25 * s,
                           (m[1, 0] - m[0, 1]) / s])
