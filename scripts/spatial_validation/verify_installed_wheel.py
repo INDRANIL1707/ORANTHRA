@@ -55,7 +55,7 @@ def main() -> int:
         pip=venv/"Scripts"/"pip.exe"
     if not py.exists(): raise RuntimeError("venv Python executable not found after creation")
     steps.append(run("install_wheel_and_test_deps",[str(pip),"install",str(wheel),"pytest","jsonschema","usd-core"],cwd=out,env=base_env,log=logs/"install_wheel.log",timeout=3600))
-    probe="import sys, importlib.resources as r, oranthra; print('python='+sys.version.split()[0]); print('package='+str(oranthra.__file__)); names=('spatial_scene_snapshot_v1.schema.json','localization_estimate_v1.schema.json','trajectory_metrics_v1.schema.json'); missing=[n for n in names if not r.files('oranthra').joinpath('schemas',n).is_file()]; assert not missing, missing; print('schemas='+','.join(names))"
+    probe="import sys, json, importlib.resources as r, oranthra; from pxr import Usd; from jsonschema import Draft202012Validator; print('python='+sys.version.split()[0]); print('package='+str(oranthra.__file__)); print('usd_version='+str(Usd.GetVersion())); names=('spatial_scene_snapshot_v1.schema.json','localization_estimate_v1.schema.json','trajectory_metrics_v1.schema.json'); resources=[r.files('oranthra').joinpath('schemas',n) for n in names]; missing=[n for n,p in zip(names,resources) if not p.is_file()]; assert not missing, missing; [Draft202012Validator.check_schema(json.loads(p.read_text(encoding='utf-8'))) for p in resources]; print('schemas='+','.join(names))"
     steps.append(run("probe_installed_imports",[str(py),"-c",probe],cwd=out,env=base_env,log=logs/"installed_import_probe.log",timeout=60))
     tests=[str(repo/"tests"/"test_spatial_sdk.py"),str(repo/"tests"/"test_trajectory_eval.py"),str(repo/"tests"/"test_openusd_integration.py")]
     empty_config=out/"empty_pytest.ini"
