@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:kei:intelligence-kernel:v1",
+  "title": "ORANTHRA KEI Intelligence Kernel Definition v1",
+  "description": "Logical kernel contract. It does not grant authority or prove runtime safety.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kernel_id",
+    "version",
+    "kind",
+    "input_contract",
+    "output_contract",
+    "state_model",
+    "effect_class",
+    "evidence_policy",
+    "temporal_contract",
+    "resource_profile",
+    "privacy_policy",
+    "failure_policy",
+    "implementation"
+  ],
+  "properties": {
+    "kernel_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "kind": {
+      "enum": [
+        "EVIDENCE",
+        "CONTEXT",
+        "HYPOTHESIS",
+        "PLANNING",
+        "PRESENTATION",
+        "OUTCOME",
+        "ADAPTATION"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "input_contract": {
+      "$ref": "#/$defs/dataContract"
+    },
+    "output_contract": {
+      "$ref": "#/$defs/dataContract"
+    },
+    "state_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "read_set",
+        "write_set",
+        "commit_mode"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "STATELESS",
+            "INVOCATION",
+            "TASK",
+            "USER_APPROVED_PROFILE"
+          ]
+        },
+        "read_set": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "write_set": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "commit_mode": {
+          "enum": [
+            "NONE",
+            "PROPOSE_DELTA",
+            "APPEND_ONLY",
+            "VERSIONED_CAS"
+          ]
+        },
+        "merge_policy": {
+          "enum": [
+            "NONE",
+            "COMMUTATIVE",
+            "APPEND_ONLY",
+            "EXPLICIT_MERGE_FUNCTION",
+            "CONFLICT_ON_STALE_VERSION"
+          ]
+        }
+      }
+    },
+    "effect_class": {
+      "enum": [
+        "PURE",
+        "PROPOSE_STATE_DELTA",
+        "PROPOSE_INTENT",
+        "REQUEST_AUTHORIZATION"
+      ]
+    },
+    "evidence_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provenance_required",
+        "preserve_source_evidence",
+        "allow_hypothesis_only"
+      ],
+      "properties": {
+        "provenance_required": {
+          "type": "boolean"
+        },
+        "preserve_source_evidence": {
+          "const": true
+        },
+        "allow_hypothesis_only": {
+          "type": "boolean"
+        },
+        "minimum_independent_sources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted_evidence_classes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "MEASURED",
+              "DERIVED",
+              "EXTERNAL",
+              "SIMULATED",
+              "ASSUMED"
+            ]
+          }
+        }
+      }
+    },
+    "temporal_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deadline_class",
+        "max_input_age_ns",
+        "max_clock_uncertainty_ns",
+        "output_ttl_ns",
+        "late_policy"
+      ],
+      "properties": {
+        "deadline_class": {
+          "enum": [
+            "HARD",
+            "FIRM",
+            "SOFT",
+            "BACKGROUND",
+            "UNSPECIFIED"
+          ]
+        },
+        "deadline_ns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "max_input_age_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_clock_uncertainty_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_ttl_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "late_policy": {
+          "enum": [
+            "ABSTAIN",
+            "DROP_STALE",
+            "DEFER",
+            "RECOMPUTE",
+            "REQUIRE_CLARIFICATION"
+          ]
+        }
+      }
+    },
+    "resource_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_estimate_us",
+        "memory_estimate_bytes",
+        "network_estimate_bytes",
+        "evidence_class"
+      ],
+      "properties": {
+        "cpu_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "gpu_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "npu_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "dsp_estimate_us": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "memory_estimate_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "network_estimate_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "power_estimate_mw": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "thermal_zone_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "placement_constraints": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "DEVICE_LOCAL",
+              "BODY_LOCAL",
+              "PHONE",
+              "RESERVOIR",
+              "WORKSTATION",
+              "REMOTE_ALLOWED",
+              "REMOTE_FORBIDDEN"
+            ]
+          }
+        },
+        "evidence_class": {
+          "enum": [
+            "MEASURED",
+            "ANALYTICAL_BOUND",
+            "SIMULATED",
+            "ASSUMED",
+            "UNKNOWN"
+          ]
+        }
+      }
+    },
+    "privacy_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "data_classes",
+        "locality",
+        "retention_class"
+      ],
+      "properties": {
+        "data_classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "PUBLIC",
+              "PERSONAL",
+              "SENSITIVE",
+              "BIOMETRIC",
+              "SAFETY_CRITICAL"
+            ]
+          }
+        },
+        "locality": {
+          "enum": [
+            "DEVICE_ONLY",
+            "USER_ECOSYSTEM",
+            "REMOTE_WITH_APPROVAL",
+            "REMOTE_ALLOWED"
+          ]
+        },
+        "retention_class": {
+          "enum": [
+            "EPHEMERAL",
+            "TASK_LIFETIME",
+            "USER_APPROVED_DURABLE",
+            "AUDIT_REFERENCE_ONLY"
+          ]
+        },
+        "raw_payload_export_allowed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "failure_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on_invalid_input",
+        "on_timeout",
+        "on_missing_dependency",
+        "cancellation_supported",
+        "idempotent"
+      ],
+      "properties": {
+        "on_invalid_input": {
+          "enum": [
+            "REJECT",
+            "ABSTAIN",
+            "REQUEST_CLARIFICATION"
+          ]
+        },
+        "on_timeout": {
+          "enum": [
+            "ABSTAIN",
+            "CANCEL",
+            "DEFER",
+            "RECOMPUTE"
+          ]
+        },
+        "on_missing_dependency": {
+          "enum": [
+            "FAIL",
+            "DEFER",
+            "ALTERNATIVE_KERNEL"
+          ]
+        },
+        "cancellation_supported": {
+          "type": "boolean"
+        },
+        "idempotent": {
+          "type": "boolean"
+        },
+        "retry_limit": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation_id",
+        "implementation_version",
+        "implementation_kind",
+        "provenance_ref"
+      ],
+      "properties": {
+        "implementation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "implementation_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "implementation_kind": {
+          "enum": [
+            "DETERMINISTIC_CODE",
+            "MODEL",
+            "EXISTING_ENGINE_ADAPTER",
+            "HARDWARE_PROVIDER",
+            "REMOTE_SERVICE",
+            "COMPOSITE_GRAPH"
+          ]
+        },
+        "artifact_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provenance_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "capability_requirements": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "required_calibration_kinds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "review_state": {
+      "enum": [
+        "PROPOSED",
+        "REVIEWED",
+        "QUALIFIED",
+        "DEPRECATED"
+      ]
+    }
+  },
+  "$defs": {
+    "dataContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_ref",
+        "semantic_type",
+        "unit",
+        "time_domain",
+        "provenance_fields"
+      ],
+      "properties": {
+        "schema_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "semantic_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coordinate_frame": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time_domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance_fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_payload_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

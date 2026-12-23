@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:kei:persistent-intent:v1",
+  "title": "ORANTHRA KEI Persistent Intent Record v1",
+  "description": "Versioned user-intent and task-continuity record. It is not an execution permit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "intent_id",
+    "version",
+    "principal_id",
+    "status",
+    "goal",
+    "source_evidence_refs",
+    "hypothesis_refs",
+    "task_capsule_refs",
+    "created_at_ns",
+    "updated_at_ns",
+    "valid_until_ns",
+    "state_version",
+    "authority_state"
+  ],
+  "properties": {
+    "intent_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "principal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "CAPTURED",
+        "INTERPRETED",
+        "CLARIFICATION_REQUIRED",
+        "COMMITTED",
+        "PLANNED",
+        "AUTHORIZATION_PENDING",
+        "AUTHORIZED",
+        "EXECUTING",
+        "WAITING",
+        "OUTCOME_UNKNOWN",
+        "RECONCILING",
+        "RESULT_REPORTED",
+        "VERIFIED",
+        "FAILED",
+        "PAUSED",
+        "CANCELLED",
+        "EXPIRED",
+        "CLOSED"
+      ]
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "success_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scope": {
+      "type": "object"
+    },
+    "source_evidence_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "hypothesis_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "correction_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "task_capsule_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "kernel_graph_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "commitment_receipt_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "authorization_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "provider_receipt_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "verified_outcome_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "created_at_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updated_at_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valid_until_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "state_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "authority_state": {
+      "enum": [
+        "NO_AUTHORITY",
+        "REQUESTED",
+        "PARTIALLY_AUTHORIZED",
+        "AUTHORIZED_FOR_SCOPED_ACTIONS",
+        "REVOKED",
+        "EXPIRED"
+      ]
+    },
+    "memory_promotion_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "supersedes_intent_version": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "privacy_scope": {
+      "enum": [
+        "LOCAL_EPHEMERAL",
+        "TASK_SCOPE",
+        "USER_ECOSYSTEM",
+        "USER_APPROVED_DURABLE"
+      ]
+    }
+  }
+}
