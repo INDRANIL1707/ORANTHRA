@@ -258,7 +258,8 @@ def main() -> int:
                     recorder_status=out/"vins"/"recorder_status.json"
                     node_log=(out/"logs"/"vins_node.log").open("w",encoding="utf-8")
                     recorder_log=(out/"logs"/"vins_odometry_recorder.log").open("w",encoding="utf-8")
-                    vins_command="source /opt/ros/noetic/setup.bash && exec rosrun vins vins_node "+shlex.quote(str(config_temp))
+                    vins_node_binary=Path(build_manifest["build"]["vins_node_binary"])
+                    vins_command="source /opt/ros/noetic/setup.bash && source "+shlex.quote(str(catkin_ws/"devel"/"setup.bash"))+" && exec "+shlex.quote(str(vins_node_binary))+" "+shlex.quote(str(config_temp))
                     record_command="source /opt/ros/noetic/setup.bash && exec python3 /opt/oranthra/scripts/record_vins_odometry.py --topic /vins_estimator/odometry --output "+shlex.quote(str(recorder))+" --status-output "+shlex.quote(str(recorder_status))
                     vins_proc=subprocess.Popen(["bash","-lc",vins_command],cwd=str(catkin_ws),env=env,stdout=node_log,stderr=subprocess.STDOUT)
                     time.sleep(3)
@@ -287,7 +288,7 @@ def main() -> int:
                         overall="FAIL"
                     else:
                         capture=json.loads(recorder_status.read_text(encoding="utf-8"))
-                        captured_rows=numeric_rows(recorder,8)
+                        captured_rows=timestamped_pose_rows(recorder)
                         stamps_match=pose_timestamp_match(captured_rows,camera_times,args.timestamp_tolerance_ns)
                         status="PASS" if play["exit_code"]==0 and recorder_rc in (0,-2) and vins_rc in (0,-2) and capture.get("status")=="PASS" and stamps_match["status"]=="PASS" else "FAIL"
                         results["vins_fusion"]={
