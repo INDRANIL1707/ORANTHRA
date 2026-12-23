@@ -30,7 +30,7 @@ def main() -> int:
     status_path=args.status_output.resolve()
     status_path.parent.mkdir(parents=True,exist_ok=True)
     lock=threading.Lock()
-    state={"count":0,"out_of_order_or_duplicate":0,"invalid":0,"first_timestamp_ns":None,"last_timestamp_ns":None}
+    state={"count":0,"out_of_order_or_duplicate":0,"invalid":0,"first_timestamp_ns":None,"last_timestamp_ns":None,"header_frame_id":None,"child_frame_id":None}
     stream=output.open("w",encoding="utf-8")
     def callback(message: Any) -> None:
         timestamp_ns=int(message.header.stamp.secs)*1_000_000_000+int(message.header.stamp.nsecs)
@@ -53,6 +53,8 @@ def main() -> int:
                 timestamp_ns,position.x,position.y,position.z,
                 orientation.x,orientation.y,orientation.z,orientation.w))
             state["count"]+=1
+            state["header_frame_id"]=message.header.frame_id
+            state["child_frame_id"]=message.child_frame_id
             if state["first_timestamp_ns"] is None: state["first_timestamp_ns"]=timestamp_ns
             state["last_timestamp_ns"]=timestamp_ns
             if state["count"] % 100 == 0: stream.flush()
@@ -73,6 +75,8 @@ def main() -> int:
                 "out_of_order_or_duplicate_timestamp_count":state["out_of_order_or_duplicate"],
                 "first_timestamp_ns":state["first_timestamp_ns"],
                 "last_timestamp_ns":state["last_timestamp_ns"],
+                "header_frame_id":state["header_frame_id"],
+                "child_frame_id":state["child_frame_id"],
                 "trajectory_path":str(output),
                 "trajectory_sha256":hashlib.sha256(output.read_bytes()).hexdigest() if output.is_file() else None,
             }
@@ -87,7 +91,8 @@ def main() -> int:
         rospy.spin()
     finally:
         if not stream.closed: shutdown()
-    return 0 if status_path.is_file() else 2
+    final_status=json.loads(status_path.read_text(encoding="utf-8")) if status_path.is_file() else {"status":"MISSING"}
+    return 0 if final_status.get("status")=="PASS" else 2
 
 
 if __name__=="__main__":
