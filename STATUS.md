@@ -1,41 +1,47 @@
-# ORANTHRA Hardware R&D status — v0.5.0
+# ORANTHRA Hardware R&D status — v0.6.0
 
-## Current state
+Status: product-level architecture proposal and local reproducibility checkpoint. No product-level lock is approved.
 
-Release assembled as an additive architecture/verification increment. The repository remains a research design package; local scripted experiments and schemas are verified in this environment. The actual GitHub repository `INDRANIL1707/ORANTHRA` began with only the initial `README.md` and `LICENSE`; v0.5 is staged on a dedicated branch and must be merged only after review.
+## Recommended progression
+P0 bench reference mule → P1 host-assisted monocular engineering mule → P2 binocular spatial-compute only after L1/L2 budgets close. Keep deterministic local control and source-enable safety independent of model/host. Keep heavy inference and possibly battery external until measured power/thermal/mass/latency support on-frame placement.
 
-## Architecture now considered stable enough to freeze (proposed L0)
+## Main scenario findings
+All values below are analyst-selected assumptions and derived arithmetic, not requirements or physical measurements.
+- P1 rails assume 6.1 W, 4 Wh battery, 80% usable energy, 88% DC/DC and 220 Wh/kg. Estimated runtime ≈27.7 min; two-hour energy ≈17.33 Wh; modelled full mass ≈161.8 g vs scenario 100 g. Provisional latency sum 21 ms vs 20 ms.
+- P2 rails assume 10.35 W and 8 Wh battery. Estimated runtime ≈32.6 min; two-hour energy ≈29.4 Wh; modelled mass ≈234.7 g vs scenario 120 g.
+- Pixel/camera/neural rates are per-interface calculations. Capacity estimates omit unmodelled blanking, compression, FEC, transactions and endpoint limits.
 
-1. Engine-neutral, versioned scene/event/measurement contracts with units, coordinate frame, clock domain, timestamp uncertainty, scene/calibration revision and evidence provenance.
-2. Separate raw payloads from commands and status; large data is referenced by immutable IDs/content hashes rather than embedded in command messages.
-3. Separate neural acquisition, signal-quality estimation, BCI task inference and OS/interaction policy.
-4. Four interconnect planes: payload, command/control, time/event, and power/reset/safety.
-5. Independent deterministic safety authority below model outputs; no model confidence can bypass local validation or physical interlocks.
-6. Distinct dataset tiers, immutable manifests, group-aware train/validation/test splits, explicit synthetic/real origin and calibration lineage.
-7. Shared calibration taxonomy: CAL-C0 reference instrument; CAL-C1 physical channel; CAL-C2 time/geometry registration; CAL-C3 model uncertainty; CAL-C4 user/task adaptation; CAL-C5 environmental invalidation/revalidation. Command authority uses the separate CMD-C0–CMD-C3 namespace.
+## Architecture contracts
+Frame datums and transforms retain calibration IDs and invalidation rules; four logical planes are payload, command/control, time/event and power/reset/safety; acquisition, quality, inference, interaction policy and command authority stay separate; data records carry source/config/firmware/scene/model hashes, capture clock/epoch, uncertainty and grouped split keys. Evidence classes are not interchangeable.
 
-## Still open / not architecture-locked
+## Local verification
+60 Python tests passed. Package/schema/Python/notebook checks, dataset audit, product profile validation, product co-design calculations and sensitivity runs passed. Federation contracts 9/9; reference tests 12/12; power/runtime/mass sweep 360 rows and link sizing 48 scenarios. These are local software and derived-scenario results, not independent replication.
 
-- First actual product/user task and quantitative requirements.
-- Optical mode, display source, wavelength/colour, FOV, eye-box, eye relief, brightness, transmission, mass and power envelope.
-- First neural modality: EEG, sEMG, or multimodal somatic sensing. Invasive BCI is not the default product architecture.
-- AFE/ADC choices and electrode/skin interface.
-- Wired and wireless topology, exact host/SoC/FPGA, battery, thermal solution, package and suppliers.
-- Licensed optical simulation versus an open-source ray/diffraction stack.
-- Initial target hardware and metrology instruments.
+## Not run / not measured
+No physical eyewear, optical bench, neural/BCI bench, SI/PI/EMC, rail/thermal, user study, trained intelligence model, FPGA/RTL/formal or ASIC/PCB results. Blender, Isaac Lab/Sim, OpenUSD runtime, FreeCAD/Gmsh, analog simulators and optical ray/wave solvers were unavailable or not run. OpenSCAD mesh warning persists; schematic is not for fabrication.
 
-## Industry/toolchain reconciliation
+## GitHub
+The v0.5 review remains a draft PR. The v0.6 product branch is stacked above the v0.5 branch and must remain a draft PR until source/test reproduction and independent review. The local ZIP/PDF/DOCX files must not be called uploaded until each relevant artifact is committed.
 
-Current references used in v0.5 include official MIPI, PCI-SIG, USB-IF, IEEE, NVIDIA Isaac Lab, Blender, OpenUSD, TI, OpenBCI, Intan and regulatory/standards sources. See `docs/references/industry_landscape_2026-12-22.md`. As-of dates matter; protocol maximums are not achieved application throughput and company-reported clinical results are not independently replicated evidence.
 
-## Testing snapshot
+## v0.6.1 method supplement
 
-The validation report records every command and the current environment. Final package test snapshot: 52 Python tests passed, and the v0.5 synthetic architecture experiment passed all checks. Results remain split into contract tests, analytic estimates, synthetic experiments, simulation, and not-run physical/third-party-tool checks. A passing synthetic test cannot be promoted into a device claim.
+Added a metrology-spine and thermal-registration methodology. It formalizes transform/covariance composition, time-to-space error, thermal-to-geometry calibration invalidation and staged P0/P1/P2 evidence gates. Four new work packages (WP-0613–WP-0616) cover calibration dependencies, thermal drift, capture-to-photon instrumentation and conventional-vs-somatic task comparison. This is a method proposal; no new physical measurements are claimed.
 
-## Next hard gate
 
-Owner chooses (a) one proof workload, (b) initial modality/sensor, (c) target form factor/use context, (d) latency/power/mass/optical envelope, and (e) whether the first hardware demonstrator is a bench rig, wearable/consumer-prosumer prototype, or robotic/spatial-HCI reference station. Then freeze L1 interface budgets and run a correlated calibration loop.
+## v0.6.3 requirements-to-evidence gate
 
-## Release / publication gate
+A traceability evaluator now links proposed/approved/deferred/retired requirements to acceptance-test IDs, allowed evidence classes, source/configuration hashes, raw result hashes, calibration/instrument/uncertainty provenance and independent-review references. Its baseline is correctly OPEN: ten proposed requirement groups and ten planned test procedures; no physical test is claimed.
 
-Whitepaper status: suitable for review as a clearly labelled architecture proposal, not a validated product or patentability claim. Before public posting, complete independent technical red-team, verify all current references/permissions and license terms, inspect source and rendered output, and review what should remain private. The GitHub branch is reviewable; it is not a merged release unless the PR status confirms merge.
+The current local directory passed **79 tests** on Python 3.13.5 for the v0.6.0 archived source plus the v0.6.3 supplement. Package/schema/notebook structure, historical dataset/profile validators, product scenario runner, 360-row power/runtime/mass sweep, 48-case link sizing sweep, and verification-gate baseline runner passed locally. These are local software/contract and derived-scenario checks, not GitHub Actions, not full v0.6.2 branch reproduction, and not physical product validation.
+
+GitHub Actions compute checks are deferred per the owner’s report that the included allowance is exhausted. Continue code/document pushes and PR updates without claiming a CI pass.
+
+
+## v0.6.3 local validation snapshot (23 Dec 2026)
+
+The archived v0.6.0 local workspace plus v0.6.3 gate/importer supplement passed **94 Python tests**; local package/schema/Python/notebook, dataset-manifest, product-profile, product-co-design, 360-row power/runtime/mass sensitivity, 48-case link sizing, verification-gate and importer-fixture checks passed. This is not a GitHub Actions pass. The evidence gate stays OPEN with ten proposed requirements and zero closed. The local P0 importer reports its missing upstream v0.6.2 manifest schema and performs core-structure-only checking; the full shared GitHub branch contains the schema. No physical hardware or product safety validation is claimed.
+
+
+## v0.6.4 — artifact integrity and guarded acceptance
+Local validation: 127 tests passed; schema/package/notebook, synthetic dataset, profile, budget/sensitivity, verification-gate, P0 importer and v0.6.4 integrity/decision runners passed. Synthetic file result is ALL_VERIFIED; decision remains OPEN_UNAPPROVED_REQUIREMENT, matrix closure NONE and release false. These are local software checks only, not hosted CI or physical hardware. No physical optical/neural/power/thermal/EMC/FPGA/safety/human result is claimed.

@@ -1,0 +1,32 @@
+{
+  "schema_version": "0.6.4",
+  "decision_id": "OR-DEC-P0-TEMPLATE-OPEN",
+  "requirement_id": "OPT-001",
+  "requirement_status": "PROPOSED",
+  "approval_ref": null,
+  "owner_role": null,
+  "test_id": "OR-TST-OPTICAL-PUPIL-MAP",
+  "test_status": "PLANNED",
+  "evidence_class": "TEST_DESIGN_ONLY",
+  "source_commit": "639d30027616ccab0173e2a6178dd9f0b0ab5166ce65b276e964ca68f0aaa520",
+  "configuration_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "artifact_ids": [],
+  "primary_artifact_id": null,
+  "instrument_ref": null,
+  "calibration_ref": null,
+  "uncertainty_budget_ref": null,
+  "decision_rule_ref": null,
+  "measurement_method_ref": null,
+  "unit": null,
+  "author_id": null,
+  "reviewer_id": null,
+  "review_ref": null,
+  "governance_ref": null,
+  "decision_rule": {
+    "rule_id": "OPTICAL-UPPER-BOUND-TBD",
+    "operator": "UPPER_LIMIT",
+    "upper_limit": 0
+  },
+  "measurement": null,
+  "notes": "Template only; no threshold, source/guide, or measurement is selected."
+}

@@ -1,0 +1,150 @@
+{
+  "schema_version": "0.6.2",
+  "plan_id": "OR-P0-METROLOGY-PLAN",
+  "status": "PLAN_NOT_EXECUTED",
+  "profile_id": "P0_BENCH_REFERENCE",
+  "purpose": "Correlate sensor capture, calibrated time/geometry, deterministic decision, display output and measured photons on an external bench.",
+  "preconditions": [
+    "Owner-selected proof task and measurable success/failure definition.",
+    "Artificial eye/pupil fixture only; no near-eye use before qualified eye-safety review.",
+    "Instrument list, ranges, calibration certificates, prechecks and uncertainty targets approved.",
+    "Hardware, fixture, firmware, software, geometry and task revisions frozen and hashed.",
+    "Source-disable and electrical safety interlocks independently reviewed before energizing the optical source."
+  ],
+  "procedures": [
+    {
+      "id": "P0-M00",
+      "name": "Configuration and safety preflight",
+      "domain": "SYSTEM",
+      "measurement": "Configuration identity and interlock state",
+      "outputs": [
+        "configuration manifest",
+        "safety interlock record",
+        "pre-run instrument register"
+      ]
+    },
+    {
+      "id": "P0-M01",
+      "name": "Reference and fixture verification",
+      "domain": "METROLOGY",
+      "measurement": "F0 datum, fixture alignment, stage axes and trigger distribution skew",
+      "outputs": [
+        "fiducial scan",
+        "trigger path calibration",
+        "uncertainty record"
+      ]
+    },
+    {
+      "id": "P0-M02",
+      "name": "Static optical characterization",
+      "domain": "OPTICAL",
+      "measurement": "Source stability, eye-plane radiometry, spectrum, field and pupil/eyebox map",
+      "outputs": [
+        "raw photodetector data",
+        "spectral data",
+        "field/pupil grid",
+        "per-measurand uncertainty"
+      ]
+    },
+    {
+      "id": "P0-M03",
+      "name": "Optical quality and assembly repeatability",
+      "domain": "OPTICAL_MECHANICAL",
+      "measurement": "MTF/PSF, distortion, transform residual and between-assembly variation",
+      "outputs": [
+        "target captures",
+        "transform/covariance",
+        "reassembly comparison"
+      ]
+    },
+    {
+      "id": "P0-M04",
+      "name": "Native clock and trigger calibration",
+      "domain": "TIME",
+      "measurement": "Offset, skew, drift, jitter, quantization, reset and epoch behavior",
+      "outputs": [
+        "trigger captures",
+        "clock mapping",
+        "epoch fault record"
+      ]
+    },
+    {
+      "id": "P0-M05",
+      "name": "Acquisition-chain characterization",
+      "domain": "NEURAL_ELECTRICAL",
+      "measurement": "AFE/ADC gain, offset, noise, bandwidth, crosstalk, saturation/recovery and sample continuity",
+      "outputs": [
+        "calibrated injected waveform",
+        "raw input/output",
+        "transfer and uncertainty report"
+      ]
+    },
+    {
+      "id": "P0-M06",
+      "name": "Physical capture-to-photon path",
+      "domain": "REAL_TIME",
+      "measurement": "Physical trigger/capture to independently measured optical transition",
+      "outputs": [
+        "hardware event trace",
+        "photodetector trace",
+        "latency distribution",
+        "clock uncertainty"
+      ]
+    },
+    {
+      "id": "P0-M07",
+      "name": "Power and thermal coupling",
+      "domain": "POWER_THERMAL",
+      "measurement": "Per-rail power and spatial temperature correlated to workload and optical/geometry drift",
+      "outputs": [
+        "rail traces",
+        "temperature traces",
+        "thermal/registration analysis"
+      ]
+    },
+    {
+      "id": "P0-M08",
+      "name": "Overload and fault response",
+      "domain": "FAULT_INJECTION",
+      "measurement": "Cancellation, source-disable, safe mode, queue behavior, receipt and calibration invalidation",
+      "outputs": [
+        "fault timeline",
+        "safe-state receipt",
+        "quarantined or valid trace"
+      ]
+    },
+    {
+      "id": "P0-M09",
+      "name": "Postchecks and closure",
+      "domain": "METROLOGY",
+      "measurement": "Post-run instrument assurance and artifact/provenance completeness",
+      "outputs": [
+        "postcheck register",
+        "hash manifest",
+        "review disposition"
+      ]
+    }
+  ],
+  "decision_rules": [
+    "No numerical acceptance limit is invented by this plan; each measurand requires an owner-approved requirement and decision rule before collection.",
+    "Precheck or postcheck failure quarantines affected results until the invalid interval and impact are resolved.",
+    "A reset creates a new epoch; cross-epoch event joins are invalid until clock mapping is requalified.",
+    "Observed maximum from finite trials is not a worst-case execution-time or hard-deadline proof.",
+    "Traceability and fitness-for-purpose are separate decisions; uncertainty must be compared with the actual requirement.",
+    "Raw records are immutable; derived outputs reference the exact source artifact hashes and tool revisions."
+  ],
+  "minimum_reported_statistics": [
+    "p50",
+    "p95",
+    "p99",
+    "observed_max",
+    "trial_count",
+    "measurement_uncertainty",
+    "queue_residence",
+    "source_age",
+    "dropped_or_late_events",
+    "power",
+    "temperature"
+  ],
+  "evidence_declaration": "Plan only. No instrument selection, calibration, P0 measurement or human study is represented as completed."
+}

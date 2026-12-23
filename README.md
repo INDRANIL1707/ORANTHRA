@@ -1,63 +1,97 @@
-# ORANTHRA Hardware R&D — v0.5.0
+# ORANTHRA Hardware R&D — Product Co-Design v0.6.0
 
-**Release class:** hardware architecture research baseline and interface-freeze candidate; not a production/fabrication release.
+**Release class:** product-level architecture and co-design proposal. Not a production, fabrication, medical, optical-safety or independently validated performance release.
 
-**Scope distinction:** this repository contains ORANTHRA hardware, sensing, connectivity, display optics, digital-twin, calibration and verification engineering. It is not the umbrella RDC/ARC/RCPA-MF theoretical-computing programme and is not a fellowship-writing workstream. Compatible methods (evidence classes, provenance, cross-agent review, reproducible experiments) are reused by reference; the ORANTHRA hardware requirements and acceptance decisions remain local to this repo.
+**Scope:** ORANTHRA hardware product stream: spatial-computing eyewear, display/optical engine interfaces, frame and mechanical datums, neural/somatic acquisition, compute, power/thermal, connectivity/time, software/command boundary, digital twin, calibration and datasets. Distinct from the umbrella RDC/ARC/RCPA-MF theoretical-computing programme and from fellowship drafting.
 
-## What v0.5 advances
+## v0.6 advances
 
-- Reconciles current public technology information as of **2026-12-22**: MIPI A-PHY v2.1 and CSI-2 v4.2; PCIe 7.1; USB4 80-Gbps certified-link capability; IEEE 802.1AS timing and time-integrity work; Isaac Lab 3.0 multi-backend architecture; Blender 5.2 LTS / 5.3 stable; OpenUSD 26.11.1. These are reference points, not automatic component selections.
-- Deepens the optical engine to an end-to-end source → illumination/relay → pupil management → in-coupler → waveguide/combiner → out-coupler → eyebox → eye model, including measurable optical budgets, tolerances, calibration, safety and manufacturability gates.
-- Separates **neural acquisition hardware** from the **BCI/interaction engine**. It gives near-term non-invasive EEG/sEMG/electrode interfaces a credible path while keeping intracortical and stimulation systems explicitly outside consumer-prosumer product assumptions.
-- Turns connectivity into four planes: payload, command/control, synchronized event/time, and power/reset/safety. It ties links to use cases rather than treating peak throughput as application performance.
-- Introduces a versioned calibration record contract, uncertainty propagation, synthetic bench fixtures, group-aware dataset splitting, a link/rate experiment and release gates.
-- Adds visual artifacts: system/connectivity diagrams, optical path drawing, neural data path, a parametric OpenSCAD frame/engine envelope, a minimal OpenUSD scene, and a Blender build script. They are explanatory envelopes, not industrial-design or optical prescription files.
-- Adds agent-workflow prompts for optics, neural/BCI, connectivity, calibration/datasets, virtual simulation, independent red-team and release control.
+- Product-level co-design model with product profiles, stable interface IDs, preliminary FMEA, cross-system dependencies, mass/power/runtime/latency accounting, parametric CAD/scene artifacts and integration queue.
+- Recommended P0 calibrated bench reference mule → P1 host-assisted monocular engineering mule before a standalone binocular target. This is an engineering-risk recommendation, not an approved product requirement.
+- Executable assumption-based budget calculations and sensitivity sweeps. P1 provisional latency allocation is 21 ms against a 20 ms scenario budget; two-hour runtime conflicts with the 4 Wh / 6.1 W / 100 g assumed envelope. P2 binocular assumptions also fail to close at 2 hours / 120 g. These are derived scenarios, not measured device predictions.
+- Cross-system product requirements seed, interface control, failure analysis, risk register, integration work queue and 4 technical manuscripts.
+- Optical candidate review includes 2026 metasurface-waveguide and freeform-engine research results as candidates, not chosen parts or transferable guarantees.
+- Python co-design model, schemas, unit tests, four-plane interface contract, toolchain lock, seven agent prompts, OpenSCAD/Blender/OpenUSD source assets and diagrams.
+- CPU-only GitHub Actions CI; no external simulator or hardware-in-loop claims.
 
-## Design-lock position
+## Recommended product sequence
 
-**Freeze the contracts, not unmeasured parts.** Candidate L0 freezes now: units and coordinate conventions, evidence/provenance labels, clock uncertainty, immutable raw data, engine authority, typed command envelopes and independent safety authority. Candidate L1 interface budgets freeze after an owner-selected use case and a correlated virtual/bench vertical slice. Candidate L2 parts, geometry, material stack and supplier selection freeze only after measured tolerance, optical, signal-quality, power/thermal, reliability and cost evidence.
+Start with P0 on bench power and an external workstation; close the timed sensor → calibrated state → local command validation → measured display output loop. Then migrate only the necessary parts to P1 host-assisted monocular eyewear while keeping a host/neckband and external battery option. Add binocular optics, EEG, eye cameras or on-frame heavy compute only when the chosen task demonstrates their value and power/latency/thermal budgets close.
 
-This is a research release; **nothing in v0.5 is silently accepted as a product requirement**. Values identified as `illustrative`, `scenario`, or `provisional` are parameter-study values, not ORANTHRA requirements.
+The frame is also a metrology structure: bridge datum, optical axes/eyebox, camera and IMU extrinsics, optional eye-camera transforms, neural sensor placement, antenna keep-outs, heat paths, cable flex and centre of mass share versioned coordinate systems and calibration lineage.
 
-## Reproduction
+## Main entry points
 
-From the package root, Python 3.10+ is the baseline for the core scripts (the authoring runtime used Python 3.13.5):
+- `docs/product/PRODUCT_LEVEL_ARCHITECTURE_v0.6.md`
+- `docs/product/PRODUCT_REQUIREMENTS_SEED_v0.6.md`
+- `docs/product/PRODUCT_PROFILES_v0.6.json`
+- `hardware/docs/24_PRODUCT_INTERFACE_CONTROL_V0.6.md`
+- `hardware/docs/25_PRODUCT_FAILURE_ANALYSIS_V0.6.md`
+- `hardware/models/product_cocodesign.py`
+- `hardware/schemas/product_profiles.v0.6.schema.json`
+- `experiments/v0.6/run_product_cocodesign.py` and `run_sensitivity_sweep.py`
+- `papers/v0.6/` and `docs/references/`
+- `toolchain/toolchain.lock.yaml`, `prompts/v0.6/`, `sim/openscad/`, `sim/blender/`, `sim/usd/`, `sim/visuals/`
+
+## Reproduce
 
 ```bash
 python -m pip install -r requirements-hardware.txt
-PYTHONPATH=. python -m pytest -q tests
+python -m pytest -q tests
 python scripts/validate_hardware_package.py
 python scripts/validate_dataset_manifest.py
+python scripts/validate_product_profiles.py
 python experiments/v0.4/run_virtual_federation_experiments.py
 python experiments/v0.4/neural_stream_budget.py
 python experiments/v0.5/run_architecture_experiments.py
+python experiments/v0.6/run_product_cocodesign.py
+python experiments/v0.6/run_sensitivity_sweep.py
+bash scripts/run_hw_reference_experiments.sh
+python scripts/build_v06_papers.py
 ```
 
-The core tests use synthetic data and CPU-only contracts. They do **not** represent an external Isaac Lab/Blender/Unreal run, a trained intelligence model, an FPGA result, a medical study, or optical/BCI bench measurement.
+Latest local snapshot: **60 Python tests passed**; package/schema/Python/notebook checks pass; dataset audit passes; federation tests 9/9 and reference experiment set 12/12 pass; profile validation has zero schema/semantic errors; sensitivity scripts emit 360 power/runtime/mass rows and 48 link-capacity scenarios. All data/values are synthetic or derived from assumptions unless explicitly labelled otherwise.
 
-## Main deliverables
+## Non-claims
 
-- `papers/v0.5/00_ORANTHRA_HARDWARE_ARCHITECTURE_WHITEPAPER.md`
-- `papers/v0.5/01_OPTICAL_ENGINE_ENGINEERING_REVIEW.md`
-- `papers/v0.5/02_NEURAL_AND_BCI_HARDWARE_ARCHITECTURE.md`
-- `papers/v0.5/03_CONNECTIVITY_AND_TIME_FABRIC.md`
-- `papers/v0.5/04_CALIBRATION_DATASET_AND_EVIDENCE_PROTOCOL.md`
-- `papers/v0.5/05_SPATIAL_HCI_DIGITAL_TWIN_AND_AGENT_WORKFLOW.md`
-- `hardware/docs/20_ARCHITECTURE_LOCK_AND_DECISION_REGISTER.md`
-- `hardware/schemas/calibration_record.v0.5.schema.json`
-- `hardware/schemas/dataset_manifest.v0.5.schema.json`
-- `toolchain/toolchain.lock.yaml`
-- `prompts/v0.5/`
-- `sim/openscad/oranthra_spatial_hci_envelope.scad`
-- `sim/usd/oranthra_hardware_federation.usda`
-- `sim/blender/build_oranthra_v05_scene.py`
-- `artifacts/v0.5/VALIDATION_REPORT.md`
+Blender, Isaac Lab/Sim, standalone OpenUSD runtime/parser, FreeCAD/Gmsh, circuit simulators, HDL/formal/synthesis/STA, commercial optical solvers, on-device intelligence inference, physical optical/neural/interconnect/EMC/power/thermal tests, human-subject research and safety certification were not executed. OpenSCAD exported a schematic envelope with a non-manifold warning; it is not manufacturing CAD. The `.usda` and Blender files are source artifacts, not proof of a successful external scene build.
 
-## Source-of-truth and collaboration
+## Lock-in policy
 
-Accepted Git commits + ADRs + tests + hashed experiment outputs are the canonical engineering state. Notion is a coordination/readable-debrief mirror, not an alternative to source control. Every agent must name the baseline commit and deliver artifact paths, commands, test results, claim status, limitations and conflicts. No agent self-accepts its own design. Never overwrite `main` without a reviewed change set.
+- **L0:** freeze units, coordinate/time semantics, clock epochs and uncertainty, schemas, evidence labels, calibration lineage, command authority and safe-state semantics after owner review.
+- **L1:** freeze numerical interface budgets after the first task and correlated virtual-to-bench vertical slice close.
+- **L2:** freeze exact optical topology, electronics, PCB, frame geometry, battery, suppliers and manufacturing process only after calibrated, repeated evidence.
 
-## Limitations
+A white paper can be released now as a proposal. A methods/calibration paper needs reproducible instrumented data. Performance claims need locked held-out data, strong matched baselines, uncertainty and independent replication. Accepted Git commits and tests are canonical; Notion is a coordination mirror. Do not change `main` directly; use reviewed, stacked branches and PRs.
 
-No actual optical prescription, manufacturing drawings, PCB schematic/layout, final component BOM, verified device enclosure, complete medical-device safety case, firmware timing proof, trained intelligence model, or physical sensor calibration is included. The project must select a first end-to-end proving task and requirements envelope before these can responsibly be locked.
+
+
+## v0.6.3 supplement — requirements-to-evidence gate
+
+The shared branch now includes a schema-backed product verification matrix and evidence-aware gate evaluator:
+
+- `hardware/models/verification_gate.py`
+- `hardware/schemas/product_verification_matrix.v0.6.3.schema.json`
+- `experiments/v0.6/verification_matrix_baseline.v0.6.3.json`
+- `experiments/v0.6/run_verification_gate.py`
+- `tests/test_verification_gate.py`
+- `docs/product/PRODUCT_VERIFICATION_TRACEABILITY_v0.6.3.md`
+- `docs/product/WORK_PACKAGES_v0.6.3.csv`
+- `papers/v0.6/06_PRODUCT_VERIFICATION_AND_RELEASE_EVIDENCE_GATES.md`
+
+The current baseline deliberately emits `OPEN`: ten candidate requirements are still `PROPOSED`, ten tests are `PLANNED`, and no requirement is closed for review. `READY_FOR_INDEPENDENT_REVIEW` is the maximum gate outcome; production/safety release authorization remains false.
+
+The owner reports the private GitHub Actions included compute allowance is exhausted. Continue pushing architecture and documentation commits; do not wait for hosted CI, and do not claim a remote CI pass. Latest local check results apply to the extracted v0.6.0 archive plus the v0.6.3 supplement, not to the full v0.6.2 shared branch or physical hardware. See `docs/release/SOURCE_SYNC_STATUS_v0.6.md` for the exact parity boundary.
+
+
+## v0.6.3 verification/evidence supplement — local recheck 23 Dec 2026
+
+The local v0.6.0 archive + v0.6.3 supplement was re-run: **94 Python tests passed**; package/schema/Python/notebook checks, synthetic dataset audit, profile validation, product co-design runner, 360-row power/runtime/mass sweep, 48-case link sizing, verification gate and evidence-importer fixture runner passed. The gate remains OPEN: 10 active proposed requirements, 0 closed, and production/safety release is unauthorized.
+
+This is local-only validation, not GitHub Actions and not a full clone of all shared v0.6.2 branch sources. Per owner direction, hosted Actions compute is deferred while the included allowance is exhausted. No physical hardware, optical, neural/BCI, power/thermal, EMC, FPGA/RTL, safety or human-subject claim is made. The local evidence importer cannot validate the upstream P0 v0.6.2 schema because it is not included in the v0.6.0 archived directory; the shared branch does contain it. Details: `artifacts/v0.6/VALIDATION_REPORT_v0.6.3.md`.
+
+
+## v0.6.4 artifact-integrity and guarded-acceptance increment
+A root-confined local verifier checks literal file bytes, SHA-256, optional size and symlink/traversal safety. A guard-banded decision helper evaluates upper/lower/interval limits over a declared uncertainty interval; overlap is indeterminate. It requires approved requirement, executed PASS test, measured evidence, verified raw artifacts, matching primary-artifact class, metrology provenance and independent review. User studies require governance/consent provenance. Neither helper closes the verification matrix or authorizes release.
+
+Local archive-plus-supplements validation: 127 Python tests passed; package/schema/notebook, dataset/profile, product budget/sensitivity, gate/importer and synthetic integrity/decision fixtures passed. This is not GitHub Actions and not physical hardware validation. Hosted compute is deferred per owner instruction. The local archive does not fully mirror all v0.6.1/v0.6.2 remote sources. See docs/release/SOURCE_SYNC_STATUS_v0.6.md.

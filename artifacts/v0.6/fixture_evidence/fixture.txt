@@ -1,0 +1,2 @@
+ORANTHRA synthetic evidence-integrity fixture v0.6.4
+This file is synthetic test data. It is not a measurement, calibration record, or hardware performance result.
