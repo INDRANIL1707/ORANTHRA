@@ -195,6 +195,7 @@ This follow-on adds an executable stereo-camera + IMU validation path, kept sepa
 - Timestamp-preserving raw-data-to-ROS-bag converter: scripts/spatial_validation/euroc_to_rosbag.py
 - VINS pose recorder: scripts/spatial_validation/record_vins_odometry.py
 - Host-side evaluator: scripts/spatial_validation/evaluate_native_euroc.py
+- End-to-end wrapper: scripts/spatial_validation/run_native_euroc.sh
 - Owner-controlled workflow: .github/workflows/euroc-vio-self-hosted.yml
 
 ### Environment and invocation
@@ -203,7 +204,7 @@ Use a Docker-capable x86_64 Linux runner with the pinned native image and provid
 
     python3 scripts/spatial_validation/verify_euroc_dataset.py --sequence-root /path/to/MH_01_easy --output artifacts/euroc_integrity.json
 
-The container-native runner is invoked with the sequence root, matching ORB timestamp file and output directory. Its manifest distinguishes dataset integrity, native process status, timestamp matching and coverage. Evaluate only when the native manifest says PASS:
+The end-to-end native wrapper is run on a Docker-capable host with a matching sequence-specific timestamp file. Example: set EUROC_SEQUENCE_ROOT, ORB_EUROC_TIMESTAMP_FILE=MH01.txt and ORANTHRA_ARTIFACT_DIR, then run bash scripts/spatial_validation/run_native_euroc.sh. The native manifest distinguishes dataset integrity, native process status, timestamp matching and coverage. Evaluate only when the native manifest says PASS:
 
     python3 scripts/spatial_validation/evaluate_native_euroc.py --native-output /path/to/native_euroc --schema schemas/trajectory_metrics_v1.schema.json --output /path/to/euroc_metrics_v1.json
 
