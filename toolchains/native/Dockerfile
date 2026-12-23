@@ -34,5 +34,4 @@ COPY scripts/spatial_validation/run_native_euroc.py /opt/oranthra/scripts/run_na
 COPY scripts/spatial_validation/record_vins_odometry.py /opt/oranthra/scripts/record_vins_odometry.py
 RUN chmod +x /opt/oranthra/scripts/build_native_engines.sh \
   && /opt/oranthra/scripts/build_native_engines.sh
-ENTRYPOINT ["bash", "-lc"]
-CMD ["source /opt/ros/noetic/setup.bash && echo 'Native SLAM toolchain image ready; mount KITTI data at /data/kitti and run run_native_kitti.py.'"]
+CMD ["bash", "-lc", "source /opt/ros/noetic/setup.bash && echo 'Native SLAM toolchain image ready; mount KITTI data at /data/kitti or EuRoC data at /data/euroc_sequence.'"]
