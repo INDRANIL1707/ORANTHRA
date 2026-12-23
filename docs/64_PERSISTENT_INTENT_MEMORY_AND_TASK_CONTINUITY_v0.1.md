@@ -134,3 +134,6 @@ Measure:
 - privacy/locality violations.
 
 A memory retrieval benchmark alone does not validate ecosystem continuity. The acceptance task must include interruptions, multiple concurrent goals, modality switching, provider failure and a verifiable outcome.
+## 9. Executable state-reference correspondence
+
+src/oranthra/kei/intent.py implements a local, in-memory optimistic-CAS reference for stable intent identity, modality/device handoff, version history, goal correction, commitment, authorization, provider request/receipt and verified-outcome states. The current state version increments for every accepted state transition or evidence handoff. A corrected goal returns the active record to INTERPRETED and requires a new commitment path; the old receipt remains historical. The reference is not yet durable, distributed or connected to CFR/Task Capsule; restart and multi-device consistency are still open engineering work.
