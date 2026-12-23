@@ -80,3 +80,17 @@ If usage is within allowance, budgets are not stopping usage and storage is belo
 3. If the runner still fails before steps, use the account usage/budget evidence and exact run/job IDs for GitHub Support.
 4. Only after a real runner executes tests should any pytest failure be treated as a code defect.
 5. After smoke passes, run the manual 3.10–3.13 matrix at max parallelism 2.
+
+
+## PR mergeability repair — 23 December 2026
+
+PR #20 was independently found in GitHub's `mergeable_state=dirty`: main had advanced by one commit to add the HAA-0.2 hardware architecture, while the v0.21 branch had independently edited README.md. GitHub documents that pull_request workflows do not run while a PR has a merge conflict.
+
+The latest main commit was merged into the integration branch with a two-parent merge commit. The complete `hardware/HAA-0.2/` architecture directory and its diagrams, neural/BCI, optical, connectivity, IPP and verification documents were retained. README.md was reconciled to preserve both the main HAA-0.2 hardware release and the v0.19–v0.21 software/runtime integration history.
+
+Verification after merge:
+- branch head: `8b528337a2fa04a8467c8b02478e3c3d7d94cfab8924b39ff759b8e4a3198c93`;
+- PR #20 `mergeable=true`;
+- comparison against main: `ahead_by=76`, `behind_by=0`.
+
+No new test result is implied by mergeability. A fresh single-job PR smoke is still required to establish runner allocation and execute tests.
