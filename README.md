@@ -118,3 +118,14 @@ This OS-layer node adds a narrow handoff from v0.24's evidence-backed assessment
 The bridge re-assesses current evidence across all provided candidates, refuses unknown operations, obtains capability/risk only from a deployment-owned binding, preserves evidence/event/provenance references, carries the semantic target separately from the selected execution device, and limits request expiry to the shortest evidence validity/age bound and configured request TTL. It produces only a \`CommandRequest\`; the existing \`CommandAuthority\` must still evaluate grants, provider trust, target scope, locality, risk and confirmation. No provider or physical effect is executed.
 
 **Validation status for this node:** focused tests are authored but have not been independently executed in this tool session. The manual conformance workflow is defined but not dispatched because the included hosted compute allowance has been reported exhausted. No hosted CI pass is claimed. This remains a user-space reference node; durable side-effect reconciliation, authenticated IPC, provider-side permit verification and physical/user-study validation remain future gates.
+
+
+## Legacy semantic continuity — NEXUS lineage to ORANTHRA
+
+The current review also records a source-grounded continuity audit against the [legacy NEXUS OS architecture at a pinned commit](https://github.com/INDRANIL1707/NEXUS/blob/24f245aa56cec6fbaf17709f3a98fa45fa8d5bb9/nexus-os/NEXUS_OS_README.md). This is historical lineage, not a second active programme.
+
+- **Register:** [Legacy OS semantic continuity register v0.1](docs/65_LEGACY_OS_SEMANTIC_CONTINUITY_REGISTER_v0.1.md)
+- The earlier Intent IR explicitly includes \`verb\`, a \`targets\` list, \`parameters\`, \`context_refs\`, \`confidence\`, \`urgency\`, \`reversibility\` and \`evidence\`.
+- Current v0.24/v0.25 runtime contracts do **not** yet fully preserve all of these: especially multi-target intent, explicit context refs, urgency and reversibility. These are documented as compatibility gates, not silently treated as implemented.
+- The legacy architecture's provider-independent capability graph, workload-aware compute fabric, structured user-controlled memory, terminal-independent state and staged app-compatibility ladder remain design constraints for future OS-layer nodes.
+- The next contract-expansion node must use the exact additional archive references when available, add round-trip fixtures and explicit field-loss reporting, and keep model proposal confidence separate from per-modality evidence quality and policy authority.

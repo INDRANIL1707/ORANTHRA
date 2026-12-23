@@ -95,3 +95,10 @@ These are software-contract tests only. They do not implement cryptographic trus
 After this bridge, the next dependency-conscious node is a **replayable authority/outcome trace** that joins ingress event IDs, intent assessment, command request fingerprint, authority decision, permit identity, provider acknowledgment and independently observed outcome via the existing durable journal/outbox abstractions. It must test restart, duplicate delivery, timeout after send, revocation and reconciliation without claiming exactly-once external effects from an in-process journal.
 
 The following gates remain open: provider-side permit verification/authenticated IPC; replay manifests and clock/calibration rollover scenarios; real adapter evidence; Synest conformance across one concrete app/device projection; accessibility/human factors; and physical performance measurement.
+
+
+## Legacy semantic continuity gate
+
+A retrieved legacy NEXUS OS architecture defines an Intent IR with \`verb\`, multi-valued \`targets\`, \`parameters\`, \`context_refs\`, \`confidence\`, \`urgency\`, \`reversibility\` and \`evidence\`. See [the continuity register](65_LEGACY_OS_SEMANTIC_CONTINUITY_REGISTER_v0.1.md) before expanding this handoff.
+
+The current bridge intentionally supports a conservative single-target request. It is **not yet a complete legacy Intent IR adapter**: multi-target slot semantics, explicit context references, normalized urgency and explicit reversibility are recorded as follow-on requirements. A semantic field must be preserved, explicitly translated, or reported unsupported; it must never be silently discarded. The source register is based on the pinned public legacy architecture and will be reconciled with the user's additional archive references before the broader compatibility node is implemented.
