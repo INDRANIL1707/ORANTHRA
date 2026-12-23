@@ -11,6 +11,7 @@ from pathlib import Path
 import platform
 import statistics
 import sys
+from decimal import Decimal, ROUND_HALF_UP
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -54,19 +55,48 @@ def normalize_quaternion(q: Sequence[float], source: str, row_index: int) -> Tup
     return tuple(value/norm for value in values)  # type: ignore[return-value]
 
 
+def parse_timestamped_rows(path: Path, *, csv_mode: bool) -> List[Tuple[int,List[float]]]:
+    parsed=[]
+    if csv_mode:
+        with path.open("r",encoding="utf-8",newline="") as stream:
+            iterator=csv.reader(stream)
+            raw_rows=(row for row in iterator if row and any(value.strip() for value in row) and not row[0].lstrip().startswith("#"))
+            source_rows=raw_rows
+            for line_index,row in enumerate(source_rows,1):
+                if len(row)<8: raise ValueError("{} row {} has fewer than 8 pose fields".format(path,line_index))
+                try:
+                    timestamp=int(Decimal(row[0].strip()).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+                    values=[float(value) for value in row[1:8]]
+                except Exception as exc: raise ValueError("{} row {} contains invalid pose values".format(path,line_index)) from exc
+                if not all(math.isfinite(value) for value in values): raise ValueError("{} row {} contains non-finite pose values".format(path,line_index))
+                parsed.append((timestamp,values))
+    else:
+        for line_index,line in enumerate(path.read_text(encoding="utf-8").splitlines(),1):
+            if not line.strip(): continue
+            fields=line.split()
+            if len(fields)!=8: raise ValueError("{}:{} expected 8 timestamped pose fields".format(path,line_index))
+            try:
+                timestamp=int(Decimal(fields[0].strip()).quantize(Decimal("1"),rounding=ROUND_HALF_UP))
+                values=[float(value) for value in fields[1:8]]
+            except Exception as exc: raise ValueError("{}:{} contains invalid pose values".format(path,line_index)) from exc
+            if not all(math.isfinite(value) for value in values): raise ValueError("{}:{} contains non-finite pose values".format(path,line_index))
+            parsed.append((timestamp,values))
+    if not parsed: raise ValueError("no timestamped pose rows found in {}".format(path))
+    for index in range(1,len(parsed)):
+        if parsed[index][0] <= parsed[index-1][0]:
+            raise ValueError("{} timestamps must be strictly increasing".format(path))
+    return parsed
+
+
 def make_ground_truth(path: Path, dataset_id: str) -> PoseTrajectory:
-    rows=numeric_rows(path,8)
+    rows=parse_timestamped_rows(path,csv_mode=True)
     samples=[]
-    previous=-1
-    for index,row in enumerate(rows):
-        timestamp=int(round(row[0]))
-        if timestamp<=previous: raise ValueError("EuRoC ground-truth timestamps must be strictly increasing")
-        previous=timestamp
+    for index,(timestamp,values) in enumerate(rows):
         # EuRoC CSV quaternion ordering is q_RS_w, q_RS_x, q_RS_y, q_RS_z.
-        quaternion=normalize_quaternion((row[5],row[6],row[7],row[4]),str(path),index)
+        quaternion=normalize_quaternion((values[4],values[5],values[6],values[3]),str(path),index)
         samples.append(TrajectorySample(
             timestamp_ns=timestamp,
-            position_m=(row[1],row[2],row[3]),
+            position_m=(values[0],values[1],values[2]),
             orientation_xyzw=quaternion,
             tracking_state=TrackingState.TRACKING,
             timestamp_uncertainty_ns=0,
@@ -88,17 +118,13 @@ def make_ground_truth(path: Path, dataset_id: str) -> PoseTrajectory:
 
 def make_estimate(path: Path, *, trajectory_id: str, provider_id: str,
                   frame_id: str, dataset_id: str, configuration_sha256: str) -> PoseTrajectory:
-    rows=numeric_rows(path,8)
+    rows=parse_timestamped_rows(path,csv_mode=False)
     samples=[]
-    previous=-1
-    for index,row in enumerate(rows):
-        timestamp=int(round(row[0]))
-        if timestamp<=previous: raise ValueError("{} timestamps must be strictly increasing".format(path))
-        previous=timestamp
-        quaternion=normalize_quaternion(row[4:8],str(path),index)
+    for index,(timestamp,values) in enumerate(rows):
+        quaternion=normalize_quaternion(values[3:7],str(path),index)
         samples.append(TrajectorySample(
             timestamp_ns=timestamp,
-            position_m=(row[1],row[2],row[3]),
+            position_m=(values[0],values[1],values[2]),
             orientation_xyzw=quaternion,
             tracking_state=TrackingState.TRACKING,
             timestamp_uncertainty_ns=500_000,
