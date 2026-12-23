@@ -17,6 +17,11 @@ on:
         required: true
         default: "4"
         type: string
+      validation_python:
+        description: "Host Python >=3.10 executable name or path for SDK/OpenUSD and metrics"
+        required: true
+        default: "python3.11"
+        type: string
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ jobs:
       EUROC_SEQUENCE_ROOT: ${{ inputs.euroc_sequence_root }}
       ORB_EUROC_TIMESTAMP_FILE: ${{ inputs.orb_timestamp_file }}
       BUILD_JOBS: ${{ inputs.build_jobs }}
+      VALIDATION_PYTHON: ${{ inputs.validation_python }}
     steps:
       - name: Create evidence directories
         shell: bash
@@ -62,10 +68,12 @@ jobs:
         run: |
           set -euo pipefail
           test -d "$EUROC_SEQUENCE_ROOT/mav0" || { echo "EuRoC sequence root missing or inaccessible"; exit 11; }
-          python3 "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/preflight.py" \
+          command -v "$VALIDATION_PYTHON" >/dev/null || { echo "Host validation Python not found: $VALIDATION_PYTHON"; exit 14; }
+          "$VALIDATION_PYTHON" -c 'import sys; assert sys.version_info >= (3,10), sys.version'
+          "$VALIDATION_PYTHON" "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/preflight.py" \
             --repo-root "$ORANTHRA_REPO_ROOT" \
             --output "$ORANTHRA_ARTIFACT_DIR/preflight.json"
-          python3 "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/verify_euroc_dataset.py" \
+          "$VALIDATION_PYTHON" "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/verify_euroc_dataset.py" \
             --sequence-root "$EUROC_SEQUENCE_ROOT" \
             --output "$ORANTHRA_ARTIFACT_DIR/euroc_integrity.json"
 
@@ -76,6 +84,7 @@ jobs:
           cd "$ORANTHRA_REPO_ROOT"
           export ORANTHRA_REPO_ROOT
           export ORANTHRA_ARTIFACT_DIR
+          export VALIDATION_PYTHON
           bash scripts/spatial_validation/run_sdk_validation.sh
 
       - name: Build and run EuRoC stereo-inertial engines
