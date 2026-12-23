@@ -234,7 +234,11 @@ def main() -> int:
                 env=env, timeout=args.timeout_seconds,
             )
             trajectory = vins_out / "vio.txt"
-            run["trajectory_path"] = str(trajectory)
+            run["trajectory_path"] = str(trajectory.relative_to(out))
+            run["settings_path"] = str(settings)
+            run["settings_sha256"] = effective_settings_sha256
+            run["settings_base_sha256"] = run_base_settings_sha256
+            run["settings_effective_path"] = "input/vins_kitti_settings_effective.yaml"
             if run["exit_code"] == 0 and trajectory.is_file():
                 row_count = len(numeric_rows(trajectory, 12))
                 run["trajectory_rows"] = row_count
