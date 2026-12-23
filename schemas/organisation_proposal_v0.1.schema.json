@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:rdc:organisation-proposal:0.1",
+  "title": "RDC Organisation Proposal v0.1",
+  "description": "A model-originated proposal for supervisor review. This object is never an authorization or execution command.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proposal_id", "source_model_invocation_receipt", "base_organisation_epoch",
+    "constitution_digest", "target_scope", "candidate_configuration_id",
+    "expected_benefit", "uncertainty_radius", "predicted_joint_trace_ref",
+    "resource_estimates", "calibration_epoch", "rollback_ref", "expires_at_ns"
+  ],
+  "properties": {
+    "proposal_id": {"type": "string", "minLength": 1},
+    "source_model_invocation_receipt": {"type": "string", "minLength": 1},
+    "base_organisation_epoch": {"type": "integer", "minimum": 0},
+    "constitution_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "target_scope": {"type": "string", "minLength": 1},
+    "candidate_configuration_id": {"type": "string", "minLength": 1},
+    "expected_benefit": {"type": "number"},
+    "uncertainty_radius": {"type": "number", "minimum": 0},
+    "predicted_joint_trace_ref": {"type": "string", "minLength": 1},
+    "resource_estimates": {
+      "type": "object", "additionalProperties": false,
+      "required": ["energy_j", "peak_temperature_k", "memory_bytes", "latency_ns"],
+      "properties": {
+        "energy_j": {"type": "number", "minimum": 0},
+        "peak_temperature_k": {"type": "number", "minimum": 0},
+        "memory_bytes": {"type": "integer", "minimum": 0},
+        "latency_ns": {"type": "integer", "minimum": 0}
+      }
+    },
+    "calibration_epoch": {"type": "string", "minLength": 1},
+    "rollback_ref": {"type": "string", "minLength": 1},
+    "expires_at_ns": {"type": "integer", "minimum": 0}
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oronthra:schema:somatic-signal-block:v1",
+  "title": "ORANTHRA Somatic Signal Block v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "block_id",
+    "stream_id",
+    "source_id",
+    "epoch_id",
+    "sequence",
+    "first_sample_index",
+    "sample_count",
+    "sample_rate_hz",
+    "channel_count",
+    "modality",
+    "units",
+    "clock_domain",
+    "event_time_ns",
+    "timestamp_uncertainty_ns",
+    "calibration_version",
+    "quality",
+    "clipping_fraction"
+  ],
+  "properties": {
+    "block_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stream_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "epoch_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "first_sample_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sample_rate_hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "channel_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "modality": {
+      "enum": [
+        "eeg",
+        "meg",
+        "seeg",
+        "ecog",
+        "eog",
+        "semg",
+        "fmg",
+        "mmg",
+        "ultrasound_amode",
+        "optomyography",
+        "imu",
+        "gaze"
+      ]
+    },
+    "units": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clock_domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "arrival_time_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "timestamp_uncertainty_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "calibration_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quality": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "clipping_fraction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "artifact_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "payload_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "payload_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

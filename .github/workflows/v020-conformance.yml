@@ -1,0 +1,81 @@
+name: ORANTHRA v0.21 integrated conformance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "schemas/**"
+      - "notebooks/**"
+      - "scripts/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
+      - "docs/CI_EXECUTION_POLICY.md"
+      - ".github/workflows/**"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "schemas/**"
+      - "notebooks/**"
+      - "scripts/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
+      - "docs/CI_EXECUTION_POLICY.md"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oranthra-v021-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal complete-tree test dependencies
+        run: python -m pip install --upgrade pip pytest numpy
+      - name: Compile complete tree
+        run: python -m compileall -q src tests
+      - name: Run complete test suite (PR smoke)
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -q
+
+  compatibility:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install minimal complete-tree test dependencies
+        run: python -m pip install --upgrade pip pytest numpy
+      - name: Compile complete tree
+        run: python -m compileall -q src tests
+      - name: Run complete test suite (compatibility matrix)
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -q

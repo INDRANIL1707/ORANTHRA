@@ -1,0 +1,62 @@
+name: ORANTHRA hardware product co-design CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/product/**"
+      - "hardware/**"
+      - "experiments/v0.6/**"
+      - "papers/v0.6/**"
+      - "tests/test_product_cocodesign.py"
+      - "scripts/validate_product_profiles.py"
+      - "requirements-hardware.txt"
+      - ".github/workflows/hardware-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/product/**"
+      - "hardware/**"
+      - "experiments/v0.6/**"
+      - "papers/v0.6/**"
+      - "tests/test_product_cocodesign.py"
+      - "scripts/validate_product_profiles.py"
+      - "requirements-hardware.txt"
+      - ".github/workflows/hardware-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oranthra-hardware-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  product-contract-and-scenario-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact PR source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-hardware.txt
+      - name: Install declared CPU validation dependencies
+        run: python -m pip install -r requirements-hardware.txt
+      - name: Run product co-design unit tests
+        run: python -m pytest -q tests/test_product_cocodesign.py
+      - name: Validate scenario schema and semantics
+        run: python scripts/validate_product_profiles.py
+      - name: Recompute product interface and power budgets
+        run: python experiments/v0.6/run_product_cocodesign.py
+      - name: Run parameter sensitivity experiments
+        run: python experiments/v0.6/run_sensitivity_sweep.py
+
+# CPU contract/derived-scenario lane only. No optical, electrical, neural,
+# FPGA, physics-simulator, safety or human-subject validation is implied.
