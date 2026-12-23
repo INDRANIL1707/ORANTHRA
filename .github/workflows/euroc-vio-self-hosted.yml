@@ -98,6 +98,7 @@ jobs:
             2>&1 | tee "$ORANTHRA_ARTIFACT_DIR/logs/native-docker-build.log"
           docker image inspect "$image" > "$ORANTHRA_ARTIFACT_DIR/native_docker_image.json"
           docker image inspect ros:noetic-ros-base-focal > "$ORANTHRA_ARTIFACT_DIR/native_docker_base_image.json"
+          docker run --rm "$image" test -f "/opt/oranthra-native/src/ORB_SLAM3/Examples/Stereo-Inertial/EuRoC_TimeStamps/$ORB_EUROC_TIMESTAMP_FILE"
           mkdir -p "$ORANTHRA_ARTIFACT_DIR/native_euroc"
           test -n "$ORB_EUROC_TIMESTAMP_FILE" || { echo "ORB_EUROC_TIMESTAMP_FILE is required"; exit 12; }
           test "$(basename "$ORB_EUROC_TIMESTAMP_FILE")" = "$ORB_EUROC_TIMESTAMP_FILE" || { echo "Timestamp input must be a filename, not a path"; exit 13; }
