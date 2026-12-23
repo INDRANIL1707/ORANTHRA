@@ -38,6 +38,20 @@ The interaction model should extend across applications and devices rather than 
 
 The intended environment includes wearable interfaces, phones, computers, workstations, displays, peripherals and other compatible systems. Computation can be placed locally or remotely according to latency, energy, privacy, availability and workload requirements.
 
+## Original concept visuals
+
+These original vector studies communicate the wearable form and interaction vocabulary without relying on another company's product photography or promotional renders.
+
+<p align="center">
+  <img src="assets/oranthra-eyewear-hinge-concept.svg" alt="Original ORANTHRA spatial eyewear frame and conceptual articulated hinge study" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/oranthra-spatial-movement-concept.svg" alt="Original ORANTHRA reach, approach, pinch and release movement study" width="100%">
+</p>
+
+The frame and hinge drawing is a concept-level form study, not a final industrial design, mechanical drawing or manufacturing specification. The movement sequence is explanatory, not a claim about a completed gesture-recognition model. Detailed geometry, implementation-sensitive mechanisms and research hypotheses are intentionally not published here.
+
 ## The interaction loop
 
 The architecture follows a continuous cycle:
