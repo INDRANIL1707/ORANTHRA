@@ -91,6 +91,24 @@ def test_euroc_ground_truth_preserves_nanosecond_precision(tmp_path: Path) -> No
     assert trajectory.samples[0].orientation_xyzw==pytest.approx((0,0,0,1))
 
 
+def test_orb_euroc_seconds_are_converted_to_nanoseconds(tmp_path: Path) -> None:
+    module=load_script("evaluate_native_euroc.py")
+    path=tmp_path/"orb_seconds.txt"
+    path.write_text(
+        "1403636579.763555584 0 0 0 0 0 0 1\n"+
+        "1403636579.813555584 1 0 0 0 0 0 1\n"+
+        "1403636579.863555584 1 1 0 0 0 0 1\n"
+    )
+    estimate=module.make_estimate(path,trajectory_id="orb",provider_id="orb_slam3",
+                                  frame_id="body",dataset_id="euroc-test",
+                                  configuration_sha256="a"*64,timestamp_unit="seconds")
+    assert [sample.timestamp_ns for sample in estimate.samples]==[
+        1_403_636_579_763_555_584,
+        1_403_636_579_813_555_584,
+        1_403_636_579_863_555_584,
+    ]
+
+
 def test_euroc_timestamped_estimate_parsing_preserves_ns_and_quaternion(tmp_path: Path) -> None:
     module=load_script("evaluate_native_euroc.py")
     path=tmp_path/"orb.txt"
