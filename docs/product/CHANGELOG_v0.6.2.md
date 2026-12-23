@@ -18,3 +18,11 @@ This increment is literature-grounded design work. No scheduler implementation, 
 ## Validation handling
 
 GitHub Actions checks are deferred while the private-account included compute allowance is exhausted. This commit is a research/documentation push, not a claim that CI passed. Re-run repository checks after allowance reset before treating the branch as validated.
+
+## P0 bench traceability and metrology package
+
+- Added hardware/docs/28_P0_BENCH_METROLOGY_AND_INSTRUMENTATION_PLAN_v0.6.2.md with instrument classes, trigger/timebase calibration, pre/post assurance, uncertainty propagation, dynamic and static measurement sequences, and run-closure rules.
+- Added hardware/schemas/p0_bench_trace_manifest.v0.6.2.schema.json to bind instrument, configuration, timebase, calibration, raw artifact and uncertainty lineage.
+- Added experiments/v0.6/p0_bench_measurement_plan.v0.6.2.json with P0-M00–P0-M09 as planned procedures, not executed results.
+- Added WP-0623–WP-0625 for instrument/reference approval, immutable trace-manifest implementation and P0 repeatability campaign.
+- No instrument is selected; no calibration is claimed; no physical data or safety certification is claimed.
