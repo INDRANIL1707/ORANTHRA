@@ -2,10 +2,13 @@ name: GIE CIE adapter conformance
 on:
   push:
     branches: ["agentic/v0.13.0-gie-cie-adapters"]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   hci-input-tests:
     runs-on: ubuntu-latest

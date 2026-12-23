@@ -2,10 +2,13 @@ name: RDC INT conformance
 on:
   push:
     branches: ["agentic/v0.18.0-rdc-int-conformance"]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   rdc-int-tests:
     runs-on: ubuntu-latest

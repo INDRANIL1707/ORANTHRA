@@ -2,10 +2,13 @@ name: CFR KSOI federation conformance
 on:
   push:
     branches: ["agentic/v0.17.0-cfr-ksoi-federation"]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   runtime-tests:
     runs-on: ubuntu-latest

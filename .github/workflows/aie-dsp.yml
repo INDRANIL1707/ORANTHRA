@@ -2,10 +2,13 @@ name: AIE DSP conformance
 on:
   push:
     branches: ["agentic/v0.12.0-aie-dsp-completion"]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   aie-tests:
     runs-on: ubuntu-latest
