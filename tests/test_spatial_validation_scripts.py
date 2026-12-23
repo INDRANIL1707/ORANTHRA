@@ -124,6 +124,7 @@ def test_validation_shell_scripts_have_valid_bash_syntax() -> None:
     for path in (
         SCRIPTS / "run_sdk_validation.sh",
         SCRIPTS / "build_native_engines.sh",
+        SCRIPTS / "run_native_kitti.sh",
     ):
         proc = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, f"{path}\n{proc.stdout}\n{proc.stderr}"
@@ -142,3 +143,9 @@ def test_toolchain_pins_are_explicit_and_datasets_are_not_downloaded_implicitly(
     assert "workflow_dispatch" in workflow
     assert "[self-hosted, linux, x64, orantha-spatial-validation]" in workflow
     assert "actions/checkout" not in workflow
+    patch = (ROOT / "toolchains/native/orb_slam3_headless.patch").read_text()
+    assert "System::STEREO,false" in patch
+    assert "SaveTrajectoryTUM" in patch
+    native_runner = (SCRIPTS / "run_native_kitti.py").read_text()
+    assert "FAIL_TIMESTAMP_MATCH" in native_runner
+    assert "FAIL_ROW_COUNT" in native_runner
