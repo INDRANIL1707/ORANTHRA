@@ -88,3 +88,18 @@ The current umbrella review branch adds a reference-only RHWCC↔RDC organisatio
 - Schemas and regression tests are under `schemas/` and `tests/`; design/acceptance notes are docs 55–60.
 
 A calibration assessment or accepted calibration-use decision is not a command authorization, instrument attestation or proof of physical truth. The current v0.21 code/tests are submitted but not reproduced in this session. GitHub Actions runner-startup failures are tracked in [issue #24](https://github.com/INDRANIL1707/ORANTHRA/issues/24); recent jobs have failed before exposing executable steps or logs. Review the exact state in [PR #20](https://github.com/INDRANIL1707/ORANTHRA/pull/20). Keep hardware L0/L1/L2 locks open until calibrated P0 bench evidence supports numeric requirements and component selection.
+
+
+## ORANTHRA v0.24 — reality-driven HCI and OS intent runtime
+
+The OS-layer review now adds a reference intent/experience path on top of the v0.22 Sensorium ingress and command authority boundary. This is a user-space reference, not a bootable OS or production security boundary; the PR remains open and unmerged.
+
+- **Architecture:** [Reality-driven HCI and intent runtime](docs/62_REALITY_DRIVEN_HCI_AND_INTENT_RUNTIME_v0.24.md)
+- **Research and acceptance register:** [OS-layer research register](docs/63_OS_LAYER_RESEARCH_AND_ACCEPTANCE_REGISTER_v0.24.md)
+- **Implementation:** \`src/oranthra/intent_runtime.py\`
+- **Contracts:** \`schemas/os_intent_evidence_v1.schema.json\`, \`schemas/os_intent_hypothesis_v1.schema.json\`, \`schemas/os_intent_assessment_v1.schema.json\`, \`schemas/os_spatial_target_v1.schema.json\`, and \`schemas/os_experience_state_v1.schema.json\`
+- **Tests/example:** \`tests/test_intent_runtime.py\`, \`tests/test_os_contract_schemas.py\`, and \`examples/intent_runtime_minimal.py\`
+
+The interaction-facing model communicates, clarifies and previews; kernelized intelligence plans and proposes candidate operations. Both cross the OS semantic boundary. Evidence is role-, quality-, freshness-, uncertainty- and provenance-aware. Gaze is not automatically activation; neural evidence is not a command; competing target/action hypotheses require disambiguation; \`ready_for_authority\` is not permission. The experience state distinguishes intent, authority, dispatch, verification and unknown side-effect outcomes.
+
+**Local evidence:** 31 focused tests passed; compileall passed; the five new v1 JSON Schemas were validated locally against Draft 2020-12. The repository’s existing event/command schemas were also retrieved and checked for valid JSON. No hosted Actions run, real-device test, human-participant study, physical timing result, or product-safety qualification is claimed by this increment. Follow the research register for staged acceptance gates.
