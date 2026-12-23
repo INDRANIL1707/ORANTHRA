@@ -94,8 +94,8 @@ jobs:
           docker run --rm \
             -v "$KITTI_ROOT:/data/kitti:ro" \
             -v "$ORANTHRA_ARTIFACT_DIR/native_kitti:/results/native_kitti" \
-            "$image" \
-            "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_kitti.py --kitti-root /data/kitti --sequence 00 --output /results/native_kitti"
+            "$image" \\
+            bash -lc "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_kitti.py --kitti-root /data/kitti --sequence 00 --output /results/native_kitti"
           env PYTHONPATH="$ORANTHRA_REPO_ROOT/src" python3 "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/evaluate_native_kitti.py" \
             --native-output "$ORANTHRA_ARTIFACT_DIR/native_kitti" \
             --schema "$ORANTHRA_REPO_ROOT/schemas/trajectory_metrics_v1.schema.json" \
