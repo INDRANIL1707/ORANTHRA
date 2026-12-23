@@ -121,6 +121,16 @@ python -m pip install -e '.[openusd]'
 
 A native USD fixture/integration test is still an acceptance gate; current unit tests use a fake pxr stage and do not count as a real OpenUSD integration run. The optional SLAM adapters expect a versioned mapping emitted by a separately managed process/device bridge.
 
+### Reproducible trajectory evaluation
+
+The package also includes a trajectory evaluator for timestamp-matched translation/rotation ATE and RPE, with explicit NONE/SE3/SIM3 alignment and hashes for the input configuration and evaluation protocol. The deterministic synthetic smoke experiment is runnable with:
+
+```bash
+PYTHONPATH=src python examples/spatial_sdk_synthetic_experiment.py --output experiments/spatial_sdk_v0.23/trajectory_eval_synthetic_v1.json
+```
+
+The recorded synthetic SE3 and SIM3 cases recover their injected transforms to floating-point tolerance. These are evaluator tests, not SLAM accuracy results. SIM3 removes scale error and must not be presented as metric-scale accuracy. A pinned native dataset run remains a separate acceptance gate.
+
 ### Coordinate and safety contract
 
 Pose translation is expressed in metres. Quaternion order is x,y,z,w. Covariance order is [x,y,z,rotation_x,rotation_y,rotation_z], where rotation values are radians. Every pose states its world/body frames, timestamp uncertainty, calibration epoch, map identity, source event references, tracking state and scale status. Consumers must use an explicit calibrated frame transform before joining a SLAM pose with a scene frame. Metric scale must not be inferred from monocular output without external scale evidence.
