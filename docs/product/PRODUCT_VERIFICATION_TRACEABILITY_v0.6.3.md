@@ -36,3 +36,8 @@ python experiments/v0.6/run_verification_gate.py
 ```
 
 The script checks schema and metadata behavior. It does not run optical/electrical/neural/thermal/FPGA/EMC tests or claim that GitHub Actions executed. See `papers/v0.6/06_PRODUCT_VERIFICATION_AND_RELEASE_EVIDENCE_GATES.md` for the method and limitations.
+
+
+## P0 source linkage supplement
+
+The new `hardware/models/verification_evidence_importer.py` attaches canonical manifest/configuration hashes, procedure-linked raw data hashes, calibration and uncertainty references. Per-procedure instrument IDs are attached only when an explicit mapping connects a procedure to an instrument in the P0 run register. A linked rate-admission report stays a separate report digest. Test state and evidence class are never changed by import; the synthetic fixture must keep the gate OPEN.

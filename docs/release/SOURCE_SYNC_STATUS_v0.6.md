@@ -33,3 +33,11 @@ This stacked branch is a source-controlled review increment, not a mirror of eve
 - The baseline intentionally stays OPEN: ten proposed requirement groups, ten planned tests, zero closed for review, and no safety/production release authorization.
 - The local v0.6.3 distribution remains an archived v0.6.0 source tree plus the v0.6.3 supplement. It does not yet mirror every v0.6.2 remote source/older historical dependency/generated artifact. The GitHub shared branch is the canonical review source.
 - GitHub Actions hosted compute is deferred per owner direction because the included compute allowance is exhausted. This is not a product-code diagnosis or a claim that remote tests passed. Local validation and GitHub compute status remain separate.
+
+
+## v0.6.3 P0 evidence importer now synced
+
+- Added `hardware/models/verification_evidence_importer.py`, `tests/test_verification_evidence_importer.py`, synthetic fixture and `run_evidence_importer.py`.
+- Added `docs/product/EVIDENCE_IMPORTER_P0_TRACE_AND_RATE_SCREEN_v0.6.3.md` and `papers/v0.6/07_P0_TRACE_AND_RESOURCE_EVIDENCE_IMPORT.md`.
+- CI workflow now includes importer tests and fixture runner. Hosted Actions compute allowance is exhausted per owner direction; this push makes no CI-pass claim.
+- Importer is provenance-only and preserves test status/evidence class; instrument attribution requires explicit procedure-level mapping. The fixture is not measurement data.

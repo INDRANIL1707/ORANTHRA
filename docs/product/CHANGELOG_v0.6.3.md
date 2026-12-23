@@ -18,3 +18,12 @@
 ## Not claimed
 
 No requirement has been owner-approved by this increment. No P0 physical measurement, optical/thermal/BCI/EMC test, FPGA run, safety validation or human-subject study is included. The GitHub-hosted Actions compute allowance is exhausted per the project owner; Git pushes and PR updates continue, but hosted compute checks are deferred. Local Python/schema checks are reported separately.
+
+
+## P0 evidence importer follow-on
+
+- Added a provenance-only importer for linking the v0.6.2 P0 manifest and resource-rate report to acceptance-test IDs.
+- Added explicit procedure-to-instrument mapping; the run-level instrument register is not assigned to every measurand by default.
+- The adapter preserves `test_status` and `evidence_class`, reports incomplete metadata and never authorizes production/safety release.
+- Added synthetic fixture, runner, regression tests and methods-paper draft.
+- Hosted Actions compute checks remain deferred per owner direction; no remote CI result is claimed.
