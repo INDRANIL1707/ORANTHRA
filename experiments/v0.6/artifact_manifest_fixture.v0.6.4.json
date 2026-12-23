@@ -1,0 +1,17 @@
+{
+  "schema_version": "0.6.4",
+  "manifest_id": "OR-ART-SYNTHETIC-FIXTURE",
+  "root_ref": ".",
+  "artifacts": [
+    {
+      "artifact_id": "ART-SYNTHETIC-FIXTURE",
+      "relative_path": "artifacts/v0.6/fixture_evidence/fixture.txt",
+      "sha256": "9c94e6ef927e838f23caa5095de0cd516d5c300da85df85e60789fc318e3f15e",
+      "size_bytes": 164,
+      "media_type": "text/plain",
+      "evidence_class": "SYNTHETIC",
+      "description": "Synthetic byte-integrity fixture; not physical evidence."
+    }
+  ],
+  "note": "Fixture demonstrates byte-level integrity checking only."
+}
