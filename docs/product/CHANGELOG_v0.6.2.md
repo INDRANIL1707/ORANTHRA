@@ -26,3 +26,12 @@ GitHub Actions checks are deferred while the private-account included compute al
 - Added experiments/v0.6/p0_bench_measurement_plan.v0.6.2.json with P0-M00–P0-M09 as planned procedures, not executed results.
 - Added WP-0623–WP-0625 for instrument/reference approval, immutable trace-manifest implementation and P0 repeatability campaign.
 - No instrument is selected; no calibration is claimed; no physical data or safety certification is claimed.
+
+## Sustained-rate reference admission model
+
+- Added hardware/models/realtime_admission.py, a deterministic CPU reference screen that aggregates sustained native-unit resource demand and compares it with per-resource service envelopes after reserved headroom, fixed overhead and interference allowances.
+- Added tests/test_realtime_admission.py with 22 focused regression cases for rate aggregation, headroom, overload, evidence downgrade, missing resources, unit mismatch, finite-number validation and multi-resource separation.
+- Added hardware/docs/29_RESOURCE_RATE_ADMISSION_REFERENCE_MODEL_v0.6.2.md documenting the API, equations, result statuses and strict scope limits.
+- Extended document 27 with the implementation boundary and test-evidence declaration.
+- Appended WP-0626–WP-0628 for the reference screen, JSON-contract adapter and later burst/queue/precedence analysis.
+- Local focused tests: 22 passed on Python 3.13.5; Python 3.10 grammar parsing passed. GitHub Actions and the repository-wide suite were not run. No deadline/WCET/SoC/thermal/safety result is claimed.

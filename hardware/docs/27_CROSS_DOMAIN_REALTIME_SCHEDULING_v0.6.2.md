@@ -280,3 +280,17 @@ No P1/P2 numeric budget is frozen by this document. No processor, radio, optical
 ## 16. Evidence declaration
 
 This increment is a literature-grounded architecture/method proposal. Equations and proposed contracts are analytical design material. Scenario definitions are test plans only. No scheduler implementation, formal proof, RTL, FPGA run, SoC benchmark, Blender/Isaac/Unreal simulation, physical instrument trace, power/thermal characterization or human study is claimed.
+
+## 17. CPU reference implementation — sustained-rate screen only
+
+A deterministic reference module and focused tests now exist:
+
+- hardware/models/realtime_admission.py
+- tests/test_realtime_admission.py
+- hardware/docs/29_RESOURCE_RATE_ADMISSION_REFERENCE_MODEL_v0.6.2.md
+
+The model computes per-task native demand rate as quantity per release divided by the declared minimum inter-arrival time, then compares the sum to a per-resource service envelope after reserve, fixed overhead and interference allowances. Resource domains are assessed independently and unit mismatches or missing envelopes fail closed.
+
+Statuses distinguish measured/analytical-bound rate feasibility, assumption-conditioned feasibility, overload and resources that have not been modeled. Criticality and optionality remain in the report, but the model does not automatically shed, prioritize or schedule work.
+
+The focused local test suite contains 22 cases and passed in the authoring environment on Python 3.13.5; the files parse using Python 3.10 grammar. This is not repository-wide CI and does not establish SoC feasibility. In particular, the implementation does not model queueing, burst arrivals, precedence, per-task deadlines, WCET, heterogeneous accelerator interference, thermal dynamics or safety. No product resource capacity is selected by the synthetic test values.
