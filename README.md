@@ -74,27 +74,18 @@ The development path is therefore evidence-led: define system contracts, build a
 The repository separates the system vision from detailed working specifications, experiments and implementation records.
 
 **System and interaction architecture**
-- [System architecture and domain boundaries](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
-- [Neural and somatic reconstruction](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
-- [Optical and spatial perceptual systems](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
-- [Federated operating environment and connectivity](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
-- [Product ecosystem and system integration](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
+- [System architecture, interaction models and integration documents](https://github.com/INDRANIL1707/ORANTHRA/tree/350d11ad6709d79e78eadc0eac3783752431af78014cbd5fa0b16fdcf0300cb1/docs)
+- [Current software/runtime integration review](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
 
 **Hardware engineering**
-- [Optical engine research and specifications](hardware/HAA-0.2/docs/optical/OPT-01-optical-engine-architecture.md)
-- [Neural acquisition and BCI engineering](hardware/HAA-0.2/docs/neural/NEU-01-neural-acquisition-and-bci-engine.md)
-- [BCI inference and evaluation](hardware/HAA-0.2/docs/neural/BCI-02-closed-loop-inference-and-evaluation.md)
-- [Connectivity and synchronization](hardware/HAA-0.2/docs/connectivity/OCSF-01-connectivity-and-synchronization.md)
-- [Information-processing hardware architecture](hardware/HAA-0.2/docs/processor/IPP-01-information-processing-processor.md)
-- [Verification and experimental programme](hardware/HAA-0.2/docs/verification/verification-and-experiment-plan.md)
-- [Hardware architecture diagrams](hardware/HAA-0.2/diagrams/)
+- [Hardware research, specifications and diagrams](https://github.com/INDRANIL1707/ORANTHRA/tree/main/hardware)
+- [Hardware co-design review](https://github.com/INDRANIL1707/ORANTHRA/pull/22)
 
 **Research, datasets and papers**
-- [Research and dataset index](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
-- [Research paper and experiment programme](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
+- [Research papers, datasets and experiment programme](https://github.com/INDRANIL1707/ORANTHRA/tree/350d11ad6709d79e78eadc0eac3783752431af78014cbd5fa0b16fdcf0300cb1)
 - [Issues and research questions](https://github.com/INDRANIL1707/ORANTHRA/issues)
 
-The software/runtime integration and wider research index are being reviewed through the linked repository work. Hardware documents are working engineering specifications; their presence does not imply that the described physical systems have been fabricated or qualified.
+The linked software/runtime and research materials are under repository review. Hardware documents are working engineering specifications; their presence does not imply that the described physical systems have been fabricated or qualified.
 
 ## Collaboration
 
