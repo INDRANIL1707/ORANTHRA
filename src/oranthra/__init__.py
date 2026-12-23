@@ -32,3 +32,19 @@ __all__ = [
     "UpAxis",
     "VINSFusionAdapter",
 ]
+
+from .trajectory_eval import (
+    AlignmentMode,
+    PoseTrajectory,
+    TrajectoryMetrics,
+    TrajectorySample,
+    evaluate_trajectories,
+)
+
+__all__ += [
+    "AlignmentMode",
+    "PoseTrajectory",
+    "TrajectoryMetrics",
+    "TrajectorySample",
+    "evaluate_trajectories",
+]
