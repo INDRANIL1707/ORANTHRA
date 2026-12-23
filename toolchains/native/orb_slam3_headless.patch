@@ -1,0 +1,16 @@
+diff --git a/Examples/Stereo/stereo_kitti.cc b/Examples/Stereo/stereo_kitti.cc
+--- a/Examples/Stereo/stereo_kitti.cc
++++ b/Examples/Stereo/stereo_kitti.cc
+@@ -50,3 +50,4 @@
+     // Create SLAM system. It initializes all system threads and gets ready to process frames.
+-    ORB_SLAM3::System SLAM(argv[1],argv[2],ORB_SLAM3::System::STEREO,true);
++    // ORANTHRA validation patch: disable viewer for headless cloud execution.
++    ORB_SLAM3::System SLAM(argv[1],argv[2],ORB_SLAM3::System::STEREO,false);
+     float imageScale = SLAM.GetImageScale();
+@@ -153,5 +154,5 @@
+ 
+     // Save camera trajectory
+-    SLAM.SaveTrajectoryKITTI("CameraTrajectory.txt");
++    SLAM.SaveTrajectoryTUM("CameraTrajectory.txt"); // timestamped; missing tracks remain attributable
+ 
+     return 0;

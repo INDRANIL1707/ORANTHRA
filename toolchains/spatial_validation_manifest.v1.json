@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "milestone": "ORANTHRA v0.24 reproducible spatial validation node",
+  "created_utc": "2026-12-23",
+  "source_revisions": {
+    "oranthra_base_branch": "agentic/v0.23.0-spatial-sdk-openusd-slam-contracts",
+    "orb_slam3": {
+      "repository": "https://github.com/UZ-SLAMLab/ORB_SLAM3.git",
+      "commit": "4452a3c4ab75b1cde34e5505a36ec3f9edcdc4c4",
+      "license": "GPL-3.0-or-later",
+      "profile": "stereo-KITTI and optionally stereo-inertial-EuRoC"
+    },
+    "vins_fusion": {
+      "repository": "https://github.com/HKUST-Aerial-Robotics/VINS-Fusion.git",
+      "commit": "be55a937a57436548ddfb1bd324bc1e9a9e828e0",
+      "license": "GPL-3.0",
+      "profile": "stereo-KITTI"
+    },
+    "pangolin": {
+      "repository": "https://github.com/stevenlovegrove/Pangolin.git",
+      "commit": "dd801d244db3a8e27b7fe8020cd751404aa818fd",
+      "tag_reference": "v0.6",
+      "profile": "ORB-SLAM3 viewer dependency"
+    }
+  },
+  "environment": {
+    "native_container_base": "ros:noetic-ros-base-focal",
+    "base_tag_is_mutable": true,
+    "require_capture_image_digest": true,
+    "native_os": "Ubuntu 20.04 x86_64",
+    "ros": "ROS 1 Noetic",
+    "sdk_python_minimum": "3.10",
+    "note": "ROS Noetic uses system Python 3.8; run the ORANTHRA SDK/OpenUSD evaluator on the host notebook Python >=3.10. Native ROS/VINS execution remains in the container. Capture docker image digest and apt package inventory in every run."
+  },
+  "openusd": {
+    "python_distribution": "usd-core",
+    "install_policy": "Install in Python >=3.10 notebook/host environment; record exact resolved version and wheel metadata.",
+    "test_command": "python -m pytest -q tests/test_openusd_integration.py",
+    "required_result": "PASS, not skipped",
+    "fixture": "tests/fixtures/spatial_scene_minimal_v1.usda"
+  },
+  "shared_kitti_benchmark": {
+    "dataset_family": "KITTI Odometry benchmark",
+    "sequence": "00",
+    "required_layout": [
+      "dataset/sequences/00/image_0/",
+      "dataset/sequences/00/image_1/",
+      "dataset/sequences/00/times.txt",
+      "dataset/poses/00.txt"
+    ],
+    "ground_truth": "dataset/poses/00.txt",
+    "orb_settings": "Examples/Stereo/KITTI00-02.yaml",
+    "orb_executable": "Examples/Stereo/stereo_kitti",
+    "vins_settings": "config/kitti_odom/kitti_config00-02.yaml",
+    "vins_executable": "devel/lib/vins/kitti_odom_test",
+    "metric_scale": true,
+    "alignment_policy": "SE3 only for shared stereo metric-scale comparison; SIM3 results, if produced, must be reported separately and never labelled metric-scale accuracy.",
+    "strict_pose_count": false,
+    "note": "KITTI is user-provided due to dataset access/terms and size. Do not invent a dataset path or report a benchmark until raw images, timestamps, poses and checksums have been verified.",
+    "orb_output_format": "TUM timestamped pose: timestamp_seconds tx ty tz qx qy qz qw; the native headless patch switches SaveTrajectoryKITTI to SaveTrajectoryTUM.",
+    "vins_output_format": "One row-major 3x4 T_w_camera matrix per input frame from KITTIOdomTest.cpp; attach times.txt only if row count exactly matches.",
+    "orb_timestamp_tolerance_ns": 5000000,
+    "pose_association_policy": "ORB-SLAM3 timestamps must monotonically map to an input timestamp within 5 ms; VINS-Fusion output must have exactly one pose row per times.txt entry."
+  },
+  "outputs": {
+    "run_manifest": "artifacts/spatial_validation/run_manifest.json",
+    "preflight": "artifacts/spatial_validation/preflight.json",
+    "openusd": "artifacts/spatial_validation/openusd_result.json",
+    "native_build": "artifacts/spatial_validation/native_build_manifest.json",
+    "kitti_metrics": "artifacts/spatial_validation/kitti_metrics_v1.json",
+    "log_directory": "artifacts/spatial_validation/logs/",
+    "failure_policy": "Missing outputs, bad frame counts, timestamp mismatches, engine nonzero exit or invalid metrics are FAIL/BLOCKED; never claim PASS without validated artifacts."
+  }
+}

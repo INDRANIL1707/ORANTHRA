@@ -1,0 +1,111 @@
+name: ORANTHRA v0.24 self-hosted spatial validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_native_kitti:
+        description: "Build pinned native SLAM engines and run KITTI sequence 00 (requires dataset path on runner)"
+        required: true
+        type: boolean
+        default: false
+      kitti_root:
+        description: "Absolute path on the self-hosted runner to KITTI Odometry root (sequences/ and poses/)"
+        required: false
+        type: string
+      build_jobs:
+        description: "Maximum parallel native build jobs; set according to RAM available"
+        required: true
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orantha-spatial-validation-self-hosted-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    # Register an owner-controlled runner with these labels. This avoids GitHub-hosted
+    # compute minutes. Do not register a general-purpose personal machine as a runner.
+    runs-on: [self-hosted, linux, x64, orantha-spatial-validation]
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ORANTHRA_ARTIFACT_DIR: ${{ github.workspace }}/orantha-spatial-validation-artifacts
+      KITTI_ROOT: ${{ inputs.kitti_root }}
+      BUILD_JOBS: ${{ inputs.build_jobs }}
+    steps:
+      - name: Create artifact directories
+        shell: bash
+        run: mkdir -p "$ORANTHRA_ARTIFACT_DIR/logs"
+
+      - name: Download exact workflow ref as an archive (no git checkout dependency)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/oranthra-validation-source.zip"
+          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/zipball/$GITHUB_REF_NAME"
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$url" -o "$archive"
+          mkdir -p "$RUNNER_TEMP/oranthra-validation-source"
+          unzip -q "$archive" -d "$RUNNER_TEMP/oranthra-validation-source"
+          root="$(find "$RUNNER_TEMP/oranthra-validation-source" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$root"
+          echo "ORANTHRA_REPO_ROOT=$root" >> "$GITHUB_ENV"
+          echo "ARCHIVE_SHA256=$(sha256sum "$archive" | awk '{print $1}')" >> "$GITHUB_ENV"
+          printf 'Source archive SHA256: %s\nSource root: %s\n' "$(sha256sum "$archive" | awk '{print $1}')" "$root"
+
+      - name: Preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/preflight.py" \
+            --repo-root "$ORANTHRA_REPO_ROOT" \
+            --output "$ORANTHRA_ARTIFACT_DIR/preflight.json"
+
+      - name: Full SDK, OpenUSD, source-suite and wheel validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$ORANTHRA_REPO_ROOT"
+          export ORANTHRA_REPO_ROOT
+          bash scripts/spatial_validation/run_sdk_validation.sh
+
+      - name: Build pinned native toolchain and run KITTI 00
+        if: ${{ inputs.run_native_kitti }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KITTI_ROOT" || { echo "kitti_root input is required when run_native_kitti=true"; exit 11; }
+          test -d "$KITTI_ROOT/sequences/00" || { echo "KITTI sequence 00 not found under $KITTI_ROOT"; exit 12; }
+          command -v docker >/dev/null || { echo "Docker is required on the registered self-hosted runner"; exit 13; }
+          cd "$ORANTHRA_REPO_ROOT"
+          image="oranthra/spatial-validation:${{ github.run_id }}-${{ github.run_attempt }}"
+          docker build --pull --build-arg BUILD_JOBS="$BUILD_JOBS" \
+            -f toolchains/native/Dockerfile -t "$image" . \
+            2>&1 | tee "$ORANTHRA_ARTIFACT_DIR/logs/native-docker-build.log"
+          docker image inspect "$image" > "$ORANTHRA_ARTIFACT_DIR/native_docker_image.json"
+          docker image inspect ros:noetic-ros-base-focal > "$ORANTHRA_ARTIFACT_DIR/native_docker_base_image.json"
+          mkdir -p "$ORANTHRA_ARTIFACT_DIR/native_kitti"
+          docker run --rm \
+            -v "$KITTI_ROOT:/data/kitti:ro" \
+            -v "$ORANTHRA_ARTIFACT_DIR/native_kitti:/results/native_kitti" \
+            "$image" \\
+            bash -lc "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_kitti.py --kitti-root /data/kitti --sequence 00 --output /results/native_kitti"
+          env PYTHONPATH="$ORANTHRA_REPO_ROOT/src" python3 "$ORANTHRA_REPO_ROOT/scripts/spatial_validation/evaluate_native_kitti.py" \
+            --native-output "$ORANTHRA_ARTIFACT_DIR/native_kitti" \
+            --schema "$ORANTHRA_REPO_ROOT/schemas/trajectory_metrics_v1.schema.json" \
+            --output "$ORANTHRA_ARTIFACT_DIR/native_kitti/kitti_metrics_v1.json"
+
+      - name: Upload all evidence even after failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orantha-spatial-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ github.workspace }}/orantha-spatial-validation-artifacts/
+          if-no-files-found: warn
+          retention-days: 30

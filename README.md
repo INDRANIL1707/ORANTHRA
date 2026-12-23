@@ -142,3 +142,43 @@ A localization estimate is evidence, not a command or permission. Command approv
 The ORB-SLAM3 and VINS-Fusion upstreams state GPLv3 terms; these adapters define data contracts without copying upstream implementation code. Review the exact native dependency, linking/distribution strategy and notices before shipping a combined product. OpenUSD's current licence and third-party notices must also be checked for the selected release.
 
 This branch is stacked on the ORANTHRA v0.22 Sensorium review branch. It must not be merged independently onto main until the stack and repository-wide validation are reviewed. GitHub Actions are deferred while the repository's included compute allowance is exhausted; only explicitly recorded local results should be treated as test evidence.
+
+
+## Spatial SDK v0.24 — reproducible validation node
+
+The v0.24 branch adds the execution harness for the outstanding v0.23 validation gates. This branch is a draft review candidate; native builds, live OpenUSD and real-dataset metrics are **not marked passed** until an authorized cloud runner produces the expected evidence.
+
+- Research ledger: docs/research/REPRODUCIBLE_SPATIAL_VALIDATION_v0.24.md
+- Pinned toolchain manifest: toolchains/spatial_validation_manifest.v1.json
+- SDK/OpenUSD notebook (Python 3.10+): notebooks/ORANTHRA_SDK_OpenUSD_Validation_v0.24.ipynb
+- Native SLAM/KITTI notebook (Docker-capable Linux VM): notebooks/ORANTHRA_Native_SLAM_KITTI_Benchmark_v0.24.ipynb
+- Self-hosted runner workflow: .github/workflows/spatial-validation-self-hosted.yml
+- Self-hosted runner setup: docs/CI_SELF_HOSTED_SPATIAL_VALIDATION_SETUP_v0.24.md
+- Overall supermaster prompt: prompts/SUPERMASTER_ORANTHRA_SPATIAL_VALIDATION_v0.24.md
+- Cloud native SLAM agent prompt: prompts/CLOUD_NATIVE_SLAM_AGENT_v0.24.md
+- Notebook validation agent prompt: prompts/NOTEBOOK_VALIDATION_AGENT_v0.24.md
+
+### SDK and live OpenUSD acceptance
+
+In a Python 3.10+ environment with internet access, run:
+
+    bash scripts/spatial_validation/run_sdk_validation.sh
+
+This performs source compilation, full repository tests, strict real-pxr verification of the committed USD fixture, the synthetic evaluator experiment, wheel build, isolated-wheel installation and wheel tests. The live OpenUSD verifier must produce PASS; absence of pxr or a skipped pytest is not acceptance.
+
+### Native engine and KITTI acceptance
+
+On an owner-controlled x86_64 Linux host with Docker, sufficient RAM/disk and user-provided KITTI Odometry data, run:
+
+    KITTI_ROOT=/absolute/path/to/kitti
+    ORANTHRA_ARTIFACT_DIR=/absolute/path/to/artifacts/spatial_validation
+    BUILD_JOBS=4 KITTI_SEQUENCE=00
+    bash scripts/spatial_validation/run_native_kitti.sh
+
+The runner pins ORB-SLAM3, VINS-Fusion and Pangolin commits. ORB-SLAM3 is exported with timestamped TUM poses so unlocalized frame omissions cannot silently shift pose indices; VINS-Fusion must emit exactly one pose row for every KITTI timestamp. The evaluator reports translation ATE/RPE in metres and rotation errors in radians with explicit SE3 alignment. Native compile is not a dataset run, synthetic accuracy is not a SLAM benchmark, and sequence 00 is stereo-only—not visual-inertial validation.
+
+GitHub-hosted Actions may remain unavailable while the owner’s compute allowance is exhausted. The workflow therefore targets a dedicated owner-controlled self-hosted runner labelled orantha-spatial-validation. It is manual-only and does not require GitHub-hosted runner minutes. Never place datasets, tokens, native binaries or expanded vocabulary files in the source repository.
+
+### Evidence vocabulary
+
+Every acceptance gate must be classified as PASS, FAIL, BLOCKED or NOT RUN. Retain the source commit, upstream commits, container image identity, commands, exit codes, dataset/config hashes, raw trajectory hashes, logs and artifact bundle checksum. No cloud/native result is assumed by the existence of these scripts or notebooks.
