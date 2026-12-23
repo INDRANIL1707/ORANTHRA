@@ -191,12 +191,13 @@ class SceneSnapshot:
         if len(by_path) != len(self.nodes):
             raise ValueError("scene node paths must be unique")
         for node in self.nodes:
-            if node.parent_path in (None, "/"):
-                continue  # '/' is the implicit scene root in OpenUSD stages.
-            if node.parent_path not in by_path:
-                raise ValueError(f"missing parent node {node.parent_path!r} for {node.path!r}")
-            if not node.path.startswith(node.parent_path.rstrip("/") + "/"):
-                raise ValueError("parent_path must be an ancestor of path")
+            if node.path == "/":
+                continue
+            expected_parent = node.path.rsplit("/", 1)[0] or "/"
+            if node.parent_path != expected_parent:
+                raise ValueError("parent_path must be the direct parent of path")
+            if expected_parent != "/" and expected_parent not in by_path:
+                raise ValueError(f"missing parent node {expected_parent!r} for {node.path!r}")
 
     def to_dict(self) -> dict[str, Any]:
         return {
