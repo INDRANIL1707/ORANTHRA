@@ -162,6 +162,8 @@ def test_toolchain_pins_are_explicit_and_datasets_are_not_downloaded_implicitly(
     patch = (ROOT / "toolchains/native/orb_slam3_headless.patch").read_text()
     assert "System::STEREO,false" in patch
     assert "SaveTrajectoryTUM" in patch
+    kitti_shell = (SCRIPTS / "run_native_kitti.sh").read_text()
+    assert 'bash -lc "source /opt/ros/noetic/setup.bash' in kitti_shell
     native_runner = (SCRIPTS / "run_native_kitti.py").read_text()
     assert "FAIL_TIMESTAMP_MATCH" in native_runner
     assert "FAIL_ROW_COUNT" in native_runner
