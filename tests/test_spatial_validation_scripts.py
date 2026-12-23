@@ -67,6 +67,22 @@ def test_kitti_dataset_validator_fails_on_timestamp_pose_count_mismatch(tmp_path
     assert any("ground-truth pose rows" in message for message in report["errors"])
 
 
+def test_kitti_dataset_validator_rejects_noncontiguous_frames_even_when_counts_match(tmp_path: Path) -> None:
+    root = write_fake_kitti(tmp_path / "kitti")
+    image = root / "sequences" / "00" / "image_0" / "000001.png"
+    image.rename(image.with_name("000009.png"))
+    report_path = tmp_path / "report.json"
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPTS / "verify_kitti_dataset.py"),
+         "--kitti-root", str(root), "--sequence", "00", "--output", str(report_path)],
+        capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode != 0
+    report = json.loads(report_path.read_text())
+    assert report["status"] == "FAIL"
+    assert any("contiguous six-digit KITTI indices" in message for message in report["errors"])
+
+
 def test_native_evaluator_rotation_and_translation_parser() -> None:
     module = load_script("evaluate_native_kitti.py")
     pose = [1, 0, 0, 1.5, 0, 1, 0, -2.0, 0, 0, 1, 3.25]
