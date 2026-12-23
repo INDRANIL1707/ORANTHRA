@@ -72,9 +72,13 @@ catkin_make -DCMAKE_BUILD_TYPE=Release -j"$JOBS"
 VINS_BINARY="$CATKIN_WS/devel/lib/vins/kitti_odom_test"
 if [[ ! -x "$VINS_BINARY" ]]; then VINS_BINARY="$(find "$CATKIN_WS/devel" -type f -name kitti_odom_test -perm -111 -print -quit)"; fi
 [[ -n "$VINS_BINARY" && -x "$VINS_BINARY" ]] || { echo "ERROR: VINS-Fusion kitti_odom_test executable missing after build" >&2; exit 25; }
-echo "[BUILT] VINS binary $VINS_BINARY"
+VINS_NODE_BINARY="$CATKIN_WS/devel/lib/vins/vins_node"
+if [[ ! -x "$VINS_NODE_BINARY" ]]; then VINS_NODE_BINARY="$(find "$CATKIN_WS/devel" -type f -name vins_node -perm -111 -print -quit)"; fi
+[[ -n "$VINS_NODE_BINARY" && -x "$VINS_NODE_BINARY" ]] || { echo "ERROR: VINS-Fusion vins_node executable missing after build" >&2; exit 27; }
+echo "[BUILT] VINS KITTI binary $VINS_BINARY"
+echo "[BUILT] VINS ROS node binary $VINS_NODE_BINARY"
 
-export ROOT SRC LOG BUILD JOBS CATKIN_WS SHA_ORB SHA_VINS SHA_PANGO PATCH_SHA ORB_BINARY ORB_EUROC_BINARY VINS_BINARY
+export ROOT SRC LOG BUILD JOBS CATKIN_WS SHA_ORB SHA_VINS SHA_PANGO PATCH_SHA ORB_BINARY ORB_EUROC_BINARY VINS_BINARY VINS_NODE_BINARY
 python3 - <<'PY'
 import json, os, platform, subprocess
 from datetime import datetime, timezone
@@ -92,7 +96,7 @@ data={
   "host":{"platform":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),"cmake":output(["cmake","--version"]).splitlines()[0],"compiler":output(["g++","--version"]).splitlines()[0],"docker_image_id":os.environ.get("ORANTHRA_IMAGE_ID","not supplied at build stage")},
   "source_revisions":{"orb_slam3":os.environ["SHA_ORB"],"vins_fusion":os.environ["SHA_VINS"],"pangolin":os.environ["SHA_PANGO"]},
   "local_patch":{"path":"toolchains/native/orb_slam3_headless.patch","sha256":os.environ["PATCH_SHA"],"purpose":"disable Pangolin viewer for a headless stereo_kitti run"},
-  "build":{"jobs":int(os.environ["JOBS"]),"orb_binary":os.environ["ORB_BINARY"],"orb_euroc_binary":os.environ["ORB_EUROC_BINARY"],"vins_binary":os.environ["VINS_BINARY"],"dpkg_inventory_sha256":dpkg[0] if dpkg else None},
+  "build":{"jobs":int(os.environ["JOBS"]),"orb_binary":os.environ["ORB_BINARY"],"orb_euroc_binary":os.environ["ORB_EUROC_BINARY"],"vins_binary":os.environ["VINS_BINARY"],"vins_node_binary":os.environ["VINS_NODE_BINARY"],"dpkg_inventory_sha256":dpkg[0] if dpkg else None},
   "limitations":["A successful compile is not a successful dataset run.","No dataset is bundled or automatically downloaded.","No trajectory accuracy is asserted by this build manifest."]
 }
 os.makedirs(root,exist_ok=True)
