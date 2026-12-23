@@ -38,7 +38,13 @@ def test_validation_notebook_is_valid_json_and_python_cells_parse(path: Path) ->
 def test_notebooks_keep_native_and_sdk_compute_environments_separate() -> None:
     sdk = NOTEBOOKS[0].read_text(encoding="utf-8")
     native = NOTEBOOKS[1].read_text(encoding="utf-8")
+    native_nb = json.loads(native)
+    native_code = "\\n".join("".join(cell.get("source", [])) for cell in native_nb["cells"] if cell["cell_type"] == "code")
+    assert '"bash", "-lc"' in native_code
     euroc = NOTEBOOKS[2].read_text(encoding="utf-8")
+    euroc_nb = json.loads(euroc)
+    euroc_code = "\\n".join("".join(cell.get("source", [])) for cell in euroc_nb["cells"] if cell["cell_type"] == "code")
+    assert '"bash", "-lc"' in euroc_code
     assert "verify_openusd.py" in sdk
     assert "run_sdk_validation.sh" in sdk
     assert "docker" in native.lower()
