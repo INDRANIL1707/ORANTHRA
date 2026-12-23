@@ -2,15 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oranthra:kei:intelligence-kernel:v1",
   "title": "ORANTHRA KEI Intelligence Kernel Definition v1",
-  "description": "Logical kernel contract. It does not grant authority or prove runtime safety.",
+  "description": "Typed bounded computation contract. It cannot grant permission or directly execute external effects.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "kernel_id",
     "version",
     "kind",
-    "input_contract",
-    "output_contract",
+    "input_ports",
+    "output_ports",
     "state_model",
     "effect_class",
     "evidence_policy",
@@ -18,7 +18,8 @@
     "resource_profile",
     "privacy_policy",
     "failure_policy",
-    "implementation"
+    "implementation",
+    "privacy_ceiling"
   ],
   "properties": {
     "kernel_id": {
@@ -40,14 +41,113 @@
         "ADAPTATION"
       ]
     },
-    "description": {
-      "type": "string"
+    "input_ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "semantic_type",
+          "unit",
+          "time_domain",
+          "privacy_class",
+          "coordinate_frame",
+          "evidence_required"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantic_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "privacy_class": {
+            "enum": [
+              "PUBLIC",
+              "PERSONAL",
+              "SENSITIVE",
+              "BIOMETRIC",
+              "SAFETY_CRITICAL"
+            ]
+          },
+          "coordinate_frame": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_required": {
+            "type": "boolean"
+          }
+        }
+      }
     },
-    "input_contract": {
-      "$ref": "#/$defs/dataContract"
-    },
-    "output_contract": {
-      "$ref": "#/$defs/dataContract"
+    "output_ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "semantic_type",
+          "unit",
+          "time_domain",
+          "privacy_class",
+          "coordinate_frame",
+          "evidence_required"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantic_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "privacy_class": {
+            "enum": [
+              "PUBLIC",
+              "PERSONAL",
+              "SENSITIVE",
+              "BIOMETRIC",
+              "SAFETY_CRITICAL"
+            ]
+          },
+          "coordinate_frame": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_required": {
+            "type": "boolean"
+          }
+        }
+      }
     },
     "state_model": {
       "type": "object",
@@ -71,14 +171,16 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "write_set": {
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "commit_mode": {
@@ -87,15 +189,6 @@
             "PROPOSE_DELTA",
             "APPEND_ONLY",
             "VERSIONED_CAS"
-          ]
-        },
-        "merge_policy": {
-          "enum": [
-            "NONE",
-            "COMMUTATIVE",
-            "APPEND_ONLY",
-            "EXPLICIT_MERGE_FUNCTION",
-            "CONFLICT_ON_STALE_VERSION"
           ]
         }
       }
@@ -193,16 +286,45 @@
             "REQUIRE_CLARIFICATION"
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "deadline_class": {
+                "enum": [
+                  "HARD",
+                  "FIRM"
+                ]
+              }
+            },
+            "required": [
+              "deadline_class"
+            ]
+          },
+          "then": {
+            "required": [
+              "deadline_ns"
+            ],
+            "properties": {
+              "deadline_ns": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
     },
     "resource_profile": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "cpu_estimate_us",
-        "memory_estimate_bytes",
-        "network_estimate_bytes",
-        "evidence_class"
+        "memory_bytes",
+        "network_bytes",
+        "evidence_class",
+        "operating_corner"
       ],
       "properties": {
         "cpu_estimate_us": {
@@ -233,11 +355,11 @@
           ],
           "minimum": 0
         },
-        "memory_estimate_bytes": {
+        "memory_bytes": {
           "type": "integer",
           "minimum": 0
         },
-        "network_estimate_bytes": {
+        "network_bytes": {
           "type": "integer",
           "minimum": 0
         },
@@ -252,7 +374,8 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "placement_constraints": {
@@ -278,6 +401,10 @@
             "ASSUMED",
             "UNKNOWN"
           ]
+        },
+        "operating_corner": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -333,7 +460,8 @@
         "on_timeout",
         "on_missing_dependency",
         "cancellation_supported",
-        "idempotent"
+        "idempotent",
+        "retry_limit"
       ],
       "properties": {
         "on_invalid_input": {
@@ -417,81 +545,113 @@
         }
       }
     },
-    "capability_requirements": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string"
-      }
+    "declassification_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
-    "required_calibration_kinds": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string"
-      }
+    "cancellation_supported": {
+      "type": "boolean"
     },
-    "review_state": {
+    "idempotent": {
+      "type": "boolean"
+    },
+    "privacy_ceiling": {
       "enum": [
-        "PROPOSED",
-        "REVIEWED",
-        "QUALIFIED",
-        "DEPRECATED"
+        "PUBLIC",
+        "PERSONAL",
+        "SENSITIVE",
+        "BIOMETRIC",
+        "SAFETY_CRITICAL"
       ]
     }
   },
-  "$defs": {
-    "dataContract": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_ref",
-        "semantic_type",
-        "unit",
-        "time_domain",
-        "provenance_fields"
-      ],
-      "properties": {
-        "schema_ref": {
-          "type": "string",
-          "minLength": 1
-        },
-        "semantic_type": {
-          "type": "string",
-          "minLength": 1
-        },
-        "unit": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "coordinate_frame": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "time_domain": {
-          "type": "string",
-          "minLength": 1
-        },
-        "provenance_fields": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "type": "string"
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "effect_class": {
+            "const": "PURE"
           }
         },
-        "max_payload_bytes": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 0
+        "required": [
+          "effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state_model": {
+            "properties": {
+              "write_set": {
+                "maxItems": 0
+              },
+              "commit_mode": {
+                "const": "NONE"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "effect_class": {
+            "const": "PROPOSE_STATE_DELTA"
+          }
+        },
+        "required": [
+          "effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state_model": {
+            "properties": {
+              "write_set": {
+                "minItems": 1
+              },
+              "commit_mode": {
+                "enum": [
+                  "PROPOSE_DELTA",
+                  "APPEND_ONLY",
+                  "VERSIONED_CAS"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "effect_class": {
+            "enum": [
+              "PROPOSE_INTENT",
+              "REQUEST_AUTHORIZATION"
+            ]
+          }
+        },
+        "required": [
+          "effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state_model": {
+            "properties": {
+              "write_set": {
+                "maxItems": 0
+              },
+              "commit_mode": {
+                "const": "NONE"
+              }
+            }
+          }
         }
       }
     }
-  }
+  ]
 }
