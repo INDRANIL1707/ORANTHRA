@@ -244,6 +244,8 @@ def main() -> int:
                         raise RuntimeError("VINS node or trajectory recorder exited before bag playback; see logs")
                     if not wait_for_topic("/cam0/image_raw","vins_estimator",env,out/"logs",timeout_s=90):
                         raise RuntimeError("VINS did not subscribe to /cam0/image_raw")
+                    if not wait_for_topic("/vins_estimator/odometry","oranthra_vins_trajectory_recorder",env,out/"logs",timeout_s=90):
+                        raise RuntimeError("trajectory recorder did not subscribe to VINS odometry")
                     play=run_logged(
                         "rosbag_play_euroc",
                         ["bash","-lc","source /opt/ros/noetic/setup.bash && exec rosbag play --rate "+str(args.playback_rate)+" "+shlex.quote(str(bag))],
@@ -263,7 +265,7 @@ def main() -> int:
                         capture=json.loads(recorder_status.read_text(encoding="utf-8"))
                         captured_rows=numeric_rows(recorder,8)
                         stamps_match=pose_timestamp_match(captured_rows,camera_times,args.timestamp_tolerance_ns)
-                        status="PASS" if play["exit_code"]==0 and recorder_rc in (0,-2) and capture.get("status")=="PASS" and stamps_match["status"]=="PASS" else "FAIL"
+                        status="PASS" if play["exit_code"]==0 and recorder_rc in (0,-2) and vins_rc in (0,-2) and capture.get("status")=="PASS" and stamps_match["status"]=="PASS" else "FAIL"
                         results["vins_fusion"]={
                             "status":status,
                             "trajectory_path":str(recorder.relative_to(out)),
