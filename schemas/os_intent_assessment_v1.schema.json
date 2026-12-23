@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_intent_assessment_v1.schema.json",
+  "title": "ORANTHRA OS Intent Assessment v1",
+  "description": "The deterministic OS-layer result of role-, freshness-, uncertainty- and conflict-aware evidence assessment. READY_FOR_AUTHORITY is not permission to execute.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "candidate_id", "assessment_status", "action", "target_id", "supporting_event_ids", "supporting_evidence_ids", "supporting_channels", "reason_codes", "event_interval_ns"],
+  "properties": {
+    "schema_version": {"const": "os.intent-assessment.v1"},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "assessment_status": {"enum": ["ready_for_authority", "needs_disambiguation", "incomplete", "abstain"]},
+    "action": {"type": ["string", "null"], "minLength": 1},
+    "target_id": {"type": ["string", "null"], "minLength": 1},
+    "supporting_event_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "supporting_evidence_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "supporting_channels": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "reason_codes": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "event_interval_ns": {"oneOf": [{"type": "null"}, {"type": "array", "prefixItems": [{"type": "integer", "minimum": 0}, {"type": "integer", "minimum": 0}], "minItems": 2, "maxItems": 2}]}
+  },
+  "allOf": [
+    {"if": {"properties": {"assessment_status": {"const": "ready_for_authority"}}, "required": ["assessment_status"]}, "then": {"properties": {"action": {"type": "string", "minLength": 1}, "reason_codes": {"contains": {"const": "authority_gate_required"}}}}
+  ]
+}

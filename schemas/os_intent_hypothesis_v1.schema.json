@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_intent_hypothesis_v1.schema.json",
+  "title": "ORANTHRA OS Intent Hypothesis v1",
+  "description": "A semantic proposal emitted by an interaction-facing model or kernelized intelligence. It requests OS assessment and never carries execution authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "intent_id", "candidate_id", "goal", "action", "target_ref", "parameters", "evidence_refs", "producer", "created_at_ns", "expires_at_ns", "risk", "status", "reason_codes"],
+  "properties": {
+    "schema_version": {"const": "os.intent-hypothesis.v1"},
+    "intent_id": {"type": "string", "minLength": 1},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "parent_intent_id": {"type": ["string", "null"], "minLength": 1},
+    "goal": {"type": "string", "minLength": 1, "description": "Human-meaningful task objective, not an executable script."},
+    "action": {"type": ["string", "null"], "minLength": 1, "description": "Typed operation label understood by a declared provider/capability contract."},
+    "target_ref": {"type": ["string", "null"], "minLength": 1, "description": "Stable semantic target identity; not a raw pixel coordinate."},
+    "parameters": {"type": "object", "description": "Validated, provider-neutral operation parameters."},
+    "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "producer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["layer", "component_id", "version", "run_id"],
+      "properties": {
+        "layer": {"enum": ["interaction_model", "kernelized_intelligence", "os_adapter"]},
+        "component_id": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "run_id": {"type": "string", "minLength": 1}
+      }
+    },
+    "created_at_ns": {"type": "integer", "minimum": 0},
+    "expires_at_ns": {"type": "integer", "minimum": 1},
+    "risk": {"enum": ["low", "medium", "high", "irreversible", "unclassified"]},
+    "status": {"enum": ["proposed", "needs_disambiguation", "abstained", "expired"]},
+    "reason_codes": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "proposed"}}, "required": ["status"]}, "then": {"properties": {"action": {"type": "string", "minLength": 1}}}},
+    {"properties": {"expires_at_ns": {"exclusiveMinimum": 0}, "created_at_ns": {"maximum": 9007199254740991}}
+  ]
+}

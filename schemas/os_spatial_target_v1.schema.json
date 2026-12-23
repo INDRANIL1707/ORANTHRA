@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_spatial_target_v1.schema.json",
+  "title": "ORANTHRA OS Spatial Target Reference v1",
+  "description": "A semantic target identity with optional qualified spatial binding. This is an OS reference, not a scene-graph or rendering SDK payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "target_id", "kind", "semantic_label", "anchor_ref", "frame_binding", "affordances", "source_event_refs", "privacy", "lifecycle", "expires_at_ns"],
+  "properties": {
+    "schema_version": {"const": "os.spatial-target.v1"},
+    "target_id": {"type": "string", "minLength": 1},
+    "kind": {"enum": ["physical_object", "virtual_object", "spatial_region", "interaction_surface", "affordance", "environmental_feature"]},
+    "semantic_label": {"type": "string", "minLength": 1},
+    "anchor_ref": {"type": ["string", "null"], "minLength": 1, "description": "Stable external anchor/entity reference; never assume identity from coordinates alone."},
+    "frame_binding": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["frame_id", "calibration_epoch", "observed_at_ns", "timestamp_uncertainty_ns", "position_m", "orientation_xyzw", "position_uncertainty_m", "orientation_uncertainty_rad"],
+          "properties": {
+            "frame_id": {"type": "string", "minLength": 1},
+            "calibration_epoch": {"type": "string", "minLength": 1},
+            "observed_at_ns": {"type": "integer", "minimum": 0},
+            "timestamp_uncertainty_ns": {"type": "integer", "minimum": 0},
+            "position_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "orientation_xyzw": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "Quaternion order is x,y,z,w; normalization is a runtime invariant."},
+            "position_uncertainty_m": {"type": "number", "minimum": 0},
+            "orientation_uncertainty_rad": {"type": "number", "minimum": 0}
+          }
+        }
+      ]
+    },
+    "affordances": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "source_event_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true},
+    "privacy": {"enum": ["public", "personal", "sensitive", "biometric", "safety_critical"]},
+    "lifecycle": {"enum": ["tracked", "degraded", "occluded", "lost", "unresolved"]},
+    "expires_at_ns": {"type": ["integer", "null"], "minimum": 0}
+  },
+  "allOf": [
+    {"if": {"properties": {"lifecycle": {"const": "tracked"}}, "required": ["lifecycle"]}, "then": {"properties": {"frame_binding": {"type": "object"}}}}
+  ]
+}

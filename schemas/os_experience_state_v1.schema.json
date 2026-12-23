@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/os_experience_state_v1.schema.json",
+  "title": "ORANTHRA OS Interaction Experience State v1",
+  "description": "Versioned state for clear, interruption-safe, accessible interaction feedback. UI presentation is a projection of state; it is not a source of execution authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "state", "previous_state", "state_version", "intent_id", "target_id", "updated_at_ns", "reason", "evidence_ref"],
+  "properties": {
+    "schema_version": {"const": "os.experience-state.v1"},
+    "state": {"enum": ["idle", "attention_candidate", "intent_candidate", "clarification_required", "previewed", "awaiting_authority", "executing", "verifying", "completed", "failed", "unknown", "cancelled"]},
+    "previous_state": {"enum": ["idle", "attention_candidate", "intent_candidate", "clarification_required", "previewed", "awaiting_authority", "executing", "verifying", "completed", "failed", "unknown", "cancelled"]},
+    "state_version": {"type": "integer", "minimum": 1},
+    "intent_id": {"type": ["string", "null"], "minLength": 1},
+    "target_id": {"type": ["string", "null"], "minLength": 1},
+    "updated_at_ns": {"type": "integer", "minimum": 0},
+    "reason": {"type": "string", "minLength": 1},
+    "evidence_ref": {"type": ["string", "null"], "minLength": 1},
+    "presentation_mode": {"type": ["string", "null"], "enum": ["world_locked", "body_relative", "head_relative", "windowed", "audio_only", "haptic", "conventional", null]},
+    "user_notice": {"type": ["string", "null"]},
+    "cancel_available": {"type": "boolean"},
+    "undo_available": {"type": ["boolean", "null"], "description": "Null means the action-specific reversal policy has not been evaluated; never infer undoability from state alone."}
+  },
+  "allOf": [
+    {"if": {"properties": {"state": {"const": "completed"}}, "required": ["state"]}, "then": {"properties": {"evidence_ref": {"type": "string", "minLength": 1}}}},
+    {"if": {"properties": {"state": {"const": "unknown"}}, "required": ["state"]}, "then": {"properties": {"reason": {"minLength": 1}}}}
+  ]
+}
