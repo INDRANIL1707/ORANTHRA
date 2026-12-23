@@ -163,6 +163,8 @@ def test_toolchain_pins_are_explicit_and_datasets_are_not_downloaded_implicitly(
     assert "System::STEREO,false" in patch
     assert "SaveTrajectoryTUM" in patch
     kitti_shell = (SCRIPTS / "run_native_kitti.sh").read_text()
+    assert "bash -lc" in kitti_shell
+    assert "source /opt/ros/noetic/setup.bash" in kitti_shell
     assert 'bash -lc "source /opt/ros/noetic/setup.bash' in kitti_shell
     native_runner = (SCRIPTS / "run_native_kitti.py").read_text()
     assert "FAIL_TIMESTAMP_MATCH" in native_runner
