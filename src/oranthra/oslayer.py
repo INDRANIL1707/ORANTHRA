@@ -284,7 +284,7 @@ class ORANTHRAOSLayer:
             parameters=parameters or {},
             confidence=confidence,
             requires_confirmation=False,
-            requested_latency_ms=requested_latency_ms or self.config.default_latency_budget_ms,
+            requested_latency_ms=requested_latency_ms if requested_latency_ms is not None else self.config.default_latency_budget_ms,
         )
         self._intents.append(intent)
         return intent
