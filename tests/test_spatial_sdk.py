@@ -223,7 +223,7 @@ def test_openusd_adapter_refuses_partial_snapshot_when_node_limit_exceeded(monke
 def test_schema_files_are_valid_json_and_define_v1_contracts() -> None:
     schemas = Path(__file__).parents[1] / "schemas"
     packaged_schemas = Path(__file__).parents[1] / "src" / "oranthra" / "schemas"
-    for name in ("spatial_scene_snapshot_v1.schema.json", "localization_estimate_v1.schema.json"):
+    for name in ("spatial_scene_snapshot_v1.schema.json", "localization_estimate_v1.schema.json", "trajectory_metrics_v1.schema.json"):
         schema = json.loads((schemas / name).read_text())
         assert schema["$schema"].endswith("2020-12/schema")
         assert schema["properties"]["schema_version"]["const"] == "1.0"
