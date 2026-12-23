@@ -122,7 +122,11 @@ def main() -> int:
         if len(cam0_ts)!=len(cam1_ts): errors.append("stereo camera frame counts differ")
         min_skew=max_skew=0
         if cam0_ts and cam1_ts:
-            skews=[min(abs(t-other) for other in cam1_ts) for t in cam0_ts]
+            skews=[]
+            for stamp in cam0_ts:
+                index=bisect.bisect_left(cam1_ts,stamp)
+                candidates=cam1_ts[max(0,index-1):min(len(cam1_ts),index+1)]
+                skews.append(min(abs(stamp-other) for other in candidates))
             min_skew=min(skews)
             max_skew=max(skews)
             if max_skew>args.stereo_tolerance_ns:
