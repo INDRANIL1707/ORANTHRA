@@ -96,7 +96,7 @@ The spatial SDK increment adds a provider-neutral scene and localization contrac
 
 ### Included
 
-- **Scene snapshots:** bounded scene nodes with unique paths, parent validation, transform convention, stage up-axis, metres-per-unit, capture time, uncertainty, source reference and optional allowlisted attributes.
+- **Scene snapshots:** bounded scene nodes with unique paths and strict direct-parent validation, transform convention, stage up-axis, metres-per-unit, capture time, uncertainty, source reference and optional allowlisted attributes. `SceneSnapshot.world_transform(path)` composes the captured local-to-parent chain.
 - **OpenUSD adapter:** optional pxr traversal via Usd.Stage.Traverse() and UsdGeom.Xformable. USD-native transforms are normalized to the SDK's documented column-vector, local-to-parent convention; native axis and unit metadata are preserved.
 - **LocalizationEstimate:** pose, frame IDs, timestamp uncertainty, calibration epoch, map ID, event provenance, tracking state and explicit scale status.
 - **Separate provider adapters:** ORBSLAM3Adapter and VINSFusionAdapter normalize external bridge output into the same contract. They do not build, launch, embed or benchmark either native SLAM system.
