@@ -57,7 +57,10 @@ cmake -S "$SRC/ORB_SLAM3" -B "$BUILD/orb_slam3" -DCMAKE_BUILD_TYPE=Release -DCMA
 cmake --build "$BUILD/orb_slam3" --parallel "$JOBS"
 ORB_BINARY="$(find "$SRC/ORB_SLAM3" "$BUILD/orb_slam3" -type f -name stereo_kitti -perm -111 -print -quit)"
 [[ -n "$ORB_BINARY" && -x "$ORB_BINARY" ]] || { echo "ERROR: stereo_kitti executable missing after build" >&2; exit 23; }
+ORB_EUROC_BINARY="$(find "$SRC/ORB_SLAM3" "$BUILD/orb_slam3" -type f -name stereo_inertial_euroc -perm -111 -print -quit)"
+[[ -n "$ORB_EUROC_BINARY" && -x "$ORB_EUROC_BINARY" ]] || { echo "ERROR: stereo_inertial_euroc executable missing after build" >&2; exit 26; }
 echo "[BUILT] ORB binary $ORB_BINARY"
+echo "[BUILT] ORB EuRoC stereo-inertial binary $ORB_EUROC_BINARY"
 
 echo "[BUILD] VINS-Fusion $SHA_VINS"
 VINS_LINK="$CATKIN_WS/src/VINS-Fusion"
@@ -71,7 +74,7 @@ if [[ ! -x "$VINS_BINARY" ]]; then VINS_BINARY="$(find "$CATKIN_WS/devel" -type 
 [[ -n "$VINS_BINARY" && -x "$VINS_BINARY" ]] || { echo "ERROR: VINS-Fusion kitti_odom_test executable missing after build" >&2; exit 25; }
 echo "[BUILT] VINS binary $VINS_BINARY"
 
-export ROOT SRC LOG BUILD JOBS CATKIN_WS SHA_ORB SHA_VINS SHA_PANGO PATCH_SHA ORB_BINARY VINS_BINARY
+export ROOT SRC LOG BUILD JOBS CATKIN_WS SHA_ORB SHA_VINS SHA_PANGO PATCH_SHA ORB_BINARY ORB_EUROC_BINARY VINS_BINARY
 python3 - <<'PY'
 import json, os, platform, subprocess
 from datetime import datetime, timezone
@@ -89,7 +92,7 @@ data={
   "host":{"platform":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),"cmake":output(["cmake","--version"]).splitlines()[0],"compiler":output(["g++","--version"]).splitlines()[0],"docker_image_id":os.environ.get("ORANTHRA_IMAGE_ID","not supplied at build stage")},
   "source_revisions":{"orb_slam3":os.environ["SHA_ORB"],"vins_fusion":os.environ["SHA_VINS"],"pangolin":os.environ["SHA_PANGO"]},
   "local_patch":{"path":"toolchains/native/orb_slam3_headless.patch","sha256":os.environ["PATCH_SHA"],"purpose":"disable Pangolin viewer for a headless stereo_kitti run"},
-  "build":{"jobs":int(os.environ["JOBS"]),"orb_binary":os.environ["ORB_BINARY"],"vins_binary":os.environ["VINS_BINARY"],"dpkg_inventory_sha256":dpkg[0] if dpkg else None},
+  "build":{"jobs":int(os.environ["JOBS"]),"orb_binary":os.environ["ORB_BINARY"],"orb_euroc_binary":os.environ["ORB_EUROC_BINARY"],"vins_binary":os.environ["VINS_BINARY"],"dpkg_inventory_sha256":dpkg[0] if dpkg else None},
   "limitations":["A successful compile is not a successful dataset run.","No dataset is bundled or automatically downloaded.","No trajectory accuracy is asserted by this build manifest."]
 }
 os.makedirs(root,exist_ok=True)
