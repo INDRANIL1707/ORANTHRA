@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:trajectory-metrics:v1",
+  "title": "ORANTHRA Trajectory Metrics v1",
+  "description": "Versioned, provenance-bearing translation and rotation ATE/RPE output. SIM3 results must not be interpreted as metric-scale accuracy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "reference_trajectory_id", "estimated_trajectory_id",
+    "reference_provider_id", "estimated_provider_id", "dataset_id", "alignment",
+    "alignment_scale", "matched_pose_count", "excluded_estimated_count",
+    "unmatched_estimated_count", "unmatched_reference_count", "timestamp_tolerance_ns",
+    "rpe_delta_samples", "translation_ate_rmse_m", "translation_ate_median_m",
+    "translation_ate_p95_m", "translation_ate_max_m", "rotation_ate_rmse_rad",
+    "translation_rpe_rmse_m", "rotation_rpe_rmse_rad", "scale_alignment_warning",
+    "reference_configuration_sha256", "estimated_configuration_sha256",
+    "evaluation_protocol_sha256", "reference_artifact_sha256", "estimated_artifact_sha256"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "reference_trajectory_id": {"type": "string", "minLength": 1},
+    "estimated_trajectory_id": {"type": "string", "minLength": 1},
+    "reference_provider_id": {"type": "string", "minLength": 1},
+    "estimated_provider_id": {"type": "string", "minLength": 1},
+    "dataset_id": {"type": "string", "minLength": 1},
+    "alignment": {"enum": ["none", "se3", "sim3"]},
+    "alignment_scale": {"type": "number", "exclusiveMinimum": 0},
+    "matched_pose_count": {"type": "integer", "minimum": 1},
+    "excluded_estimated_count": {"type": "integer", "minimum": 0},
+    "unmatched_estimated_count": {"type": "integer", "minimum": 0},
+    "unmatched_reference_count": {"type": "integer", "minimum": 0},
+    "timestamp_tolerance_ns": {"type": "integer", "minimum": 0},
+    "rpe_delta_samples": {"type": "integer", "minimum": 1},
+    "translation_ate_rmse_m": {"type": "number", "minimum": 0},
+    "translation_ate_median_m": {"type": "number", "minimum": 0},
+    "translation_ate_p95_m": {"type": "number", "minimum": 0},
+    "translation_ate_max_m": {"type": "number", "minimum": 0},
+    "rotation_ate_rmse_rad": {"type": "number", "minimum": 0},
+    "translation_rpe_rmse_m": {"type": ["number", "null"], "minimum": 0},
+    "rotation_rpe_rmse_rad": {"type": ["number", "null"], "minimum": 0},
+    "scale_alignment_warning": {"type": ["string", "null"]},
+    "reference_configuration_sha256": {"$ref": "#/$defs/sha256"},
+    "estimated_configuration_sha256": {"$ref": "#/$defs/sha256"},
+    "evaluation_protocol_sha256": {"$ref": "#/$defs/sha256"},
+    "reference_artifact_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "estimated_artifact_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
