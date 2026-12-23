@@ -41,8 +41,8 @@ JSON
 docker run --rm \
   -v "$KITTI_ROOT:/data/kitti:ro" \
   -v "$NATIVE_OUT:/results/native_kitti" \
-  "$IMAGE" \
-  "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_kitti.py --kitti-root /data/kitti --sequence $SEQUENCE --output /results/native_kitti" \
+  "$IMAGE" \\
+  bash -lc "source /opt/ros/noetic/setup.bash && python3 /opt/oranthra/scripts/run_native_kitti.py --kitti-root /data/kitti --sequence $SEQUENCE --output /results/native_kitti" \
   2>&1 | tee "$LOG_DIR/native-kitti-run.log"
 
 test -s "$NATIVE_OUT/native_run_manifest.json" || { echo "Native run manifest missing; see logs."; exit 33; }
