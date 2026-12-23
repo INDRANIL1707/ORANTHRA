@@ -129,6 +129,7 @@ def main() -> int:
         if result is None: continue
         if result.get("status")!="PASS": raise RuntimeError("{} run is not PASS: {}".format(engine,result.get("status")))
         trajectory_path=Path(result["trajectory_path"])
+        if not trajectory_path.is_absolute(): trajectory_path=root/trajectory_path
         if not trajectory_path.is_file(): raise FileNotFoundError("trajectory artifact missing: "+str(trajectory_path))
         raw_rows=parse_numeric_rows(trajectory_path,12)
         if len(raw_rows)!=len(timestamps):
