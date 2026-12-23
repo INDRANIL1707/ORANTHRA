@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://oranthra.dev/schemas/localization_estimate_v1.schema.json",
+  "$id": "urn:oranthra:schema:localization-estimate:v1",
   "title": "ORANTHRA Localization Estimate v1",
   "description": "Provider-neutral pose with explicit frame, time, uncertainty, scale, calibration and source-event provenance. Covariance ordering is translation metres then rotation radians.",
   "type": "object",
