@@ -1,0 +1,10 @@
+Task_ID,Path,Release_model,Primary_latency_boundary,Input_evidence,First_placement_hypothesis,Resource_domains,Failure_or_late_policy,Status
+T-CAP-01,camera/IMU capture and timestamp,periodic plus frame event,capture-to-valid-buffer,native sample/frame counters + calibration,Sensor hub/ISP,CSI/DMA/memory/clock,preserve gaps and invalidate epoch,SEED_ONLY
+T-SPA-01,short-horizon pose/registration,periodic/event-driven,capture-to-pose,frame+IMU+clock covariance,CPU/DSP/vision engine,CPU/DSP/NPU/DRAM,stale pose removes world lock,SEED_ONLY
+T-OPT-01,late latch and presentation guard,frame deadline,pose-to-photon,pose covariance+OpticalStateReport,local control/display path,CPU/display/DMA/scanout,drop expired anchor or fallback,SEED_ONLY
+T-AUD-01,VAD/audio feature window,periodic/sporadic,window-end-to-hypothesis,audio quality and source time,DSP/audio MCU,DSP/SRAM/DMA,abstain on clipping/gap,SEED_ONLY
+T-NEU-01,AFE sample window and quality gate,periodic/windowed,sample-to-feature,AFE quality and sample counters,AFE+DSP/MCU,AFE/DSP/SRAM/DMA,abstain on saturation/contact/gap,SEED_ONLY
+T-INT-01,multimodal intent hypothesis,event-triggered,min-event-commitment path,voice/gaze/neural evidence references,phone/reservoir with bounded local fallback,CPU/NPU/memory/link,clarify/abstain/defer,SEED_ONLY
+T-KEI-01,intent graph and task continuity,event-triggered,state transition receipt,intent/version/CFR/Task Capsule,phone/reservoir,CPU/memory/storage/link,CAS conflict and replay,SEED_ONLY
+T-CFR-01,scoped effect authorization,event-triggered,request-permit-receipt,CFR request + device identity,secure local control + receiver,CPU/security/link,deny/expire/reconcile UNKNOWN,SEED_ONLY
+T-BG-01,model/log sync,background,checkpoint completion,version/hash/provenance,phone/reservoir/workstation,link/storage/DRAM,pause/resume and shed first,SEED_ONLY

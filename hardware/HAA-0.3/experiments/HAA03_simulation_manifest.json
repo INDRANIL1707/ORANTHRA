@@ -1,0 +1,96 @@
+{
+  "schema_version": "0.7.0",
+  "suite_id": "HAA03_REDUCED_ORDER_SCREENS",
+  "status": "PRELIMINARY_MODEL_PACKAGE",
+  "evidence_class": "SIMULATED_REDUCED_ORDER",
+  "models": [
+    {
+      "id": "OPT-KSPACE-01",
+      "file": "hardware/HAA-0.3/models/reduced_order_screens.py",
+      "function": "optical_kspace",
+      "physics": "positive first-order 1D grating tangential wavevector guided-domain screen",
+      "not_modelled": [
+        "efficiency",
+        "polarization",
+        "wavefront",
+        "ghosts",
+        "pupil expansion",
+        "eye safety"
+      ],
+      "execution_command": "python hardware/HAA-0.3/models/reduced_order_screens.py"
+    },
+    {
+      "id": "THERM-RC-03",
+      "file": "hardware/HAA-0.3/models/reduced_order_screens.py",
+      "function": "simulate_thermal",
+      "physics": "three-node passive lumped RC thermal network",
+      "not_modelled": [
+        "CFD",
+        "FEM",
+        "contact resistance",
+        "human thermal boundary",
+        "material identification"
+      ],
+      "execution_command": "python hardware/HAA-0.3/models/reduced_order_screens.py"
+    },
+    {
+      "id": "MECH-HINGE-01",
+      "file": "hardware/HAA-0.3/models/reduced_order_screens.py",
+      "function": "simulate_hinge",
+      "physics": "linear torsional hinge release ODE",
+      "not_modelled": [
+        "contact",
+        "backlash",
+        "friction",
+        "fatigue",
+        "material identification"
+      ],
+      "execution_command": "python hardware/HAA-0.3/models/reduced_order_screens.py"
+    },
+    {
+      "id": "CAD-ENV-01",
+      "file": "hardware/HAA-0.3/models/ORANTHRA_P0_P1_envelope.scad",
+      "physics": "parametric geometry envelope",
+      "not_modelled": [
+        "anthropometric fit",
+        "tolerance",
+        "optical prescription",
+        "DFM",
+        "structural stress"
+      ]
+    }
+  ],
+  "parameter_policy": "All numerical model parameters are scenario placeholders until measured hardware, supplier data and owner-approved requirements are entered.",
+  "external_engines": {
+    "blender": {
+      "script": "hardware/HAA-0.3/models/build_blender_scene.py",
+      "status": "NOT_RUN_ENGINE_UNAVAILABLE"
+    },
+    "isaac_lab": {
+      "status": "NOT_RUN_ENGINE_UNAVAILABLE"
+    },
+    "mujoco_or_pybullet": {
+      "status": "NOT_RUN_ENGINE_UNAVAILABLE"
+    },
+    "optical_rcwa_fdtd": {
+      "status": "NOT_RUN_ENGINE_UNAVAILABLE"
+    },
+    "thermal_fem_cfd": {
+      "status": "NOT_RUN_ENGINE_UNAVAILABLE"
+    },
+    "circuit_spice": {
+      "status": "NOT_RUN_ENGINE_UNAVAILABLE"
+    }
+  },
+  "prohibitions": [
+    "Do not describe reduced-order runs as full digital-twin validation.",
+    "Do not use assumed model parameters as product measurements or safety limits.",
+    "Do not freeze components on the basis of these screens alone."
+  ],
+  "reproduction": {
+    "install": "python -m pip install -r hardware/HAA-0.3/requirements-models.txt",
+    "run": "python hardware/HAA-0.3/models/reduced_order_screens.py",
+    "expected_output": "hardware/HAA-0.3/results/haa03_reduced_order_baseline.json",
+    "status": "RUNNER_DEFINED_EXECUTION_NOT_YET_REVIEWED"
+  }
+}
