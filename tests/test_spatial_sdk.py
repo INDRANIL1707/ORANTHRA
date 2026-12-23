@@ -64,6 +64,19 @@ def test_scene_snapshot_composes_local_transforms_in_column_vector_order() -> No
         scene.world_transform("/World/Missing")
 
 
+def test_world_transform_meters_converts_stage_units_without_changing_rotation() -> None:
+    translate_x = ((1, 0, 0, 100), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))
+    translate_y = ((1, 0, 0, 0), (0, 1, 0, 200), (0, 0, 1, 0), (0, 0, 0, 1))
+    parent = SceneNode("/World", "/", "Xform", translate_x)
+    child = SceneNode("/World/Chair", "/World", "Xform", translate_y)
+    scene = SceneSnapshot("scene", "stage", "src", 10, 1, UpAxis.Z, Handedness.RIGHT, 0.01, (parent, child))
+    raw = scene.world_transform("/World/Chair")
+    metric = scene.world_transform_meters("/World/Chair")
+    assert (raw[0][3], raw[1][3], raw[2][3]) == pytest.approx((100.0, 200.0, 0.0))
+    assert (metric[0][3], metric[1][3], metric[2][3]) == pytest.approx((1.0, 2.0, 0.0))
+    assert metric[0][0] == raw[0][0] and metric[1][1] == raw[1][1]
+
+
 def test_scene_snapshot_rejects_duplicate_and_orphan_paths() -> None:
     node = SceneNode("/World", "/", "Xform", IDENTITY4)
     with pytest.raises(ValueError, match="unique"):
