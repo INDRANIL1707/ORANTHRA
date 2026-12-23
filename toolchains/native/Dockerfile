@@ -28,6 +28,10 @@ COPY toolchains/spatial_validation_manifest.v1.json /opt/oranthra/toolchains/spa
 COPY scripts/spatial_validation/build_native_engines.sh /opt/oranthra/scripts/build_native_engines.sh
 COPY scripts/spatial_validation/run_native_kitti.py /opt/oranthra/scripts/run_native_kitti.py
 COPY scripts/spatial_validation/verify_kitti_dataset.py /opt/oranthra/scripts/verify_kitti_dataset.py
+COPY scripts/spatial_validation/verify_euroc_dataset.py /opt/oranthra/scripts/verify_euroc_dataset.py
+COPY scripts/spatial_validation/euroc_to_rosbag.py /opt/oranthra/scripts/euroc_to_rosbag.py
+COPY scripts/spatial_validation/run_native_euroc.py /opt/oranthra/scripts/run_native_euroc.py
+COPY scripts/spatial_validation/record_vins_odometry.py /opt/oranthra/scripts/record_vins_odometry.py
 RUN chmod +x /opt/oranthra/scripts/build_native_engines.sh \
   && /opt/oranthra/scripts/build_native_engines.sh
 ENTRYPOINT ["bash", "-lc"]
