@@ -141,6 +141,7 @@ def test_validation_shell_scripts_have_valid_bash_syntax() -> None:
         SCRIPTS / "run_sdk_validation.sh",
         SCRIPTS / "build_native_engines.sh",
         SCRIPTS / "run_native_kitti.sh",
+        SCRIPTS / "run_native_euroc.sh",
     ):
         proc = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, f"{path}\n{proc.stdout}\n{proc.stderr}"
@@ -165,3 +166,9 @@ def test_toolchain_pins_are_explicit_and_datasets_are_not_downloaded_implicitly(
     native_runner = (SCRIPTS / "run_native_kitti.py").read_text()
     assert "FAIL_TIMESTAMP_MATCH" in native_runner
     assert "FAIL_ROW_COUNT" in native_runner
+    euroc_runner = (SCRIPTS / "run_native_euroc.py").read_text()
+    assert "stereo_inertial_euroc" in euroc_runner
+    assert "timestamped_pose_rows" in euroc_runner
+    euroc_workflow = (ROOT / ".github/workflows/euroc-vio-self-hosted.yml").read_text()
+    assert "run_native_euroc.py" in euroc_workflow
+    assert "actions/checkout" not in euroc_workflow
