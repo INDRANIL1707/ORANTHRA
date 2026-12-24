@@ -256,12 +256,12 @@ For each external paper:
 
 ## References and source anchors
 
-1. JCGM 100:2008, Evaluation of measurement data — Guide to the expression of uncertainty in measurement (GUM). Confirm edition and applicable institutional policy before using for product acceptance.
+1. JCGM 100:2008(E), Evaluation of measurement data — Guide to the expression of uncertainty in measurement (GUM), together with JCGM 100:2008/Amd.1:2026 on nonlinearity in measurement models and the applicable GUM supplements. Select the method and coverage convention for each measurand; confirm institutional conformity-assessment policy before product acceptance. https://www.bipm.org/en/committees/jc/jcgm/publications.
 2. NIST SP 800-207, Zero Trust Architecture, 2020. https://doi.org/10.6028/NIST.SP.800-207.
 3. ISO 9241-210:2019, Human-centred design for interactive systems; confirmed current in 2025. https://committee.iso.org/standard/9241-210?browse=tc.
 4. ORANTHRA, hardware/HAA-0.3/docs/verification/P0_WORLD_REGISTERED_INTERACTION_PROOF_v0.7.md.
 5. ORANTHRA, hardware/HAA-0.3/experiments/P0_WORLD_REGISTERED_INTERACTION_PROOF_v0.7.json.
-6. ORANTHRA, docs/53_REQUIREMENTS_TO_EVIDENCE_ACCEPTANCE_v0.6.4.md and related v0.6.4 product-level co-design records on the product branch.
+6. ORANTHRA, docs/product/ACCEPTANCE_DECISION_RULES_AND_ARTIFACT_INTEGRITY_v0.6.4.md and related v0.6.4 product-level co-design records on the product branch.
 7. ORANTHRA, hardware/eyewear/docs/08_EVIDENCE_AND_TOOLCHAIN.md on the visor branch.
 8. ORANTHRA, docs/50_DATASET_REPOSITORY_AND_PAPER_ATLAS_v0.20.md and docs/51_RESEARCH_PAPER_AND_EXPERIMENT_PROGRAM_v0.20.md on the system-codesign branch.
 9. RCPA-MF, “00 — Research architecture and execution protocol,” Notion source page, 3 December 2026; evidence classes E1–E6, mandatory source and calculation records.
