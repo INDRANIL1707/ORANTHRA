@@ -35,13 +35,20 @@ as the general stochastic operation contract, rather than assuming separate outp
 
 ### INT
 
-Existing Library records include the INT embodied-autonomy research architecture, INT/RDC semantic boundary and interface contract, RT-JEPA–WSM/UWERT interface, a v0.6.2 package README describing 17 paper drafts, a Python reference package, 19 JSON Schemas, synthetic simulations and results, plus historical validation reports for INT×RDC v0.7.6 (358 pytest tests and 85 unittest subtests). An older project-state snapshot mentions 19 tests; it is not the latest evidence count.
+INT is not one model line. The v0.7.6 Cycle-5 project state separates two distinct programmes:
+
+- **Programme I — Foundational Inorganic Intelligence:** MRTF (Meta-Representation and Theory-Formation Framework), MRTF-RA0/RA1, partial theory admission (PTA), and UWERT-S. The target is progressive extension and revision of representations, operators, theories and inquiry procedures under formal, empirical and resource limits.
+- **Programme II — Embodied Autonomous Intelligence:** EWSM-0, CWSR, RT-JEPA–WSM as one candidate predictor, MQG-0 and UWERT-Embodied. The target is robust autonomy in unfamiliar physical environments, including intervention prediction, recovery, safety and resource constraints.
+
+The package includes scientific-intelligence and embodied-autonomy specifications, benchmark/dataset registries, simulations, schemas and papers. Historical validation reports differ by snapshot: INT×RDC v0.7.6 records 358 pytest passes plus 85 unittest subtests in one report; the freshly rerun Cycle-5 archive produced 378 passed, 1 failed and 85 subtests, with the single failure caused by two missing task-schema enum values. A disposable copy with lane=architecture and evidence_class=FORMAL_SOURCE added passed 379 tests and 85 subtests. The exact run and patch boundary are recorded in VALIDATION_REPRODUCTION_2026-12-24.md.
 
 **Current defensible claim:** a defined research architecture and model/evaluation interfaces exist; the architecture distinguishes computation from epistemic warrant, keeps UWERT independent, and treats RT-JEPA–WSM as one predictor rather than the entire intelligence system.
 
 **Do not claim:** historical test counts have been rerun against the latest package in the present environment, that synthetic simulations are real-world evidence, or that the system demonstrates general autonomy. Verify the exact release/package identity, test logs, seeds and artifacts before external claims.
 
-**First external-review question:** does the proposed separation between canonical world-state, learned predictor, persistent memory, uncertainty and action selection improve closed-loop predictive reliability under interventions and distribution shifts compared with strong model-based and direct-policy baselines?
+**Programme I first external-review question:** how can a system's representation grammar and theory portfolio be allowed to expand without confusing search over a fixed hand-designed grammar with genuine representation extension, and what independent admission tests prevent validation leakage or false theory acceptance?
+
+**Programme II first external-review question:** does the separation between canonical world-state, learned predictor, persistent memory, uncertainty and action selection improve closed-loop predictive reliability under interventions and distribution shifts compared with strong model-based and direct-policy baselines?
 
 **First evidence conversion:** choose one narrow task family; freeze training/evaluation split by world-generator family and dynamics regime; compare RT-JEPA–WSM against RSSM/state-space, direct policy and model-based control baselines; report multi-step prediction, calibration, intervention consistency, task success, recovery and compute cost.
 
@@ -79,11 +86,19 @@ This is a technical-fit shortlist, not a claim that any lab accepts unaffiliated
 
 These are complementary reviewers, not interchangeable endorsements. Parto is the closest first contact for nonlinear photonic computing; Northwestern and UW are useful for system/integration constraints. RDC remains multi-physics and systems-level: photonics is a central candidate line, not the only permitted physical substrate.
 
-### INT — world models and embodied intelligence
+### INT — Programme I: foundational scientific intelligence
 
 | Priority | Researcher / group | Relevant fit | Specific question to take |
 |---|---|---|---|
-| 1 | [Andrea Bajcsy, Intent Robotics Lab, Carnegie Mellon](https://www.ri.cmu.edu/directory/andrea-bajcsy) — abajcsy@andrew.cmu.edu | Uncertainty quantification, safe interaction, world modelling and embodied robotics | What evaluation isolates whether explicit epistemic uncertainty and model diagnosis improve safe action selection under ambiguous goals and model error? |
+| 1 | [Han Liu, MAGICS Lab, Northwestern](https://magics.cs.northwestern.edu/) — hanliu@northwestern.edu | Scientific intelligence, reasoning agents, scientific world models, memory, interventions and autonomous laboratories | How should we distinguish real representational/theory extension from search within a fixed grammar, and how can theory admission be made independently falsifiable? |
+| 2 | [Brian Cheung, Discovery Lab, UCSF](https://discolab.org/) — bcheung@ucsf.edu | Open-ended environments, convergent representations, AI for scientific discovery | What environment and evaluation protocol best tests whether an agent can create or revise useful abstractions rather than merely optimize a fixed task representation? |
+| 3 | [Allen Institute for AI, AstaBench](https://allenai.org/asta/bench) | Scientific research agents, literature, code execution, data analysis and end-to-end discovery benchmarks | Which benchmark components can serve as external baselines, and where do current suites fail to test open-ended representation formation? |
+
+### INT — Programme II: embodied autonomous intelligence
+
+| Priority | Researcher / group | Relevant fit | Specific question to take |
+|---|---|---|---|
+| 1 | [Andrea Bajcsy, Intent Robotics Lab, Carnegie Mellon](https://www.cs.cmu.edu/~abajcsy/index.html) — abajcsy@cmu.edu | Uncertainty quantification, safe interaction, world modelling and embodied robotics | What evaluation isolates whether explicit epistemic uncertainty and model diagnosis improve safe action selection under ambiguous goals and model error? |
 | 2 | [Multimodal Intelligence Lab, University of Washington Tacoma](https://depts.washington.edu/uwmilab/) | Multimodal world models, memory, prediction and planning | Which benchmark would best test action-conditioned world-state prediction and memory under incomplete observations? |
 | 3 | [Brains, Bots & Behavior Lab, Johns Hopkins](https://b3.cs.jhu.edu/) | Human data, intent/goal representations, embodied prediction and robots around people | How should intent and human-behaviour prediction be evaluated without leaking future information from demonstrations or video? |
 | 4 | [RobIn Lab, UT Austin](https://robin-lab.cs.utexas.edu/) | Interactive robot learning, multimodal perception, planning and sim-to-real | Which contact-rich or interaction-rich task would provide a hard, reproducible test of predictive models versus direct policies? |
