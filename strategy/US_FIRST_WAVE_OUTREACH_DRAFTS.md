@@ -1,0 +1,125 @@
+# US First-Wave Research Outreach Drafts
+
+**Status:** draft only; no messages sent.  
+**Snapshot:** 24 December 2026.  
+**Rule:** read one recent paper by the recipient and replace the bracketed paper reference with the exact title and one sentence describing its relevant result before sending.
+
+These drafts intentionally ask for technical criticism rather than funding, a position or a broad institutional partnership.
+
+---
+
+## 1. RDC — Midya Parto, UCF CREOL / Parto Lab
+
+**Official profile:** https://creol.ucf.edu/person/midya-parto/  
+**Contact listed by UCF:** midya.parto@ucf.edu  
+**Subject:** Technical question on stateful nonlinear photonic computation
+
+Dear Professor Parto,
+
+I am an independent student researcher developing a computational-substrate research programme called Relational-Dynamical Computing (RDC). I have been studying your group's work on nonlinear photonic resonator networks and photonic information processing, particularly [insert one specific recent paper and technical connection].
+
+One question in my current work concerns the distinction between a one-pass optical transformation and a physical process network whose internal state, coupling configuration and measured output evolve jointly. In the finite mathematical model, an operation is represented by a joint law over its observable output and successor state, rather than by separate marginals unless conditional independence is justified.
+
+I am trying to determine what the smallest physically meaningful experiment would be for testing whether a programmable coupled photonic network can implement a useful state-transition primitive, and how to compare it fairly with photonic reservoir/neuromorphic and electronic baselines.
+
+Would you be willing to comment briefly on whether this is a well-posed experimental question, and which physical effects or prior results I should account for first? I can send a two-page technical note with the exact finite model and its limitations.
+
+Thank you for your time.
+
+Sincerely,  
+[Applicant name]  
+Independent Researcher  
+[Research note / public-safe project link]
+
+**Attach:** RDC two-page question brief only. Do not attach the full private archive.
+
+---
+
+## 2. INT — Andrea Bajcsy, Carnegie Mellon Robotics Institute / Intent Lab
+
+**Official profile:** https://www.ri.cmu.edu/directory/andrea-bajcsy  
+**Contact listed by CMU:** abajcsy@andrew.cmu.edu  
+**Subject:** Research question on uncertainty-aware world models for embodied systems
+
+Dear Professor Bajcsy,
+
+I am developing an independent research programme on predictive and epistemic intelligence for embodied systems. The architecture separates the estimated world state, learned predictive models, persistent belief/memory, uncertainty diagnosis and action authority. RT-JEPA–WSM is one predictor lineage within the broader model portfolio; an independent evaluation protocol is intended to test the complete closed loop.
+
+I have been studying your work on uncertainty quantification and safe interaction in robotics, particularly [insert one specific paper and technical connection]. A question I am trying to make experimentally precise is: under hidden dynamics changes or ambiguous task specifications, when does explicit model-uncertainty diagnosis improve action selection and recovery compared with a strong direct-policy or model-based control baseline?
+
+The planned evaluation uses held-out world-generator families and interventions, with separate measures for multi-step prediction, calibration, task success, recovery, safety and compute cost. I am not claiming a general-autonomy result; I am trying to identify a narrow, falsifiable capability test.
+
+Would you be open to a brief technical critique of the proposed evaluation question, or willing to suggest a stronger benchmark or baseline? I can send a concise protocol and architecture note.
+
+Thank you for considering it.
+
+Sincerely,  
+[Applicant name]  
+Independent Researcher  
+[Research note / public-safe project link]
+
+**Attach:** INT experiment brief, not the full model portfolio.
+
+---
+
+## 3. ORANTHRA optical engine — Hangbo Yang, University of Florida
+
+**Official profile:** https://experts.ufl.edu/experts/hangbo.yang/  
+**Contact listed by UF:** hangbo.yang@ufl.edu  
+**Subject:** Technical question on AR waveguide and optical-engine validation
+
+Dear Professor Yang,
+
+I am developing ORANTHRA, an integrated human–compute environment whose eventual spatial interface includes a near-eye optical engine. I have been studying your work on photonic integrated circuits, AR/VR waveguides and optical engines, including [insert one specific paper and technical connection].
+
+Our current optical architecture specification treats the near-eye engine as a complete system: source radiance and étendue, collimation, input coupling, waveguide propagation, pupil expansion, output coupling, eye-box, eye-plane throughput, MTF, distortion, colour, thermal drift and mechanical registration. We have a first-order k-space/étendue screening model, but it is not a full RCWA/FDTD, ray-tracing or measured waveguide result.
+
+I am trying to identify the most informative next validation step between a first-order system model and a fabricated waveguide coupon. In particular, which model assumptions most often fail when predicted FOV, pupil uniformity and eye-plane throughput are compared with a real coupon across wavelength, field angle and polarization?
+
+Would you be willing to suggest the most important missing analysis or measurement, or briefly comment on the proposed validation sequence? I can send a short extract of the optical specification and the current evidence boundaries.
+
+Thank you for your time.
+
+Sincerely,  
+[Applicant name]  
+ORANTHRA — Independent Research and Engineering  
+[Public-safe project link]
+
+**Attach:** OPT-01 two-page optical question brief only. Do not send the complete private architecture.
+
+---
+
+## 4. ORANTHRA near-eye systems — Hong Hua, University of Arizona / 3DVIS Lab
+
+**Official profile:** https://optics.arizona.edu/person/hong-hua  
+**Contact:** use the official faculty profile or laboratory contact route.  
+**Subject:** Question on near-eye display metrology and calibration
+
+Dear Professor Hua,
+
+I am developing ORANTHRA, a human–compute environment with a planned optical see-through near-eye interface. I have been studying the 3DVIS Lab's work on head-worn displays, light guides, diffractive optics, eye tracking and display metrology, particularly [insert one specific paper or project].
+
+Our current optical specification treats FOV, eye-box, eye relief, MTF, distortion, chromaticity, world transmission and binocular registration as coupled system requirements. I am trying to determine the minimum measurement setup needed to validate these together rather than relying on panel specifications or isolated component efficiency.
+
+Would you be willing to suggest the most important metrology or calibration pitfalls to address before selecting a waveguide architecture? I can share a two-page technical question brief.
+
+Thank you for your time.
+
+Sincerely,  
+[Applicant name]  
+ORANTHRA — Independent Research and Engineering  
+[Public-safe project link]
+
+---
+
+## 5. Sending checklist
+
+- [ ] Read one recent paper by the recipient.
+- [ ] Replace every paper placeholder with an exact citation and relevant technical point.
+- [ ] Make the technical note genuinely two pages and recipient-specific.
+- [ ] Ensure no unsupported novelty, performance, prototype or affiliation claims appear.
+- [ ] Use a public-safe link; the ORANTHRA repository is private.
+- [ ] If the applicant is a minor, keep any formal appointment, travel, data collection or lab-access request subject to institutional rules and guardian involvement.
+- [ ] Send individually; record date and exact message.
+- [ ] Follow up once after 10–14 days if no response.
+- [ ] Do not interpret silence as a technical rejection; record it as no response.
