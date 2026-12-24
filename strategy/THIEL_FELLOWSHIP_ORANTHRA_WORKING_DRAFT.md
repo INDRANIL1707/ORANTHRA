@@ -47,7 +47,7 @@ Apply through **ORANTHRA**, not as a combined pitch for three equally mature pro
 
 ## 4. Application field drafts
 
-The current application form includes the fields below. Draft answers are intentionally concise and should be refined against actual demonstrator evidence before submission.
+The sections below are a response bank aligned with the existing application-preparation material. The live application form did not expose its field contents during this audit, so verify the current wording and required fields before submission. Draft answers are intentionally concise and should be refined against actual demonstrator evidence.
 
 ### What are you working on now?
 
