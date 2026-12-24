@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.example/schemas/optical_measurement_record_v1.schema.json",
+  "title": "ORANTHRA Optical Measurement Record v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "test_id", "measurand", "value", "unit", "measurement_plane", "instrument_id", "calibration_ref", "configuration_hash", "raw_artifact_sha256", "evidence_class", "uncertainty", "status"],
+  "properties": {
+    "schema_version": {"const": "oranthra.optical.measurement.v1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "test_id": {"type": "string", "minLength": 1},
+    "measurand": {"enum": ["fov_horizontal", "fov_vertical", "eyebox_luminance", "eyebox_uniformity", "mtf", "distortion", "spectrum", "world_transmission", "ghost_level", "eye_relief", "latency", "power", "temperature", "registration_error"]},
+    "value": {"type": ["number", "array", "object"]},
+    "unit": {"type": "string", "minLength": 1},
+    "measurement_plane": {"type": "string", "minLength": 1},
+    "instrument_id": {"type": "string", "minLength": 1},
+    "calibration_ref": {"type": "string", "minLength": 1},
+    "configuration_hash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "raw_artifact_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "evidence_class": {"enum": ["measured_bench", "measured_user", "derived"]},
+    "uncertainty": {"type": "object", "required": ["method", "standard_uncertainty"], "properties": {"method": {"type": "string"}, "standard_uncertainty": {"type": ["number", "array", "object"]}, "coverage_factor": {"type": "number", "exclusiveMinimum": 0}, "covariance_ref": {"type": "string"}}},
+    "status": {"enum": ["OPEN", "PASS", "FAIL", "INDETERMINATE", "NOT_EXECUTED"]},
+    "timestamp_utc": {"type": "string", "format": "date-time"},
+    "ambient_c": {"type": "number"},
+    "pupil_position_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+    "field_angle_deg": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+  }
+}

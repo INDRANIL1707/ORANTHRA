@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.example/schemas/optical_engine_capability_v1.schema.json",
+  "title": "ORANTHRA Optical Engine Capability v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider_id", "topology", "per_eye", "calibration_id", "evidence_class", "health_state", "safe_modes"],
+  "properties": {
+    "schema_version": {"const": "oranthra.optical.capability.v1"},
+    "provider_id": {"type": "string", "minLength": 1},
+    "topology": {"enum": ["monocular", "binocular", "bench", "passthrough", "unknown"]},
+    "per_eye": {"type": "object", "additionalProperties": false, "properties": {"horizontal_fov_deg": {"type": "number", "exclusiveMinimum": 0, "maximum": 179}, "vertical_fov_deg": {"type": "number", "exclusiveMinimum": 0, "maximum": 179}, "eyebox_width_mm": {"type": "number", "exclusiveMinimum": 0}, "eyebox_height_mm": {"type": "number", "exclusiveMinimum": 0}, "eye_relief_mm": {"type": "number", "exclusiveMinimum": 0}, "refresh_hz": {"type": "number", "exclusiveMinimum": 0}, "focus_modes": {"type": "array", "items": {"enum": ["fixed_focus", "multi_plane", "varifocal", "holographic"]}}}},
+    "calibration_id": {"type": "string", "minLength": 1},
+    "calibration_epoch": {"type": "string", "minLength": 1},
+    "evidence_class": {"enum": ["catalog", "analytic", "simulated", "measured_bench", "measured_user", "independently_reproduced"]},
+    "health_state": {"enum": ["initializing", "ready", "degraded", "fault", "unknown"]},
+    "safe_modes": {"type": "array", "minItems": 1, "items": {"enum": ["normal", "reduced_brightness", "head_locked_only", "suppress", "safe_off"]}, "uniqueItems": true},
+    "measurement_refs": {"type": "array", "items": {"type": "string"}},
+    "temperature_c": {"type": "number"},
+    "power_w": {"type": "number", "minimum": 0}
+  }
+}
