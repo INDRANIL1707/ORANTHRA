@@ -59,6 +59,12 @@ An event becomes accepted evidence only after applicable checks for:
 
 Outcomes must include ACCEPT, ACCEPT_WITH_DEGRADATION, REJECT, ABSTAIN or BACKPRESSURE, with reason codes. A failed quality gate does not imply that a human did not act; it means the system does not have adequate evidence to interpret the event.
 
+### 2.4 Hardware quality is not semantic confidence
+
+The recovered eyewear v0.2 contract mapping identifies a concrete integration gap: the HAA OCSF Stream Envelope carries a structured quality report (valid/degraded/invalid/unknown state, multiple flags and an optional source-defined score), whereas the OS Input Event v1 schema requires a scalar confidence in [0,1]. These are not interchangeable. Sensor quality describes acquisition validity; perception confidence describes uncertainty in a derived measurement; intent confidence describes a user-interaction hypothesis; authorization remains a separate deterministic policy decision. **Never copy OCSF quality.score into OS Input Event confidence.** Preserve the structured quality report as a quality object/reference and have the OS contract owner define either a typed raw-measurement event without semantic confidence or a separate quality_ref/measurement_validity field. This is an open cross-branch contract decision, not a license to patch the unmerged OS schema silently.
+
+Likewise, map observed_at_ns from native capture time using a versioned clock map, preserve the source clock ID/epoch/ticks, mapping ID and uncertainty, and keep arrival_time_ns as transport diagnostics. For OIS-derived gaze, retain eye-camera frame references, per-eye calibration, transform/covariance, tracker state, model/checkpoint and preprocessing hashes. The exact exit criteria are recorded in 02_NEXT_NODE_SENSORIUM_ODE_CONTRACT_CLOSURE.md.
+
 ## 3. Evidence and hypothesis rails
 
 The runtime maintains at least two linked but non-interchangeable rails.
