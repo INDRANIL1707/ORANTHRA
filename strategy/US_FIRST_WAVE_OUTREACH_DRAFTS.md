@@ -16,7 +16,7 @@ These drafts intentionally ask for technical criticism rather than funding, a po
 
 Dear Professor Parto,
 
-I am an independent student researcher developing a computational-substrate research programme called Relational-Dynamical Computing (RDC). I have been studying your group's work on nonlinear photonic resonator networks and photonic information processing, particularly [insert one specific recent paper and technical connection].
+I am an independent student researcher developing a computational-substrate research programme called Relational-Dynamical Computing (RDC). I have been studying your group's work on nonlinear photonic resonator networks and photonic information processing, particularly your 2026 Science Advances paper, “High-speed reservoir computing using photonic integrated circuit optical parametric oscillators” (DOI: 10.1126/sciadv.aeb3077), which demonstrates an integrated thin-film lithium-niobate OPO reservoir-computing system.
 
 One question in my current work concerns the distinction between a one-pass optical transformation and a physical process network whose internal state, coupling configuration and measured output evolve jointly. In the finite mathematical model, an operation is represented by a joint law over its observable output and successor state, rather than by separate marginals unless conditional independence is justified.
 
@@ -45,7 +45,7 @@ Dear Professor Bajcsy,
 
 I am developing an independent research programme on predictive and epistemic intelligence for embodied systems. The architecture separates the estimated world state, learned predictive models, persistent belief/memory, uncertainty diagnosis and action authority. RT-JEPA–WSM is one predictor lineage within the broader model portfolio; an independent evaluation protocol is intended to test the complete closed loop.
 
-I have been studying your work on uncertainty quantification and safe interaction in robotics, particularly [insert one specific paper and technical connection]. A question I am trying to make experimentally precise is: under hidden dynamics changes or ambiguous task specifications, when does explicit model-uncertainty diagnosis improve action selection and recovery compared with a strong direct-policy or model-based control baseline?
+I have been studying your work on uncertainty quantification and safe interaction in robotics, particularly your group's CoRL 2026 work, “How Well Do Latent World Models Understand Partially Observable Safety Constraints?”, which examines estimation and prediction gaps when safety-relevant state is only partially observable. A question I am trying to make experimentally precise is: under hidden dynamics changes or ambiguous task specifications, when does explicit model-uncertainty diagnosis improve action selection and recovery compared with a strong direct-policy or model-based control baseline?
 
 The planned evaluation uses held-out world-generator families and interventions, with separate measures for multi-step prediction, calibration, task success, recovery, safety and compute cost. I am not claiming a general-autonomy result; I am trying to identify a narrow, falsifiable capability test.
 
@@ -70,7 +70,7 @@ Independent Researcher
 
 Dear Professor Yang,
 
-I am developing ORANTHRA, an integrated human–compute environment whose eventual spatial interface includes a near-eye optical engine. I have been studying your work on photonic integrated circuits, AR/VR waveguides and optical engines, including [insert one specific paper and technical connection].
+I am developing ORANTHRA, an integrated human–compute environment whose eventual spatial interface includes a near-eye optical engine. I have been studying your work on photonic integrated circuits, AR/VR waveguides and optical engines, including your work on “Metasurface wavefront control for high-performance user-natural augmented reality waveguide glasses” (Scientific Reports, 2022), which is directly relevant to metasurface-enabled AR waveguide design.
 
 Our current optical architecture specification treats the near-eye engine as a complete system: source radiance and étendue, collimation, input coupling, waveguide propagation, pupil expansion, output coupling, eye-box, eye-plane throughput, MTF, distortion, colour, thermal drift and mechanical registration. We have a first-order k-space/étendue screening model, but it is not a full RCWA/FDTD, ray-tracing or measured waveguide result.
 
