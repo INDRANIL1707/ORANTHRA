@@ -62,7 +62,34 @@ Independent Researcher
 
 ---
 
-## 3. ORANTHRA optical engine — Hangbo Yang, University of Florida
+## 3. INT Programme I — Han Liu, MAGICS Lab, Northwestern University
+
+**Official profile:** https://magics.cs.northwestern.edu/  
+**Contact listed by Northwestern:** hanliu@northwestern.edu  
+**Subject:** Research question on scientific agents and representation/theory formation
+
+Dear Professor Liu,
+
+I am developing an independent research programme on foundational inorganic intelligence. Its current Programme I line studies how an artificial system might progressively extend and revise its representational vocabulary, operators, explanatory hypotheses and investigative procedures, while keeping evidence admission and independent evaluation separate from the system that proposes theories.
+
+I have been studying the MAGICS Lab's work on scientific intelligence, self-improving scientific agents and scientific world models, particularly its emphasis on learning from experiments and choosing interventions.
+
+One problem I am trying to formalise is how to distinguish genuine representation or theory extension from search over a fixed, hand-designed grammar. Our current work includes finite dimensionally typed representation search and a bounded theory-admission controller. A recent synthetic negative result is important: the finite grammar recovers an in-grammar relation but fails on an out-of-grammar tanh operator, showing that validation improvement against a restricted candidate set is not sufficient evidence of theory formation.
+
+Would you be willing to comment on what evaluation would make this distinction scientifically meaningful, and which existing benchmark or literature line should be treated as the strongest baseline? I can send a concise technical note with the exact finite setup, result and limitations.
+
+Thank you for your time.
+
+Sincerely,  
+[Applicant name]  
+Independent Researcher  
+[Research note / public-safe project link]
+
+**Attach:** Programme I two-page question brief, including the negative result. Do not attach the full private archive.
+
+---
+
+## 4. ORANTHRA optical engine — Hangbo Yang, University of Florida
 
 **Official profile:** https://experts.ufl.edu/experts/hangbo.yang/  
 **Contact listed by UF:** hangbo.yang@ufl.edu  
@@ -89,7 +116,7 @@ ORANTHRA — Independent Research and Engineering
 
 ---
 
-## 4. ORANTHRA near-eye systems — Hong Hua, University of Arizona / 3DVIS Lab
+## 5. ORANTHRA near-eye systems — Hong Hua, University of Arizona / 3DVIS Lab
 
 **Official profile:** https://optics.arizona.edu/person/hong-hua  
 **Contact:** use the official faculty profile or laboratory contact route.  
@@ -112,7 +139,7 @@ ORANTHRA — Independent Research and Engineering
 
 ---
 
-## 5. Sending checklist
+## 6. Sending checklist
 
 - [ ] Read one recent paper by the recipient.
 - [ ] Replace every paper placeholder with an exact citation and relevant technical point.
