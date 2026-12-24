@@ -215,7 +215,7 @@ KEI should remain a distinct research stream until its benefit is demonstrated. 
 
 1. Liu, S. et al. “Always-On Personal Intelligence: A Roadmap Towards Continuing, Self-Evolving Loops.” Preprint, posted 9 November 2026; not peer-reviewed at the inspected version. https://www.preprints.org/manuscript/202611.0793.
 2. Chen, G., Schott, A. and Zhong, L. “TypeGo: An OS Runtime for Embodied Agents.” arXiv:2607.05482, 2026. https://arxiv.org/abs/2607.05482.
-3. Mei, X. et al. “AIOS: LLM Agent Operating System.” COLM 2025. Verify the exact version and bibliographic metadata in the paper's source register before submission.
+3. Mei, K. et al. “AIOS: LLM Agent Operating System.” Conference on Language Modeling (COLM 2025), DOI: https://doi.org/10.52202/087201-0412. https://arxiv.org/abs/2403.16971.
 4. Lee, J. et al. “GazePointAR: A Context-Aware Multimodal Voice Assistant for Pronoun Disambiguation in Wearable Augmented Reality.” CHI 2024. DOI: https://doi.org/10.1145/3613904.3642230.
 5. ORANTHRA, docs/62_KERNELIZED_ECOSYSTEM_INTELLIGENCE_ARCHITECTURE_v0.1.md; docs/63_INTELLIGENCE_KERNEL_CONTRACT_AND_COMPOSITION_v0.1.md; docs/64_PERSISTENT_INTENT_MEMORY_AND_TASK_CONTINUITY_v0.1.md; docs/66_KEI_PRIOR_ART_NOVELTY_AND_TWO_LEVEL_PROOF_v0.1.md; docs/67_KEI_EXECUTABLE_KERNEL_GRAPH_AND_INTENT_REFERENCE_v0.1.md on the KEI branch.
 6. ORANTHRA, docs/45_ORANTHRA_SYSTEM_ARCHITECTURE_v0.20.md and docs/61_OS_LAYER_SENSORIUM_AND_COMMAND_RUNTIME_v0.22.md.
