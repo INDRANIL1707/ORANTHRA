@@ -29,7 +29,7 @@ For a declared family of physical or abstract operations, a task-indexed relatio
 
 ### First bounded model
 
-Use the existing finite rational joint-kernel line. An operation is represented by:
+Use the existing finite rational joint-kernel line. The RDC v0.6.0 validation record reports 179 pytest passes; the later RDC Frontier Research v0.2 report records 28 passes, an executed CPU notebook and Python/C++20 numerical agreement. These are recorded package validations, not runs performed in this access-planning session. The reports explicitly leave Lean, hardware simulators and physical measurements unverified. An operation is represented by:
 \[
 Q_a(s;y,s')=P(Y=y,S'=s'\mid S=s,A=a).
 \]
@@ -74,7 +74,7 @@ A declared world-model/epistemic component improves a measurable closed-loop cap
 
 ### First experiment candidate
 
-Select one task from the existing INT/RT-JEPA–WSM research architecture. Recommended starting candidate: action-conditioned next-state prediction and belief revision under hidden physical parameter changes.
+Select one task from the existing INT/RT-JEPA–WSM research architecture. Historical INT×RDC v0.7.6 validation records 358 pytest passes plus 85 unittest subtests; later v0.6.2 package records include additional architecture, schema, simulation and result artifacts. Verify exact package/revision and current test report before quoting a single headline count. Recommended starting candidate: action-conditioned next-state prediction and belief revision under hidden physical parameter changes.
 
 Keep separate:
 - observation and event registration;
@@ -116,7 +116,7 @@ A multimodal, context-aware interaction layer can reduce the work required to tr
 
 ### First product boundary
 
-IIPE software demonstrator on commodity hardware. No custom optical engine or neural decoding required.
+IIPE software demonstrator on commodity hardware. No custom optical engine or neural decoding required. The Library contains an ORANTHRA v0.7.0 archive with a recorded 171-test software-suite pass. Audit that package and map reusable runtime/SDK/interaction components into the current HAA-0.2 repository before creating a duplicate IIPE implementation. The 171 tests are software evidence only; they do not validate real sensors, optics, neural hardware or an integrated wearable.
 
 ### Minimum end-to-end flow
 
