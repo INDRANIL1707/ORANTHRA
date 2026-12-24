@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an original ORANTHRA iWare concept assembly from canonical JSON.
+"""Build an original ORANTHRA eyewear visor concept assembly from canonical JSON.
 
 Nominal multi-body envelope only. Optical, sensor, PCB and battery geometry are
 reservations, not vendor parts or a prescription. Not fit/DFM/FEA/optical validation.
@@ -140,9 +140,9 @@ for x in (-47,-39,39,47):
 
 compound=cq.Compound.makeCompound([shape for _,shape,_ in parts])
 if not compound.isValid(): raise RuntimeError("assembly compound invalid")
-step=OUT/"oranthra_iware_concept_A0.step"
-stl=OUT/"oranthra_iware_concept_A0.stl"
-glb=OUT/"oranthra_iware_concept_A0.glb"
+step=OUT/"oranthra_eyewear_visor_concept_A0.step"
+stl=OUT/"oranthra_eyewear_visor_concept_A0.stl"
+glb=OUT/"oranthra_eyewear_visor_concept_A0.glb"
 cq.exporters.export(compound,str(step))
 cq.exporters.export(compound,str(stl),tolerance=.08,angularTolerance=.12)
 

@@ -1,6 +1,6 @@
 id,work_package,owner_role,dependency,deliverable,acceptance_status
 EW-001,NEXUS source provenance,Integration lead,none,hash register and continuity map,OPEN
-EW-002,Task-specific optical requirements,Product/system architect,EW-001,task measurands and L0/L1 requirements,OPEN
+EW-002,World-registered reticle task requirements,Product/system architect,EW-001,task measurands and L0/L1 requirements,AUTHORED
 EW-003,ODE/OIS contracts,OS and optical leads,EW-002,schemas frames clocks calibration ICD,OPEN
 EW-004,Non-laser P0 optical breadboard,Optical/mechanical lead,EW-003,rig and independent source disable,OPEN
 EW-005,Eye-plane radiometry,Metrology lead,EW-004,calibrated spectrum/luminance map,OPEN

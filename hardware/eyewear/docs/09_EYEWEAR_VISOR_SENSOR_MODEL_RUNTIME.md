@@ -1,6 +1,6 @@
-# ORANTHRA iWare — Sensor, Model and Runtime Co-Design
+# ORANTHRA Eyewear Visor — Sensor, Model and Runtime Co-Design
 
-**Status:** architecture reference. iWare is the current ORANTHRA intelligent-wearable endpoint (Node A), not a separate OS or standalone AI product.
+**Boundary:** the ORANTHRA eyewear visor is Node A, the physical optical/spatial endpoint. It is not a standalone AI assistant and does not own the complete OS or all intelligence computation.
 
 ## Product boundary
 

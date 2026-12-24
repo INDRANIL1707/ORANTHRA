@@ -1,6 +1,6 @@
-# ORANTHRA Eyewear & Optical Platform — EW-0.1
+# ORANTHRA Eyewear Visor & Optical Platform — EW-0.2
 
-This is the current ORANTHRA physical eyewear / iWare engineering workstream. NEXUS is the preserved predecessor research lineage, not a parallel active product identity.
+This is the current ORANTHRA eyewear visor engineering workstream. NEXUS is the preserved predecessor research lineage, not a parallel active product identity.
 
 ## Scope
 - Node A eyewear: ODE, OIS, mechanical frame, sensor placement, local timing/control, power and thermal.
@@ -20,7 +20,7 @@ The first physical prototype remains a non-laser optical breadboard. The P0 → 
 - L2: source/modulator, substrate/coupler, material, prescription, PCB, supplier and production geometry only after repeated measured evidence, uncertainty/tolerance review, DFM/DFT, reliability and safety review.
 
 ## Key documents
-- docs/01_IWARE_PHYSICAL_ARCHITECTURE.md
+- docs/01_EYEWEAR_VISOR_PHYSICAL_ARCHITECTURE.md
 - docs/02_OPTICAL_ENGINE_ARCHITECTURE.md
 - docs/03_MULTIPHYSICS_AND_MODEL_STACK.md
 - docs/04_VERIFIABLE_KICKSTART.md

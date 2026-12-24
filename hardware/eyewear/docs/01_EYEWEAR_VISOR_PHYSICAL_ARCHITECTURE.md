@@ -1,6 +1,6 @@
-# ORANTHRA iWare — Intelligent Wearable / Eyewear Physical Architecture
+# ORANTHRA Eyewear Visor — Physical Product Architecture
 
-**Status:** integrated reference architecture proposal. The label iWare is used as the working name for the ORANTHRA intelligent-wearable endpoint; it is not a separate OS or project.
+**Product identity:** the ORANTHRA eyewear visor is Node A, the physical optical/spatial endpoint. ORANTHRA is the platform identity; NEXUS is preserved as historical architectural lineage. The visor is not a separate OS or intelligence product.
 
 ## 1. System boundary
 The eyewear is Node A, the primary physical human-facing endpoint of a distributed human–world–compute environment. It is not the whole product. ORANTHRA preserves four deployment domains:

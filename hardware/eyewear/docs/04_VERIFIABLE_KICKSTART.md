@@ -19,6 +19,24 @@
 9. Correlate model output with measured values and uncertainty; preserve negative results.
 10. Select the P1 candidate only from task-level Pareto and safety evidence.
 
+## 2A. EW-002 candidate proof task — world-registered reticle under controlled visor motion
+
+**Status:** authored proposal for product/optical owner review; not an approved product requirement and not a measured result.
+
+**Task:** present a monochrome, high-contrast reticle at a known anchor in a calibrated world/target frame. A rigid reference fixture applies repeatable yaw, pitch, roll and translation while independent metrology measures fixture pose and apparent reticle direction at an artificial-eye measurement plane. This is a metrology pattern, not a user-interface demo. Use a non-laser bench setup with external power/compute; no human subject, near-eye exposure or laser source is involved.
+
+**Why this task first:** it makes optical presentation, world geometry, pose capture, event-time alignment, local presentation timing, eye-plane image quality and independent optical measurement falsifiable in one narrow vertical slice. It does not require neural decoding, gaze-based intent inference, binocular rendering or a final frame/battery design. Eye-facing OIS calibration remains separate; gaze does not choose or authorize the reticle anchor.
+
+**Frames:** define `W` as fixed target/world, `F` as the eyewear-visor fixture, `E` as the artificial-eye/pupil measurement frame and `M` as independent metrology. `T_A_from_B` maps coordinates in `B` into `A`. Record handedness, SI units, datum realization, calibration ID, covariance, validity domain and clock epoch. Nominal CAD is not a measured transform.
+
+**Stimulus:** static angular reticle/grid at the centre and task-relevant field locations; controlled single-axis rotations followed by combined-axis motion; translation-only and rotation-only cases to expose coupling; predeclared motion rates/dwell times; then remove/reinstall the optical module and repeat. Pose ranges, grid density and rates must be selected from the proof-task envelope and instrument capability before the first run, not frozen by this proposal.
+
+**Primary measurands:** angular registration error `epsilon_theta = arccos(clip(u_ref · u_meas, -1, 1))` in degrees with pose/angle uncertainty; valid field-cell and artificial-pupil-grid coverage against owner-approved image-quality limits; eye-plane luminance/spectrum with aperture/plane/source-mode metadata and uniformity `L_min/L_mean`; MTF versus field and pupil; distortion and ghost/stray-light maps; Michelson contrast `(L_max-L_min)/(L_max+L_min)`; trigger-to-photon response with p50/p95/p99/max, jitter, dropped/late frames and clock-map uncertainty; independent optical safe-off decay under watchdog/monitor/thermal-surrogate fault injection.
+
+**Comparator and acceptance:** compare a static optical-path baseline with open-loop pose playback and sensor-driven local presentation using identical target, source mode, pupil/field sampling, instrument calibration and timing definitions. Report measured versus predicted residuals; the model is not ground truth. No universal FOV, eye-box, MTF, luminance, registration or latency threshold is assigned here. The owner must approve task-derived limits and an uncertainty budget before measurement. Close only with repeated calibrated `MEASURED_BENCH` evidence, immutable raw artifacts and independent review. Missing calibration/data, uncertainty overlap, stale clock epoch or non-repeatable assembly remains OPEN/INDETERMINATE, never PASS.
+
+**Exclusions:** no consumer comfort conclusion, prescription, eye-safety certification, topology/vendor freeze, binocular requirement or claim that current concept CAD meets the task.
+
 ## 3. Work packages
 | ID | Work | Deliverable | Acceptance |
 |---|---|---|---|
