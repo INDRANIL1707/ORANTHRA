@@ -6,6 +6,12 @@
 
 Turn the recovered NEXUS lineage and current ORANTHRA implementation records into complete, falsifiable architectural manuscripts. The purpose is not to produce persuasive marketing text. It is to define the system, identify nearest prior art, formalize interfaces, expose unproven assumptions and specify the experiments that can reject the architecture.
 
+## Prompt and source recovery protocol
+
+The current prompt dispatch baseline is the recovered ORANTHRA Environment Master Prompt Pack v0.1 (23 December 2026). Read its 00_GLOBAL_CONTEXT.md first, then exactly one specialist prompt and the TASK_ASSIGNMENT_TEMPLATE.md for the assigned task. Prompt 15 is mandatory context whenever NEXUS source, SDK, CAD or archive migration is discussed. The 24 December Eyewear Visor / Optical Platform v0.2 package is the current physical/optical subdomain source. Do not treat the older NEXUS master-build prompt as current programme authority when it conflicts with the ORANTHRA Global Context or later architecture decisions.
+
+The curated archive index and its SHA-256 values are in papers/foundations/v1.0/01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md. Preserve original ZIPs and NEXUS repository history. Inventory, compare and test before migration; no source package is considered migrated because it is merely present in a recovery directory.
+
 ## Source authority
 
 1. Exact accepted Git commit, code, schemas, test outputs, experiment manifests, evidence ledger and accepted ADR.
@@ -35,7 +41,7 @@ Keep these identities separate:
 
 1. Resolve the manuscript question and exact system boundary.
 2. Inspect the current branch tree, exact files, PR state and commit SHA.
-3. Read the predecessor source documents and the successor documents that supersede or refine them.
+3. Read the predecessor source documents, the recovered archives/continuation prompts and the successor documents that supersede or refine them. Use the archive index to identify exact versions and maturity.
 4. Build a claim-to-source matrix with exact file paths, source versions, dates and status.
 5. Retrieve primary paper/supplement or official standard before extracting a technical claim.
 6. Record prior art and the strongest counterexample before stating a contribution.
@@ -44,7 +50,8 @@ Keep these identities separate:
 9. Specify failure states, degraded modes, authority boundaries, privacy and recovery.
 10. Define baselines, held-out splits, metrics, stopping rules and falsifiers.
 11. Red-team novelty and implementation claims.
-12. Update the source crosswalk, paper index and continuation handoff.
+12. Update the source crosswalk, recovered archive index, paper index and continuation handoff.
+13. For any proposed NEXUS-to-ORANTHRA code reuse, compare exact source, schema, package/license, tests and runtime contracts; write an ADR and compatibility tests before migrating.
 
 ## Required paper contents
 
