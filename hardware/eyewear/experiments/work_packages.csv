@@ -1,0 +1,17 @@
+id,work_package,owner_role,dependency,deliverable,acceptance_status
+EW-001,NEXUS source provenance,Integration lead,none,hash register and continuity map,OPEN
+EW-002,Task-specific optical requirements,Product/system architect,EW-001,task measurands and L0/L1 requirements,OPEN
+EW-003,ODE/OIS contracts,OS and optical leads,EW-002,schemas frames clocks calibration ICD,OPEN
+EW-004,Non-laser P0 optical breadboard,Optical/mechanical lead,EW-003,rig and independent source disable,OPEN
+EW-005,Eye-plane radiometry,Metrology lead,EW-004,calibrated spectrum/luminance map,OPEN
+EW-006,Image quality map,Optical lead,EW-004,FOV MTF eyebox transmission and artifacts,OPEN
+EW-007,Coupler trade study,Photonics lead,EW-005;EW-006,matched coupon comparison,OPEN
+EW-008,OIS calibration,Perception lead,EW-003,camera/IMU calibration and invalidation,OPEN
+EW-009,Capture-to-photon trace,Real-time lead,EW-003,hardware-triggered timing distribution,OPEN
+EW-010,Thermal-to-registration,Multiphysics lead,EW-004;EW-008,measured coupled thermal drift,OPEN
+EW-011,Power and resource budgets,Embedded lead,EW-004,measured rails and energy per task,OPEN
+EW-012,OS vertical slice,OS integration lead,EW-003,request-to-local-display-to-outcome trace,OPEN
+EW-013,Fault injection,Independent verification,EW-004;EW-012,fault/safe-off/recovery evidence,OPEN
+EW-014,Tolerance/serviceability,Mechanical lead,EW-004;EW-010,datum stack assembly and DFM/DFT,OPEN
+EW-015,P1 host-assisted monocular mule,System integration lead,EW-005;EW-013,integrated prototype correlation,OPEN
+EW-016,P2 binocular decision gate,Architecture board,EW-015,optical comfort thermal safety and reliability evidence,OPEN
