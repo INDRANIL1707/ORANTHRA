@@ -1,0 +1,16 @@
+--- a/orchestration/schemas/multi_system_task.schema.json
++++ b/orchestration/schemas/multi_system_task.schema.json
+@@
+           "hardware",
+           "agentic",
+           "integration",
+-          "release"
++          "release",
++          "architecture"
+@@
+               "RTL_SIMULATED",
+               "SYNTHESISED",
+               "PHYSICAL_MEASUREMENT",
+-              "INDEPENDENT_REPLICATION"
++              "INDEPENDENT_REPLICATION",
++              "FORMAL_SOURCE"
