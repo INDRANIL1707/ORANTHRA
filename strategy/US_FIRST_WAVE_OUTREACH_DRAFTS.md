@@ -38,7 +38,7 @@ Independent Researcher
 ## 2. INT — Andrea Bajcsy, Carnegie Mellon Robotics Institute / Intent Lab
 
 **Official profile:** https://www.ri.cmu.edu/directory/andrea-bajcsy  
-**Contact listed by CMU:** abajcsy@cmu.edu  
+**Contact listed by CMU:** abajcsy@andrew.cmu.edu  
 **Subject:** Research question on uncertainty-aware world models for embodied systems
 
 Dear Professor Bajcsy,
@@ -119,7 +119,7 @@ ORANTHRA — Independent Research and Engineering
 ## 5. ORANTHRA near-eye systems — Hong Hua, University of Arizona / 3DVIS Lab
 
 **Official profile:** https://optics.arizona.edu/person/hong-hua  
-**Contact:** use the official faculty profile or laboratory contact route.  
+**Official profile contact:** hhua@optics.arizona.edu.  
 **Subject:** Question on near-eye display metrology and calibration
 
 Dear Professor Hua,
