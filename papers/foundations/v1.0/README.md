@@ -32,7 +32,12 @@ When sources disagree, record the conflict and reconcile against exact Git state
 
 ## Lineage and source reconciliation
 
-See 00_NEXUS_TO_ORANTHRA_LINEAGE_AND_SOURCE_CROSSWALK.md. The historic NEXUS repository and the ORANTHRA successor are kept intact as separate Git histories. NEXUS is lineage, not a parallel active product identity.
+See 00_NEXUS_TO_ORANTHRA_LINEAGE_AND_SOURCE_CROSSWALK.md and 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md. The historic NEXUS repository and the ORANTHRA successor are kept intact as separate Git histories; 13 curated Library ZIP packages were also recovered and hash-verified. NEXUS is lineage, not a parallel active product identity.
+
+## Recovery and next integration node
+
+- 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md records the recovered NEXUS/ORANTHRA ZIP sources, SHA-256 values, local SDK test results and historical digital-twin validation boundaries.
+- 02_NEXT_NODE_SENSORIUM_ODE_CONTRACT_CLOSURE.md defines the next technical node: close OCSF quality versus Sensorium confidence, native capture time, spatial calibration/covariance, ODE presentation semantics and payload security before a Node A vertical slice.
 
 ## Required companion sources
 
@@ -67,7 +72,8 @@ No novelty claim is made for multimodal fusion, smart eyewear, agent orchestrati
 
 1. Review F01 and freeze only the shared vocabulary and system boundary.
 2. Red-team F02 and the evidence/authority boundary.
-3. Reconcile F03 to the current visor PR #34 and ODE/OIS contract.
+3. Reconcile F03 to the current visor PR #34 and ODE/OIS contract, including recent optical eye-sensing prior art.
 4. Reconcile F04 against the HAA-0.3 IPP descriptor and queue references.
 5. Review F05 against KEI PR #29 and close its persistent-storage and integration gaps.
-6. Approve one P0 proof task, the measurement chain and owner-specified thresholds before any direct physical acceptance claim.
+6. Close ORA-INT-NODE-01 contract decisions and conformance tests before Node A integration.
+7. Approve one P0 proof task, the measurement chain and owner-specified thresholds before any direct physical acceptance claim.
