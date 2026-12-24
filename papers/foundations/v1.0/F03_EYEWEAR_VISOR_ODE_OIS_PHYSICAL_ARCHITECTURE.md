@@ -56,9 +56,9 @@ ODE begins at the electrical source/driver boundary and ends at the measured eye
 
 Source, image modulator, beam steering and guide are distinct functions even where a supplier packages them together. Every stage adds optical loss, aberration, tolerance, ghost paths, stray light, power or heat.
 
-### 2.2 OIS — inward eye and outward world sensing
+### 2.2 OIS — Optical Interaction Sensing: inward eye and outward world measurement
 
-OIS is an input/measurement system. It includes:
+OIS (Optical Interaction Sensing) is an input/measurement system. It includes:
 
 - eye-facing camera(s), illumination, filters, baffles and mounts;
 - pupil, iris, eyelid and corneal-feature estimators;
@@ -150,6 +150,10 @@ F=J^\top R^{-1}J.
 \]
 
 Small eigenvalues or nearly collinear columns of the noise-whitened Jacobian indicate combinations of physical state that are weakly observable. The correct response may be another camera/feature, additional frame/fit sensing, a calibration routine, an uncertainty increase or an UNOBSERVABLE status. More model capacity does not create missing measurement information.
+
+Recent SIGGRAPH Asia 2026 work makes this observability issue concrete. Sun et al. jointly co-design a nanophotonic metasurface, sensor sampling and reconstruction network to separate eye rotation from eyewear slippage optically. Their fabricated benchtop prototype was evaluated with 20 subjects and motorized slippage stages; the authors report 1.17° mean gaze error under axial slippage versus 2.02° for a hyperbolic-lens baseline, and 0.52 mm versus 0.95 mm slippage MAE. These are external research results, not ORANTHRA performance. They show that the optical measurement function itself can encode information that a downstream network otherwise cannot recover reliably.
+
+Zheng et al. report a complementary task-driven optical sensing prototype: a microlens/mask encoder, a 4×4 phototransistor array and a lightweight decoder, with a reported 3.4 ms sensing-to-inference latency. The paper is a useful OIS architecture comparator because it trades full-image acquisition for a compact task-specific optical measurement. Its latency definition and task/accuracy envelope differ from other gaze systems; it must not be compared as a direct apples-to-apples speed claim without the full protocol.
 
 ### 5.2 Calibration graph
 
@@ -251,10 +255,12 @@ The first wearable breadboard should use non-laser optics. Any laser/retinal bra
 ## References and source anchors
 
 1. Yun, J.-G. et al. “Metasurface waveguides for all-day augmented reality glasses.” Nature 659, 640–646 (2026). DOI: https://doi.org/10.1038/s41586-026-11277-x. Published 11 November 2026.
-2. ORANTHRA, hardware/eyewear/docs/01_EYEWEAR_VISOR_PHYSICAL_ARCHITECTURE.md.
-3. ORANTHRA, hardware/eyewear/docs/02_OPTICAL_ENGINE_ARCHITECTURE.md.
+2. Sun, J. et al. “Efficient Nano-Optical Eye Tracking for Smart Glasses.” SIGGRAPH Asia 2026. Official project/results page: https://princeton-computational-imaging.github.io/NanoEyeTracking/.
+3. Zheng, Y. et al. “Low Latency Gaze Tracking via Latent Optical Sensing.” SIGGRAPH Asia 2026. arXiv:2605.17990. https://arxiv.org/abs/2605.17990.
+8. ORANTHRA, hardware/eyewear/docs/01_EYEWEAR_VISOR_PHYSICAL_ARCHITECTURE.md.
+9. ORANTHRA, hardware/eyewear/docs/02_OPTICAL_ENGINE_ARCHITECTURE.md.
 4. ORANTHRA, hardware/eyewear/docs/03_MULTIPHYSICS_AND_MODEL_STACK.md.
 5. ORANTHRA, hardware/eyewear/docs/08_EVIDENCE_AND_TOOLCHAIN.md.
 6. ORANTHRA, hardware/eyewear/docs/09_EYEWEAR_VISOR_SENSOR_MODEL_RUNTIME.md.
 7. ORANTHRA, hardware/eyewear/docs/10_OPTICAL_RESEARCH_DECISION_MATRIX.md and docs/11_SENSORIUM_ODE_CONTRACT_MAPPING.md on the visor branch.
-8. ORANTHRA, hardware/HAA-0.3/docs/interfaces/OPTICAL_PRESENTATION_ADMISSION_REFERENCE.md and docs/verification/P0_WORLD_REGISTERED_INTERACTION_PROOF_v0.7.md on the HAA-0.3 branch.
+10. ORANTHRA, hardware/HAA-0.3/docs/interfaces/OPTICAL_PRESENTATION_ADMISSION_REFERENCE.md and docs/verification/P0_WORLD_REGISTERED_INTERACTION_PROOF_v0.7.md on the HAA-0.3 branch.
