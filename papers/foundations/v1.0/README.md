@@ -32,7 +32,7 @@ When sources disagree, record the conflict and reconcile against exact Git state
 
 ## Lineage and source reconciliation
 
-See 00_NEXUS_TO_ORANTHRA_LINEAGE_AND_SOURCE_CROSSWALK.md and 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md. The historic NEXUS repository and the ORANTHRA successor are kept intact as separate Git histories; 13 curated Library ZIP packages were also recovered and hash-verified. NEXUS is lineage, not a parallel active product identity.
+See 00_NEXUS_TO_ORANTHRA_LINEAGE_AND_SOURCE_CROSSWALK.md and 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md. The historic NEXUS repository and the ORANTHRA successor are kept intact as separate Git histories; 12 curated Library ZIP packages were also recovered and hash-verified. NEXUS is lineage, not a parallel active product identity.
 
 ## Recovery and next integration node
 
