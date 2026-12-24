@@ -63,7 +63,7 @@ The following state was recovered from exact repository branches, open pull requ
 | EuRoC VIO validation | PR #33; agentic/v0.25.0-euroc-stereo-inertial-validation | Stereo-inertial dataset validation, ROS bag conversion, ORB-SLAM3/VINS-Fusion runner and metric evaluator | Open draft, unmerged; dataset/native run not claimed |
 | HAA-0.3 system co-design | PR #30; research/oranthra-system-codesign-v0.7.0 | P0–P6 dataflow partitions, optical/HCI/neural contracts, local deterministic path, IPP reference, P0 world-registered interaction protocol | Open draft, unmerged |
 | Kernelized Ecosystem Intelligence | PR #29; research/oranthra-kernelized-ecosystem-intelligence-v0.1.0 | Typed kernel graph, persistent intent, task and outcome continuity | Open draft, unmerged |
-| Eyewear visor / ODE-OIS | PR #34; research/oranthra-eyewear-optical-platform-v0.2 | Physical visor architecture, ODE/OIS, CAD and reduced-order models, schemas, notebooks and work packages | Open draft, unmerged |
+| Eyewear visor / ODE-OIS | PR #34; research/oranthra-eyewear-optical-platform-v0.1 | Physical visor architecture, ODE/OIS, CAD and reduced-order models, schemas, notebooks and work packages | Open draft, unmerged |
 
 ## 5. Terminology lock for this paper series
 
