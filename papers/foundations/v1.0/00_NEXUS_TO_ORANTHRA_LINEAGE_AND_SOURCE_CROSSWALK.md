@@ -22,7 +22,7 @@ No ZIP archive or DOCX file was found among the tracked NEXUS GitHub blobs at th
 
 The NEXUS top-level README is only a minimal title. The nexus-os/NEXUS_OS_README.md and Frontier_problems.md are the substantive Markdown sources recovered here.
 
-The separate Library ZIP corpus **was recovered** in this pass and materialized under a dedicated staging directory; it is not part of the NEXUS GitHub tree. Thirteen curated packages passed ZIP member-integrity checks and SHA-256 recording, including NEXUS.zip, nexus-kernel(2).zip, two NEXUS SDK packages, the v1.3 digital twin, continuation packets, the current ORANTHRA prompt pack, ORANTHRA platform v0.7.0 and the 24 December eyewear v0.2 package. See 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md for exact size/hash/evidence boundaries. The Library inventory exposed 134 ZIP entries overall, but only the curated 13 were materialized and screened in this pass.
+The separate Library ZIP corpus **was recovered** in this pass and materialized under a dedicated staging directory; it is not part of the NEXUS GitHub tree. Thirteen curated packages passed ZIP member-integrity checks and SHA-256 recording, including NEXUS.zip, nexus-kernel(2).zip, two NEXUS SDK packages, the v1.3 digital twin, continuation packets, the current ORANTHRA prompt pack, ORANTHRA platform v0.7.0 and the 24 December eyewear v0.2 package. See 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md for exact size/hash/evidence boundaries. The Library inventory exposed 134 ZIP entries overall, but only the curated 12 were materialized and screened in this pass.
 
 ## 2. NEXUS concepts that survive
 
