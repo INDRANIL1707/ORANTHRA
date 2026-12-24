@@ -7,7 +7,7 @@
 
 ## Abstract
 
-The ORANTHRA eyewear visor is the primary human-facing optical/spatial endpoint of a distributed human–world–compute platform. Its physical architecture cannot be reduced to a display module embedded in a glasses frame: the frame is a metrology structure that couples optical output, eye measurement, world sensing, mechanical fit, power, thermal behavior, timing and calibration. This paper specifies two distinct optical systems. The Optical Display Engine (ODE) generates and transports light from source and image modulation through relay, in-coupling, waveguide/pupil expansion and eye-box to the eye plane. The Optical Input/Sensing system (OIS) measures the inward eye state and outward world state, emitting calibrated observations with time, frame, covariance and validity. They share physical datums, temperature, pose and calibration dependencies but have different measurands, failure modes and software authorities. The visor is Node A in a four-domain deployment model; body acquisition, compute reservoir and external ecosystem remain separate nodes. A local deterministic sensor-to-pose-to-late-latch-to-scanout path must continue to operate safely when remote intelligence is delayed or absent. We define subsystem contracts, candidate optical branches, multi-physics model hierarchy, calibration dependencies, P0 proof task and staged P0/P1/P2 product progression. The candidate optical directions remain open until a common eye-plane measurement protocol and calibrated bench data discriminate them. The paper makes no claim of an ORANTHRA optical performance result, eye-safety qualification or fabrication readiness.
+The ORANTHRA eyewear visor is the primary human-facing optical/spatial endpoint of a distributed human–world–compute platform. Its physical architecture cannot be reduced to a display module embedded in a glasses frame: the frame is a metrology structure that couples optical output, eye measurement, world sensing, mechanical fit, power, thermal behavior, timing and calibration. This paper specifies two distinct optical systems. The Optical Display Engine (ODE) generates and transports light from source and image modulation through relay, in-coupling, waveguide/pupil expansion and eye-box to the eye plane. The Optical Interaction Sensing system (OIS) measures the inward eye state and outward world state, emitting calibrated observations with time, frame, covariance and validity. They share physical datums, temperature, pose and calibration dependencies but have different measurands, failure modes and software authorities. The visor is Node A in a four-domain deployment model; body acquisition, compute reservoir and external ecosystem remain separate nodes. A local deterministic sensor-to-pose-to-late-latch-to-scanout path must continue to operate safely when remote intelligence is delayed or absent. We define subsystem contracts, candidate optical branches, multi-physics model hierarchy, calibration dependencies, P0 proof task and staged P0/P1/P2 product progression. The candidate optical directions remain open until a common eye-plane measurement protocol and calibrated bench data discriminate them. The paper makes no claim of an ORANTHRA optical performance result, eye-safety qualification or fabrication readiness.
 
 ## 1. Physical product boundary
 
@@ -257,10 +257,10 @@ The first wearable breadboard should use non-laser optics. Any laser/retinal bra
 1. Yun, J.-G. et al. “Metasurface waveguides for all-day augmented reality glasses.” Nature 659, 640–646 (2026). DOI: https://doi.org/10.1038/s41586-026-11277-x. Published 11 November 2026.
 2. Sun, J. et al. “Efficient Nano-Optical Eye Tracking for Smart Glasses.” SIGGRAPH Asia 2026. Official project/results page: https://princeton-computational-imaging.github.io/NanoEyeTracking/.
 3. Zheng, Y. et al. “Low Latency Gaze Tracking via Latent Optical Sensing.” SIGGRAPH Asia 2026. arXiv:2605.17990. https://arxiv.org/abs/2605.17990.
-8. ORANTHRA, hardware/eyewear/docs/01_EYEWEAR_VISOR_PHYSICAL_ARCHITECTURE.md.
-9. ORANTHRA, hardware/eyewear/docs/02_OPTICAL_ENGINE_ARCHITECTURE.md.
-4. ORANTHRA, hardware/eyewear/docs/03_MULTIPHYSICS_AND_MODEL_STACK.md.
-5. ORANTHRA, hardware/eyewear/docs/08_EVIDENCE_AND_TOOLCHAIN.md.
-6. ORANTHRA, hardware/eyewear/docs/09_EYEWEAR_VISOR_SENSOR_MODEL_RUNTIME.md.
-7. ORANTHRA, hardware/eyewear/docs/10_OPTICAL_RESEARCH_DECISION_MATRIX.md and docs/11_SENSORIUM_ODE_CONTRACT_MAPPING.md on the visor branch.
+4. ORANTHRA, hardware/eyewear/docs/01_EYEWEAR_VISOR_PHYSICAL_ARCHITECTURE.md.
+5. ORANTHRA, hardware/eyewear/docs/02_OPTICAL_ENGINE_ARCHITECTURE.md.
+6. ORANTHRA, hardware/eyewear/docs/03_MULTIPHYSICS_AND_MODEL_STACK.md.
+7. ORANTHRA, hardware/eyewear/docs/08_EVIDENCE_AND_TOOLCHAIN.md.
+8. ORANTHRA, hardware/eyewear/docs/09_EYEWEAR_VISOR_SENSOR_MODEL_RUNTIME.md.
+9. ORANTHRA, hardware/eyewear/docs/10_OPTICAL_RESEARCH_DECISION_MATRIX.md and docs/11_SENSORIUM_ODE_CONTRACT_MAPPING.md on the visor branch.
 10. ORANTHRA, hardware/HAA-0.3/docs/interfaces/OPTICAL_PRESENTATION_ADMISSION_REFERENCE.md and docs/verification/P0_WORLD_REGISTERED_INTERACTION_PROOF_v0.7.md on the HAA-0.3 branch.
