@@ -19,7 +19,7 @@ Do not pitch all three as one undifferentiated project to a researcher. Each con
 
 ### RDC
 
-Existing materials include the December 15 mathematical-engine master directive, the RDC deep-work patch, a formal proof queue, and Paper RDC-16 on joint stochastic kernels and predictive closure. The mathematical agenda includes predictive quotient/update closure, observable holonomy, persistent device uncertainty, calibration decision value, process composition, stability, topology/geometry and communication/thermodynamic costs.
+Existing materials include the December 15 mathematical-engine master directive, the RDC deep-work v0.6.0 package, a formal proof queue, Paper RDC-16 on joint stochastic kernels and predictive closure, and a later RDC Frontier Research v0.2 package dated 22 December. The mathematical agenda includes predictive quotient/update closure, observable holonomy, persistent device uncertainty, calibration decision value, process composition, stability, topology/geometry and communication/thermodynamic costs.
 
 **Current defensible claim:** a substantial research specification and finite exact software/reference work have been developed. The records explicitly identify the joint law
 Q_a(s;y,s') = P(Y=y,S'=s' | S=s,A=a)
@@ -27,17 +27,19 @@ as the general stochastic operation contract, rather than assuming separate outp
 
 **Do not claim:** a validated new physical computing law, a fabricated RPE/RCF, measured device dynamics, completed Lean verification, or superiority over CPU/GPU/PIM/CIM. The directive itself says source authored is not proof passed and defines staged gates.
 
+**Recorded software evidence:** RDC v0.6.0 validation report records 179 pytest tests passed, 19 notebooks / 87 code cells syntax/schema validated, and one CPU-executed EVSI notebook. The report explicitly says Lean/Lake, TLC, Ramulator/PIMID, CUDA/GPU, MuJoCo, SPICE, RTL/EDA and physical-device measurement were not executed. The later RDC Frontier Research v0.2 validation report records 28 tests, a deterministic reference run, a CPU notebook execution and Python/C++20 thermal-oracle agreement (maximum absolute difference about 1.6e-14). These are recorded package results, not freshly rerun in this access-planning task.
+
 **First external-review question:** under what conditions does a task-indexed predictive quotient remain sufficient and update-closed when physical operations jointly affect readout and successor state, especially with persistent latent device parameters and reconfiguration history?
 
 **First evidence conversion:** audit the exact finite rational reference and its tests; select one theorem/counterexample pair; reproduce it from a clean environment; pin dependencies and preserve logs; then submit the formal claim and counterexample to an independent reviewer.
 
 ### INT
 
-Existing Library records include the INT embodied-autonomy research architecture, INT/RDC semantic boundary and interface contract, RT-JEPA–WSM/UWERT interface, paper programme, and a project-state record describing a Python reference package, 19 unit tests, schemas and synthetic simulations.
+Existing Library records include the INT embodied-autonomy research architecture, INT/RDC semantic boundary and interface contract, RT-JEPA–WSM/UWERT interface, a v0.6.2 package README describing 17 paper drafts, a Python reference package, 19 JSON Schemas, synthetic simulations and results, plus historical validation reports for INT×RDC v0.7.6 (358 pytest tests and 85 unittest subtests). An older project-state snapshot mentions 19 tests; it is not the latest evidence count.
 
 **Current defensible claim:** a defined research architecture and model/evaluation interfaces exist; the architecture distinguishes computation from epistemic warrant, keeps UWERT independent, and treats RT-JEPA–WSM as one predictor rather than the entire intelligence system.
 
-**Do not claim:** the listed tests pass in the present environment, that synthetic simulations are real-world evidence, or that the system demonstrates general autonomy. Verify current repository state, test logs, seeds and artifacts before external claims.
+**Do not claim:** historical test counts have been rerun against the latest package in the present environment, that synthetic simulations are real-world evidence, or that the system demonstrates general autonomy. Verify the exact release/package identity, test logs, seeds and artifacts before external claims.
 
 **First external-review question:** does the proposed separation between canonical world-state, learned predictor, persistent memory, uncertainty and action selection improve closed-loop predictive reliability under interventions and distribution shifts compared with strong model-based and direct-policy baselines?
 
@@ -48,7 +50,7 @@ Existing Library records include the INT embodied-autonomy research architecture
 The private repository contains HAA-0.2 architecture, optical-engine, neural acquisition/BCI, information-processing, connectivity/synchronisation, requirements, interface-control, decisions, evidence ledger, build status and verification plan.
 
 The current BUILD_STATUS records:
-- optical k-space/étendue/throughput calculator: **SIMULATED**, 140 parameter rows;
+- optical k-space/étendue/throughput calculator: **SIMULATED**, 140 parameter rows in the HAA-0.2 build-status record;
 - OCSF JSON Schema: **SCHEMA-VALIDATED**;
 - five SVG diagrams: **RENDERED**;
 - offline explorer: **RENDERED**;
@@ -61,7 +63,7 @@ The README correctly describes ORANTHRA as an architecture and research-engineer
 
 **First external-review question for IIPE:** can multimodal evidence with explicit time, quality and provenance be converted into a typed, uncertainty-aware intent projection that improves task completion and reduces correction/false activation compared with voice-only and conventional command baselines?
 
-**First evidence conversion:** implement an end-to-end software demonstrator with camera/microphone or recorded inputs, context, candidate intent hypotheses, uncertainty/abstention, typed capability resolution, explicit user confirmation and a safe sandbox action. Measure task success, latency, correction rate, false activation, calibration and abstention quality. Do not imply custom optics or BCI are required for this first demonstration.
+**First evidence conversion:** inspect the later ORANTHRA v0.7.0 archive and its 171-test validation record before creating another IIPE implementation; determine what existing runtime/SDK/interaction components can be reused. Then implement or complete an end-to-end software demonstrator with camera/microphone or recorded inputs, context, candidate intent hypotheses, uncertainty/abstention, typed capability resolution, explicit user confirmation and a safe sandbox action. Measure task success, latency, correction rate, false activation, calibration and abstention quality. Do not imply custom optics or BCI are required for this first demonstration.
 
 ## 3. US prospect shortlist — first-pass, relevance-ranked
 
