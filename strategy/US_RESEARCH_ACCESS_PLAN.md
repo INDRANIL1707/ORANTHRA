@@ -98,7 +98,7 @@ These are complementary reviewers, not interchangeable endorsements. Parto is th
 
 | Priority | Researcher / group | Relevant fit | Specific question to take |
 |---|---|---|---|
-| 1 | [Andrea Bajcsy, Intent Robotics Lab, Carnegie Mellon](https://www.cs.cmu.edu/~abajcsy/index.html) — abajcsy@cmu.edu | Uncertainty quantification, safe interaction, world modelling and embodied robotics | What evaluation isolates whether explicit epistemic uncertainty and model diagnosis improve safe action selection under ambiguous goals and model error? |
+| 1 | [Andrea Bajcsy, Intent Robotics Lab, Carnegie Mellon](https://www.cs.cmu.edu/~abajcsy/index.html) — abajcsy@andrew.cmu.edu | Uncertainty quantification, safe interaction, world modelling and embodied robotics | What evaluation isolates whether explicit epistemic uncertainty and model diagnosis improve safe action selection under ambiguous goals and model error? |
 | 2 | [Multimodal Intelligence Lab, University of Washington Tacoma](https://depts.washington.edu/uwmilab/) | Multimodal world models, memory, prediction and planning | Which benchmark would best test action-conditioned world-state prediction and memory under incomplete observations? |
 | 3 | [Brains, Bots & Behavior Lab, Johns Hopkins](https://b3.cs.jhu.edu/) | Human data, intent/goal representations, embodied prediction and robots around people | How should intent and human-behaviour prediction be evaluated without leaking future information from demonstrations or video? |
 | 4 | [RobIn Lab, UT Austin](https://robin-lab.cs.utexas.edu/) | Interactive robot learning, multimodal perception, planning and sim-to-real | Which contact-rich or interaction-rich task would provide a hard, reproducible test of predictive models versus direct policies? |
