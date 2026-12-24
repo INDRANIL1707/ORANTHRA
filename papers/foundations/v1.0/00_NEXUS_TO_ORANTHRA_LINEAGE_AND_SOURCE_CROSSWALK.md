@@ -22,7 +22,7 @@ No ZIP archive or DOCX file was found among the tracked NEXUS GitHub blobs at th
 
 The NEXUS top-level README is only a minimal title. The nexus-os/NEXUS_OS_README.md and Frontier_problems.md are the substantive Markdown sources recovered here.
 
-Notion contains prior package references to downloadable ZIP/PDF outputs, but those historical sandbox paths were not present in the active file runtime. They are not treated as recovered binary files. The GitHub source corpus is the verified recovery path for this continuation.
+The separate Library ZIP corpus **was recovered** in this pass and materialized under a dedicated staging directory; it is not part of the NEXUS GitHub tree. Thirteen curated packages passed ZIP member-integrity checks and SHA-256 recording, including NEXUS.zip, nexus-kernel(2).zip, two NEXUS SDK packages, the v1.3 digital twin, continuation packets, the current ORANTHRA prompt pack, ORANTHRA platform v0.7.0 and the 24 December eyewear v0.2 package. See 01_RECOVERED_ARCHIVE_INDEX_AND_INTEGRITY.md for exact size/hash/evidence boundaries. The Library inventory exposed 134 ZIP entries overall, but only the curated 13 were materialized and screened in this pass.
 
 ## 2. NEXUS concepts that survive
 
@@ -63,7 +63,7 @@ The following state was recovered from exact repository branches, open pull requ
 | EuRoC VIO validation | PR #33; agentic/v0.25.0-euroc-stereo-inertial-validation | Stereo-inertial dataset validation, ROS bag conversion, ORB-SLAM3/VINS-Fusion runner and metric evaluator | Open draft, unmerged; dataset/native run not claimed |
 | HAA-0.3 system co-design | PR #30; research/oranthra-system-codesign-v0.7.0 | P0–P6 dataflow partitions, optical/HCI/neural contracts, local deterministic path, IPP reference, P0 world-registered interaction protocol | Open draft, unmerged |
 | Kernelized Ecosystem Intelligence | PR #29; research/oranthra-kernelized-ecosystem-intelligence-v0.1.0 | Typed kernel graph, persistent intent, task and outcome continuity | Open draft, unmerged |
-| Eyewear visor / ODE-OIS | PR #34; research/oranthra-eyewear-optical-platform-v0.1 | Physical visor architecture, ODE/OIS, CAD and reduced-order models, schemas, notebooks and work packages | Open draft, unmerged |
+| Eyewear visor / ODE-OIS | PR #34; research/oranthra-eyewear-optical-platform-v0.2 | Physical visor architecture, ODE/OIS, CAD and reduced-order models, schemas, notebooks and work packages | Open draft, unmerged |
 
 ## 5. Terminology lock for this paper series
 
@@ -75,7 +75,7 @@ The following state was recovered from exact repository branches, open pull requ
 - Node C: compute reservoir, workstation or host-class compute.
 - Node D: external phones, PCs, displays, robots, machines and permissioned services.
 - ODE: Optical Display Engine — outgoing optical presentation chain.
-- OIS: Optical Input/Sensing — inward eye and outward world measurement system.
+- OIS: Optical Interaction Sensing — inward eye and outward world measurement system.
 - NIRA: neural/neuromotor reconstruction and evidence interpretation, not action authorization.
 - IIPE: Interaction Interpretation and Prediction Engine, which proposes hypotheses and semantic projections, not permissions.
 - Sensorium: typed event ingress, time/provenance, freshness and source-quality fabric.
@@ -106,7 +106,10 @@ The following must remain separate:
 ## 7. Recovery caveats and next actions
 
 - The archived NEXUS PDFs are present but were not audited in the active recovery. Before quoting them, render and inspect every page, then extract searchable text and record checksums.
-- The Notion-referenced historical ZIP archives were not found in the NEXUS GitHub tree or active local mount. Locate the exact original upload or release artifact before claiming byte-for-byte archive recovery.
+- The NEXUS and ORANTHRA Library ZIPs listed in the recovered archive index are now byte-verified in the recovery staging area. Do not infer that the entire 134-item Library ZIP inventory was audited.
 - Do not modify the NEXUS repository as part of normal ORANTHRA development. Keep lineage as a read-only source unless an explicit archival correction is approved.
 - Update only successor documents and add source crosswalks. Preserve old NEXUS and early ORANTHRA drafts for traceability.
+- The recovered NEXUS SDK is not migrated. Its standalone JavaScript/TypeScript package passed 26 Node tests and schema-fixture validation during this recovery, but it still needs an ORANTHRA protocol/identity/transport/permission conformance ADR before adoption.
+- The NEXUS v1.3 Digital Twin archive carries a historical 19 October 2026 release validation (27 tests and software/geometry/bridge checks) with synthetic sensor inputs; its own report marks Blender/Cycles, Unreal, Isaac, optical physics, biosensors, human-fit biomechanics and measured power/thermal performance unvalidated.
+- The 23 December ORANTHRA Environment Master Prompt Pack v0.1 is the current dispatch baseline: Global Context + exactly one specialist prompt + task assignment. Prompt 15 is the required migration/audit procedure. The 24 December eyewear v0.2 package governs its physical subdomain.
 - Reconcile each paper against the exact branch head and PR diffs before external publication.
