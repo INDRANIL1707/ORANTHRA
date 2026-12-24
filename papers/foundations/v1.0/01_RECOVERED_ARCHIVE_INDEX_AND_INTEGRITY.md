@@ -123,7 +123,7 @@ NEXUS_MASTER_ARCHITECTURE_CONTINUATION_PACKET_v4.0.zip includes a v4.0 continuat
 
 ## 6. Recovery limitations
 
-- The curated core package above is not every ZIP in the user's Library. The inventory showed 134 ZIP entries, of which this pass materialized and integrity-checked 13 relevant packages.
+- The curated core package above is not every ZIP in the user's Library. The inventory showed 134 ZIP entries, of which this pass materialized and integrity-checked 12 relevant packages.
 - The NEXUS PDFs in the GitHub tree and the PDF annex in continuation packet v4.0 were not rendered and audited page by page in this pass. Do not quote technical claims from them until a dedicated visual/text review is completed.
 - The legacy master STEP file was inventoried but not re-opened in a CAD kernel here. Its current geometry validity, feature history and tolerances are not newly established.
 - The digital twin's historical validation report is recorded, but the build was not rerun here.
