@@ -22,7 +22,7 @@ One question in my current work concerns the distinction between a one-pass opti
 
 I am trying to determine what the smallest physically meaningful experiment would be for testing whether a programmable coupled photonic network can implement a useful state-transition primitive, and how to compare it fairly with photonic reservoir/neuromorphic and electronic baselines.
 
-Would you be willing to comment briefly on whether this is a well-posed experimental question, and which physical effects or prior results I should account for first? I can send a two-page technical note with the exact finite model and its limitations.
+Would you be willing to comment briefly on whether this is a well-posed experimental question, and which physical effects or prior results I should account for first? I can send the concise RDC external review brief with the exact finite model and its limitations.
 
 Thank you for your time.
 
@@ -31,14 +31,14 @@ Sincerely,
 Independent Researcher  
 [Research note / public-safe project link]
 
-**Attach:** RDC two-page question brief only. Do not attach the full private archive.
+**Attach:** strategy/briefs/RDC_EXTERNAL_REVIEW_BRIEF.md (format as a concise PDF if needed). Do not attach the full private archive.
 
 ---
 
 ## 2. INT — Andrea Bajcsy, Carnegie Mellon Robotics Institute / Intent Lab
 
 **Official profile:** https://www.ri.cmu.edu/directory/andrea-bajcsy  
-**Contact listed by CMU:** abajcsy@andrew.cmu.edu  
+**Contact listed by CMU:** abajcsy@cmu.edu  
 **Subject:** Research question on uncertainty-aware world models for embodied systems
 
 Dear Professor Bajcsy,
@@ -49,7 +49,7 @@ I have been studying your work on uncertainty quantification and safe interactio
 
 The planned evaluation uses held-out world-generator families and interventions, with separate measures for multi-step prediction, calibration, task success, recovery, safety and compute cost. I am not claiming a general-autonomy result; I am trying to identify a narrow, falsifiable capability test.
 
-Would you be open to a brief technical critique of the proposed evaluation question, or willing to suggest a stronger benchmark or baseline? I can send a concise protocol and architecture note.
+Would you be open to a brief technical critique of the proposed evaluation question, or willing to suggest a stronger benchmark or baseline? I can send the concise Programme II external review brief and experimental protocol.
 
 Thank you for considering it.
 
@@ -58,7 +58,7 @@ Sincerely,
 Independent Researcher  
 [Research note / public-safe project link]
 
-**Attach:** INT experiment brief, not the full model portfolio.
+**Attach:** strategy/briefs/INT_PROGRAMME_II_EXTERNAL_REVIEW_BRIEF.md, not the full model portfolio.
 
 ---
 
@@ -76,7 +76,7 @@ I have been studying the MAGICS Lab's work on scientific intelligence, self-impr
 
 One problem I am trying to formalise is how to distinguish genuine representation or theory extension from search over a fixed, hand-designed grammar. Our current work includes finite dimensionally typed representation search and a bounded theory-admission controller. A recent synthetic negative result is important: the finite grammar recovers an in-grammar relation but fails on an out-of-grammar tanh operator, showing that validation improvement against a restricted candidate set is not sufficient evidence of theory formation.
 
-Would you be willing to comment on what evaluation would make this distinction scientifically meaningful, and which existing benchmark or literature line should be treated as the strongest baseline? I can send a concise technical note with the exact finite setup, result and limitations.
+Would you be willing to comment on what evaluation would make this distinction scientifically meaningful, and which existing benchmark or literature line should be treated as the strongest baseline? I can send the concise Programme I external review brief with the exact finite setup, result and limitations.
 
 Thank you for your time.
 
@@ -85,7 +85,7 @@ Sincerely,
 Independent Researcher  
 [Research note / public-safe project link]
 
-**Attach:** Programme I two-page question brief, including the negative result. Do not attach the full private archive.
+**Attach:** strategy/briefs/INT_PROGRAMME_I_EXTERNAL_REVIEW_BRIEF.md, including the negative result. Do not attach the full private archive.
 
 ---
 
@@ -112,7 +112,7 @@ Sincerely,
 ORANTHRA — Independent Research and Engineering  
 [Public-safe project link]
 
-**Attach:** OPT-01 two-page optical question brief only. Do not send the complete private architecture.
+**Attach:** the existing ORANTHRA_Optical_Research_Brief_v0.1.md (or a two-page extract prepared from it). Do not send the complete private architecture.
 
 ---
 
