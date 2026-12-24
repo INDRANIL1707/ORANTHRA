@@ -53,7 +53,7 @@ The current application form includes the fields below. Draft answers are intent
 
 I am building ORANTHRA, an integrated human–compute environment designed around intent and context rather than isolated app-by-app commands. Its near-term focus is the Interaction Interpretation and Prediction Engine (IIPE): a system that combines evidence from voice, vision, gaze, gesture and device context; reconstructs what a person is trying to do; represents uncertainty and competing interpretations; and translates the result into a typed instruction that can be routed to an authorised application or device capability.
 
-I am developing the system architecture and interface contracts while narrowing the first demonstrator to a software pipeline that can run on ordinary hardware. In parallel, I have developed HAA-0.2 engineering specifications for the eventual optical, neural, processing and connectivity systems, with explicit verification plans and evidence boundaries. The optical engine, wearable neural interface and integrated product remain engineering work, not completed hardware.
+I have a v0.7.0 Python software reference package with 171 tests passing in a fresh local run, 17 JSON Schema validations, notebook/source validation, a buildable and importable wheel, and a deterministic dry-run vertical slice that records observations, an instruction hypothesis, task/commitment events and a policy decision. The demo uses injected deterministic test inference and has no real provider side effect; the IIPE model modules are untrained references, not a trained intent system. In parallel, I have developed HAA-0.2 engineering specifications for the eventual optical, neural, processing and connectivity systems, with explicit verification plans and evidence boundaries. The optical engine, wearable neural interface and integrated product remain engineering work, not completed hardware.
 
 ### What industry would you categorize your company/project in?
 
@@ -84,7 +84,7 @@ Do not attach the entire private technical archive. The public-facing package sh
 
 I have worked across several connected areas of computing and engineering: the earlier NEXUS project that evolved into ORANTHRA; multimodal interaction and semantic runtime architecture; predictive world-model experiments; and foundational research into relational-dynamical computation. I have developed architecture specifications, interface contracts, software research artifacts, experimental plans and technical documentation, and I have repeatedly revised the designs when their assumptions or evidence boundaries required correction.
 
-The strongest evidence is the actual work product: versioned specifications, source repositories, model/experiment artifacts and documented decisions. I would present only those implementation and test results that can be reproduced from the current source and logs.
+The strongest evidence is the actual work product: versioned specifications, source repositories, model/experiment artifacts and documented decisions. The 171-test result, schema/notebook validation, wheel build/import and deterministic dry-run were freshly reproduced from the v0.7.0 archive on 24 December 2026. I would present these as software-reference evidence only, not as proof of trained-model accuracy, real sensor performance, optical hardware or product-market fit.
 
 ### What is the most important problem facing your field?
 
