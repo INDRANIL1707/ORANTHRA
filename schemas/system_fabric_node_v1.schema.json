@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:system-fabric-node:v1",
+  "title": "ORANTHRA System Fabric Node Descriptor v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_id",
+    "owner_domain",
+    "tier",
+    "capabilities",
+    "max_payload_bytes",
+    "max_processing_privacy",
+    "identity_verified",
+    "identity_valid_until_ns",
+    "heartbeat_at_ns",
+    "heartbeat_ttl_ns",
+    "available"
+  ],
+  "properties": {
+    "node_id": {"type": "string", "minLength": 1},
+    "owner_domain": {"type": "string", "minLength": 1},
+    "tier": {"enum": ["R0_PERSONAL", "R1_PORTABLE", "R2_STATIONARY", "REMOTE"]},
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "protocols": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "max_payload_bytes": {"type": "integer", "minimum": 1},
+    "max_processing_privacy": {
+      "enum": ["public", "personal", "sensitive", "biometric", "safety_critical"]
+    },
+    "identity_verified": {"type": "boolean"},
+    "identity_valid_until_ns": {"type": "integer", "minimum": 0},
+    "heartbeat_at_ns": {"type": "integer", "minimum": 0},
+    "heartbeat_ttl_ns": {"type": "integer", "minimum": 1},
+    "available": {"type": "boolean"}
+  }
+}
