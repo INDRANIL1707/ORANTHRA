@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:compute-placement-decision:v1",
+  "title": "ORANTHRA Compute Placement Decision v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "workload_id",
+    "status",
+    "selected_node_id",
+    "proposed_at_ns",
+    "reason",
+    "candidates"
+  ],
+  "properties": {
+    "workload_id": {"type": "string", "minLength": 1},
+    "status": {
+      "enum": [
+        "proposed_measured",
+        "proposed_profiled",
+        "provisional",
+        "no_feasible_target",
+        "expired"
+      ]
+    },
+    "selected_node_id": {"type": ["string", "null"], "minLength": 1},
+    "proposed_at_ns": {"type": "integer", "minimum": 0},
+    "reason": {"type": "string", "minLength": 1},
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["node_id", "feasible", "reasons"],
+        "properties": {
+          "node_id": {"type": "string", "minLength": 1},
+          "feasible": {"type": "boolean"},
+          "reasons": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1}
+          },
+          "profile_evidence": {
+            "type": ["string", "null"],
+            "enum": ["assumed", "profiled", "measured", null]
+          },
+          "queue_delay_p95_ns": {"type": ["integer", "null"], "minimum": 0},
+          "transfer_p95_ns": {"type": ["integer", "null"], "minimum": 0},
+          "compute_p95_ns": {"type": ["integer", "null"], "minimum": 0},
+          "total_p95_ns": {"type": ["integer", "null"], "minimum": 0},
+          "estimated_energy_uj": {"type": ["number", "null"], "minimum": 0},
+          "score": {"type": ["number", "null"]}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["proposed_measured", "proposed_profiled", "provisional"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {"selected_node_id": {"type": "string", "minLength": 1}}
+      },
+      "else": {
+        "properties": {"selected_node_id": {"type": "null"}}
+      }
+    }
+  ]
+}

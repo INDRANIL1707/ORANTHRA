@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:reality-state-record:v1",
+  "title": "ORANTHRA Reality State Record v1",
+  "description": "Evidence-preserving record for observed, derived, hypothesized, predicted, committed, authoritative or outcome state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id",
+    "subject_id",
+    "predicate",
+    "state_kind",
+    "event_time",
+    "evidence_refs",
+    "inference_stage",
+    "valid_until_ns",
+    "state_version"
+  ],
+  "properties": {
+    "record_id": {"type": "string", "minLength": 1},
+    "subject_id": {"type": "string", "minLength": 1},
+    "predicate": {"type": "string", "minLength": 1},
+    "state_kind": {
+      "enum": [
+        "observation",
+        "derived",
+        "hypothesis",
+        "prediction",
+        "commitment",
+        "authority",
+        "outcome"
+      ]
+    },
+    "event_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_clock_domain",
+        "source_epoch",
+        "source_ticks",
+        "clock_mapping_id",
+        "mapped_monotonic_ns",
+        "uncertainty_ns"
+      ],
+      "properties": {
+        "source_clock_domain": {"type": "string", "minLength": 1},
+        "source_epoch": {"type": "string", "minLength": 1},
+        "source_ticks": {"type": "integer", "minimum": 0},
+        "clock_mapping_id": {"type": "string", "minLength": 1},
+        "mapped_monotonic_ns": {"type": "integer", "minimum": 0},
+        "uncertainty_ns": {"type": "integer", "minimum": 0},
+        "arrival_monotonic_ns": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "frame_ref": {"type": ["string", "null"], "minLength": 1},
+    "unit": {"type": ["string", "null"], "minLength": 1},
+    "value_ref": {"type": "string", "minLength": 1},
+    "covariance_ref": {"type": ["string", "null"], "minLength": 1},
+    "calibration_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "evidence_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "inference_stage": {
+      "enum": [
+        "direct",
+        "derived",
+        "context_conditioned",
+        "predicted",
+        "user_confirmed",
+        "provider_reported",
+        "independently_verified"
+      ]
+    },
+    "semantic_confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "acquisition_quality_ref": {"type": ["string", "null"], "minLength": 1},
+    "model_id": {"type": ["string", "null"], "minLength": 1},
+    "model_version": {"type": ["string", "null"], "minLength": 1},
+    "valid_until_ns": {"type": "integer", "minimum": 1},
+    "state_version": {"type": "integer", "minimum": 1},
+    "supersedes_record_id": {"type": ["string", "null"], "minLength": 1}
+  }
+}

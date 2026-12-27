@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:compute-workload-contract:v1",
+  "title": "ORANTHRA Compute Workload Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "workload_id",
+    "kernel_id",
+    "source_node_id",
+    "owner_domain",
+    "required_capabilities",
+    "privacy_class",
+    "locality",
+    "input_bytes",
+    "output_bytes",
+    "created_at_ns",
+    "deadline_ns",
+    "memory_required_bytes",
+    "allow_remote",
+    "hard_deadline",
+    "require_measured_profile",
+    "effect_class"
+  ],
+  "properties": {
+    "workload_id": {"type": "string", "minLength": 1},
+    "kernel_id": {"type": "string", "minLength": 1},
+    "source_node_id": {"type": "string", "minLength": 1},
+    "owner_domain": {"type": "string", "minLength": 1},
+    "required_capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "privacy_class": {
+      "enum": ["public", "personal", "sensitive", "biometric", "safety_critical"]
+    },
+    "locality": {
+      "enum": ["same_device", "owner_domain", "nearby_only", "any_trusted"]
+    },
+    "input_bytes": {"type": "integer", "minimum": 0},
+    "output_bytes": {"type": "integer", "minimum": 0},
+    "created_at_ns": {"type": "integer", "minimum": 0},
+    "deadline_ns": {"type": "integer", "minimum": 1},
+    "memory_required_bytes": {"type": "integer", "minimum": 1},
+    "allow_remote": {"type": "boolean"},
+    "remote_consent_ref": {"type": ["string", "null"], "minLength": 1},
+    "max_energy_uj": {"type": ["integer", "null"], "minimum": 1},
+    "max_p95_latency_ns": {"type": ["integer", "null"], "minimum": 1},
+    "hard_deadline": {"type": "boolean"},
+    "require_measured_profile": {"type": "boolean"},
+    "effect_class": {
+      "enum": ["pure", "propose_state_delta", "propose_intent", "request_authorization"]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"allow_remote": {"const": true}},
+        "required": ["allow_remote"]
+      },
+      "then": {
+        "properties": {"locality": {"const": "any_trusted"}}
+      }
+    },
+    {
+      "if": {
+        "properties": {"locality": {"const": "same_device"}},
+        "required": ["locality"]
+      },
+      "then": {
+        "properties": {"allow_remote": {"const": false}}
+      }
+    },
+    {
+      "if": {
+        "properties": {"locality": {"const": "nearby_only"}},
+        "required": ["locality"]
+      },
+      "then": {
+        "properties": {"allow_remote": {"const": false}}
+      }
+    }
+  ]
+}
