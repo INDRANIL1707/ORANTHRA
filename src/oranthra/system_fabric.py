@@ -275,6 +275,8 @@ class SystemFabric:
                 and link.target_node_id in self._nodes
                 and self._nodes[link.source_node_id].is_live_at(now_ns)
                 and self._nodes[link.target_node_id].is_live_at(now_ns)
+                and payload_bytes <= self._nodes[link.source_node_id].max_payload_bytes
+                and payload_bytes <= self._nodes[link.target_node_id].max_payload_bytes
             ):
                 adjacency.setdefault(link.source_node_id, []).append(link)
         for outgoing in adjacency.values():

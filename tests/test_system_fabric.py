@@ -66,3 +66,23 @@ def test_power_safety_is_not_a_network_route():
         payload_bytes=0, now_ns=200,
     )
     assert result.status is RouteStatus.INVALID_REQUEST
+
+
+def test_intermediate_node_payload_budget_is_enforced():
+    fabric = SystemFabric()
+    fabric.register_node(node("source"))
+    fabric.register_node(NodeDescriptor(
+        node_id="middle", owner_domain="owner-a", tier=ComputeTier.R1_PORTABLE,
+        capabilities=frozenset({"inference"}), max_payload_bytes=50,
+        max_processing_privacy=PrivacyClass.BIOMETRIC,
+        identity_verified=True, identity_valid_until_ns=10_000,
+        heartbeat_at_ns=100, heartbeat_ttl_ns=1_000,
+    ))
+    fabric.register_node(node("target", ComputeTier.R2_STATIONARY))
+    fabric.register_link(link("source-middle", "source", "middle"))
+    fabric.register_link(link("middle-target", "middle", "target"))
+    result = fabric.route(
+        "source", "target", plane=ConnectivityPlane.DATA,
+        payload_bytes=100, now_ns=200,
+    )
+    assert result.status is RouteStatus.NO_ROUTE

@@ -154,6 +154,8 @@ class ComputeWorkload:
             raise ValueError("locality must be a LocalityPolicy")
         if not isinstance(self.effect_class, EffectClass):
             raise ValueError("effect_class must be an EffectClass")
+        if isinstance(self.required_capabilities, str):
+            raise ValueError("required_capabilities must be a collection, not a string")
         caps = frozenset(self.required_capabilities)
         if any(not isinstance(x, str) or not x.strip() for x in caps):
             raise ValueError("required_capabilities must contain non-empty strings")
