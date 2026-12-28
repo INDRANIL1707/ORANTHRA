@@ -164,9 +164,26 @@ def run(args) -> dict[str, object]:
         observation_noise=args.observation_noise,
         dropout_probability=args.dropout_probability,
     ).to(device)
+    shifted_test = make_synthetic_presentation_batch(
+        episodes=args.test_episodes,
+        horizon=args.horizon,
+        seed=args.seed + 3_000_091,
+        max_horizons=args.max_horizons,
+        observation_noise=args.observation_noise * 1.5,
+        dropout_probability=min(0.25, args.dropout_probability * 2.0),
+        user_response_gain_range=(0.85, 0.99),
+        invalid_calibration_probability=0.15,
+        stale_calibration_probability=0.20,
+    ).to(device)
 
-    all_episodes = train.episode_ids + validation.episode_ids + test.episode_ids
-    all_configs = train.optical_config_ids + validation.optical_config_ids + test.optical_config_ids
+    all_episodes = (
+        train.episode_ids + validation.episode_ids + test.episode_ids
+        + shifted_test.episode_ids
+    )
+    all_configs = (
+        train.optical_config_ids + validation.optical_config_ids + test.optical_config_ids
+        + shifted_test.optical_config_ids
+    )
     if len(all_episodes) != len(set(all_episodes)) or len(all_configs) != len(set(all_configs)):
         raise RuntimeError("episode or optical configuration leakage across splits")
 
@@ -223,6 +240,8 @@ def run(args) -> dict[str, object]:
     test_metrics = _metrics(model, test)
     action_ablation = _action_ablation(model, test)
     candidate_sensitivity = _candidate_rollout_separation(model, test)
+    shifted_test_metrics = _metrics(model, shifted_test)
+    shifted_action_ablation = _action_ablation(model, shifted_test)
     elapsed_s = time.perf_counter() - started
 
     output = Path(args.output_dir)
@@ -251,16 +270,23 @@ def run(args) -> dict[str, object]:
             "train": train.metadata,
             "validation": validation.metadata,
             "test": test.metadata,
+            "shifted_test": shifted_test.metadata,
             "episode_ids_disjoint": True,
             "optical_config_ids_disjoint": True,
         },
         "history": history,
         "test_metrics": test_metrics,
+        "shifted_test_metrics": shifted_test_metrics,
         "action_ablation": action_ablation,
+        "shifted_action_ablation": shifted_action_ablation,
         "candidate_rollout_sensitivity": candidate_sensitivity,
         "elapsed_training_s": elapsed_s,
         "checkpoint_file": checkpoint_path.name,
         "checkpoint_sha256": __import__("hashlib").sha256(checkpoint_path.read_bytes()).hexdigest(),
+        "synthetic_dynamics_shift": {
+            "type": "higher toy gaze-response gain, increased feature noise/dropout, higher calibration-fault rates",
+            "meaning": "controlled simulator shift only; not a claim about human or physical device shifts"
+        },
         "interpretation_limit": (
             "This benchmark verifies software and synthetic action-conditioning mechanics only. "
             "It does not validate real human response, OIS gaze, ODE optics, visual comfort, "
