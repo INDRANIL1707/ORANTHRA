@@ -403,9 +403,8 @@ class NIRAInferenceService:
                 observed_class_ids=tuple(self.model.config.observed_class_ids),
                 interaction_evidence_eligible=self.model.config.interaction_evidence_eligible,
                 embedding=tuple(float(x) for x in output.embedding[0].cpu().tolist()),
-                quality_feature_names=(
-                    *self.model.config.quality_feature_names,
-                    "timestamp_uncertainty_seconds",
+                quality_feature_names=tuple(
+                    self.model.config.quality_feature_names
                 ),
                 quality_features=tuple(float(x) for x in (
                     *window.quality,
