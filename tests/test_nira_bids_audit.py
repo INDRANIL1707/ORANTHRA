@@ -168,3 +168,74 @@ def test_boolean_sampling_frequency_is_rejected(tmp_path):
     report = audit_bids_root(root, require_events=True, require_channels=True)
     assert report["status"] == "BLOCKED"
     assert report["sampling_frequency_missing_count"] == 1
+
+
+def test_bids_negative_onsets_are_valid_and_reported(tmp_path):
+    root = make_dataset(tmp_path)
+    events = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    events.write_text(
+        "onset\tduration\ttrial_type\n-2.0\t0.5\tpre_task_cue\n0.5\t1.0\tleft\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "PASS"
+    event_report = report["recordings"][0]["events"]
+    assert event_report["valid_event_count"] == 2
+    assert event_report["negative_onset_count"] == 1
+    assert event_report["supervised_label_ready"] is True
+    assert event_report["supervised_timing_ready"] is True
+
+
+def test_bids_custom_label_column_does_not_require_trial_type(tmp_path):
+    root = make_dataset(tmp_path)
+    events = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    events.write_text(
+        "onset\tduration\tword\n0.5\t1.0\tleft\n1.5\t1.0\tright\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "PASS"
+    event_report = report["recordings"][0]["events"]
+    assert event_report["label_columns"] == ["word"]
+    assert event_report["supervised_label_ready"] is True
+
+
+def test_bids_unknown_onset_is_valid_but_not_sample_aligned_supervised_data(tmp_path):
+    root = make_dataset(tmp_path)
+    events = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    events.write_text(
+        "onset\tduration\ttrial_type\nn/a\t1.0\tleft\n",
+        encoding="utf-8",
+    )
+    normal = audit_bids_root(root, require_events=True, require_channels=True)
+    assert normal["recordings"][0]["events"]["valid_event_count"] == 1
+    assert normal["recordings"][0]["events"]["supervised_timing_ready"] is False
+
+    strict = audit_bids_root(
+        root,
+        require_events=True,
+        require_channels=True,
+        require_supervised_labels=True,
+        require_timed_labels=True,
+    )
+    assert strict["status"] == "BLOCKED"
+    assert strict["recordings_without_timed_labels"]
+
+
+def test_bids_valid_events_without_label_columns_are_not_training_ready(tmp_path):
+    root = make_dataset(tmp_path)
+    events = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    events.write_text(
+        "onset\tduration\n0.5\t1.0\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "PASS_WITH_WARNINGS"
+    assert report["recordings"][0]["events"]["supervised_label_ready"] is False
+    strict = audit_bids_root(
+        root,
+        require_events=True,
+        require_channels=True,
+        require_supervised_labels=True,
+    )
+    assert strict["status"] == "BLOCKED"
