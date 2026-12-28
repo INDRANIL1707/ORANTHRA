@@ -28,6 +28,9 @@ class NIRAConfig:
     preprocessing_ref: str
     class_names: tuple[str, ...]
     quality_dim: int = 4
+    quality_feature_names: tuple[str, ...] = (
+        "quality_0", "quality_1", "quality_2", "quality_3"
+    )
     hidden_dim: int = 96
     kernel_size: int = 9
     dilations: tuple[int, ...] = (1, 2, 4, 8)
@@ -40,6 +43,7 @@ class NIRAConfig:
         classes = tuple(self.class_names)
         band = tuple(self.bandpass_hz)
         dilations = tuple(self.dilations)
+        quality_names = tuple(self.quality_feature_names)
         if not names or any(not isinstance(x, str) or not x.strip() for x in names):
             raise ValueError("channel_names must contain non-empty names")
         if len(set(names)) != len(names):
@@ -58,6 +62,12 @@ class NIRAConfig:
             raise ValueError("bandpass must be positive, ordered and below Nyquist")
         if not isinstance(self.preprocessing_ref, str) or not self.preprocessing_ref.strip():
             raise ValueError("preprocessing_ref must identify the preprocessing pipeline")
+        if (
+            len(quality_names) != self.quality_dim
+            or any(not isinstance(value, str) or not value.strip() for value in quality_names)
+            or len(set(quality_names)) != len(quality_names)
+        ):
+            raise ValueError("quality_feature_names must be unique non-empty names matching quality_dim")
         for name in ("quality_dim", "hidden_dim", "kernel_size"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -72,6 +82,7 @@ class NIRAConfig:
         object.__setattr__(self, "class_names", classes)
         object.__setattr__(self, "bandpass_hz", (float(band[0]), float(band[1])))
         object.__setattr__(self, "dilations", dilations)
+        object.__setattr__(self, "quality_feature_names", quality_names)
 
     @property
     def channel_count(self) -> int:
