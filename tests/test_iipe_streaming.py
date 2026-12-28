@@ -230,3 +230,30 @@ def test_assessment_carries_bounded_candidate_evidence_history():
     assert "event-b" in second.evidence_refs
     assert "provenance:event-a" in second.evidence_refs
     assert first.candidate_id == second.candidate_id == "candidate-1"
+
+
+def test_invalid_quality_vector_is_rejected_before_ingress():
+    with pytest.raises(ValueError, match="normalized to"):
+        event().__class__(
+            event_id="bad-quality",
+            session_id="session-1",
+            candidate_id="candidate-1",
+            stream_id="gaze-stream",
+            sequence=1,
+            source_id="gaze",
+            event_type="gaze_fixation",
+            evidence_role="target",
+            event_time_ns=100,
+            source_clock_domain="visor-clock",
+            source_clock_epoch="epoch-1",
+            clock_mapping_ref="clock-map-1",
+            timestamp_uncertainty_ns=2,
+            feature_schema_id="interaction.features.v1",
+            features=(0.1, 0.2, 0.3),
+            feature_mask=(True, True, True),
+            quality=(1.2, 0.0, 0.8, 1.0, 0.001),
+            quality_state="valid",
+            calibration_ref="calibration-1",
+            provenance_ref="provenance:bad-quality",
+            expires_at_ns=1_000_000,
+        )
