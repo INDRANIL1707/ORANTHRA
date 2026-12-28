@@ -141,6 +141,7 @@ def pack_sequences(
             "participant_id": event["participant_id"].strip(),
             "session_id": event["session_id"].strip(),
             "task_id": event["task_id"].strip(),
+            "candidate_id": event["candidate_id"].strip(),
             "stimulus_id": "" if stimulus_value is None else stimulus_value.strip(),
         }
         if any(not value for key, value in current_meta.items() if key != "stimulus_id"):
@@ -220,6 +221,8 @@ def pack_sequences(
             raise ValueError(f"event row {row_number}: annotation_ref must be non-empty string or null")
         if has_label and not annotation_ref:
             raise ValueError(f"event row {row_number}: labelled events require annotation_ref")
+        if valid_until is not None and valid_until <= event_time_ns + uncertainty_ns:
+            raise ValueError(f"event row {row_number}: valid_until_ns must exceed the event-time uncertainty interval")
         abstain = labels.get("abstain")
         if abstain is None:
             abstain_value = -1
@@ -266,7 +269,7 @@ def pack_sequences(
     split_record_by_id = {record["sequence_id"]: record for record in split_records}
     for sequence_id, meta in metadata.items():
         row = split_record_by_id[sequence_id]
-        for field in ("participant_id", "session_id", "task_id", "stimulus_id"):
+        for field in ("participant_id", "session_id", "task_id", "candidate_id", "stimulus_id"):
             expected = meta[field]
             actual = "" if row.get(field) is None else str(row.get(field, "")).strip()
             if actual != expected:
@@ -371,6 +374,7 @@ def pack_sequences(
         "participant_id": np.asarray([metadata[x]["participant_id"] for x in sequence_ids], dtype=np.str_),
         "session_id": np.asarray([metadata[x]["session_id"] for x in sequence_ids], dtype=np.str_),
         "task_id": np.asarray([metadata[x]["task_id"] for x in sequence_ids], dtype=np.str_),
+        "candidate_id": np.asarray([metadata[x]["candidate_id"] for x in sequence_ids], dtype=np.str_),
         "stimulus_id": np.asarray([metadata[x]["stimulus_id"] for x in sequence_ids], dtype=np.str_),
         "features": features_out,
         "feature_mask": feature_mask_out,
