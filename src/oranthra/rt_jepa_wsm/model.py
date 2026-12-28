@@ -488,7 +488,7 @@ class RTJEPAWSM(nn.Module):
         )
         if executed_actions.shape != (batch_size, time_steps - 1, self.config.effective_executed_action_dim):
             raise ValueError("executed_actions must have shape [B,T-1,A]")
-        if past_actions.shape != (batch_size, time_steps, self.config.action_dim):
+        if past_actions.shape != (batch_size, time_steps, self.config.effective_executed_action_dim):
             raise ValueError("past_actions must have shape [B,T,A]")
         if (observation_class_labels is None) != (successor_state_class_labels is None):
             raise ValueError("both joint label tensors must be supplied together")
