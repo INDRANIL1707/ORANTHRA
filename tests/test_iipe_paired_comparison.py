@@ -9,6 +9,7 @@ def make_pair():
         "status": "completed",
         "architecture_config_sha256": "a" * 64,
         "training_code_sha256": "b" * 64,
+        "preprocessing_manifest_sha256": "f" * 64,
         "split_manifest_sha256": "c" * 64,
         "seed": 41,
         "environment_ref": "python=3.12;torch=2.6;numpy=1.26;device=cpu",
