@@ -203,6 +203,74 @@ def tensor_batch(data: dict[str, np.ndarray], indices: np.ndarray, device: torch
     return inputs, labels
 
 
+def classification_metrics(
+    y_true: list[int],
+    y_pred: list[int],
+    class_count: int,
+) -> dict[str, object]:
+    """Fixed-vocabulary confusion and class metrics.
+
+    Macro metrics average over classes with non-zero support in y_true.
+    The per-class table and confusion matrix retain the complete vocabulary.
+    """
+    if len(y_true) != len(y_pred):
+        raise ValueError("y_true and y_pred lengths differ")
+    if isinstance(class_count, bool) or not isinstance(class_count, int) or class_count < 2:
+        raise ValueError("class_count must be at least two")
+    matrix = np.zeros((class_count, class_count), dtype=np.int64)
+    for truth, guess in zip(y_true, y_pred):
+        if not 0 <= int(truth) < class_count or not 0 <= int(guess) < class_count:
+            raise ValueError("classification label outside fixed vocabulary")
+        matrix[int(truth), int(guess)] += 1
+
+    support_classes = np.flatnonzero(matrix.sum(axis=1) > 0)
+    per_class = []
+    precisions, recalls, f1_values = [], [], []
+    for class_id in range(class_count):
+        tp = int(matrix[class_id, class_id])
+        fp = int(matrix[:, class_id].sum() - tp)
+        fn = int(matrix[class_id, :].sum() - tp)
+        support = int(matrix[class_id, :].sum())
+        precision = tp / (tp + fp) if tp + fp else 0.0
+        recall = tp / support if support else 0.0
+        f1 = (
+            2.0 * precision * recall / (precision + recall)
+            if precision + recall else 0.0
+        )
+        per_class.append({
+            "class_id": class_id,
+            "support": support,
+            "precision": precision if support or tp + fp else None,
+            "recall": recall if support else None,
+            "f1": f1 if support else None,
+        })
+        if support:
+            precisions.append(precision)
+            recalls.append(recall)
+            f1_values.append(f1)
+
+    total = int(matrix.sum())
+    accuracy = (
+        float(np.trace(matrix) / total) if total else None
+    )
+    return {
+        "label_count": total,
+        "accuracy": accuracy,
+        "macro_precision_supported_classes": (
+            float(np.mean(precisions)) if precisions else None
+        ),
+        "macro_recall_supported_classes": (
+            float(np.mean(recalls)) if recalls else None
+        ),
+        "macro_f1_supported_classes": (
+            float(np.mean(f1_values)) if f1_values else None
+        ),
+        "supported_class_ids": [int(value) for value in support_classes.tolist()],
+        "confusion_matrix": matrix.tolist(),
+        "per_class": per_class,
+    }
+
+
 def evaluate(
     model: IIPEStreamModel,
     data: dict[str, np.ndarray],
@@ -210,47 +278,91 @@ def evaluate(
     *,
     device: torch.device,
     batch_size: int,
-) -> dict[str, float]:
+) -> dict[str, object]:
     model.eval()
-    loss_sums = {"total": 0.0, "intent": 0.0, "target": 0.0, "state": 0.0, "abstain": 0.0}
-    counts = {"intent": 0, "target": 0, "state": 0, "abstain": 0}
-    correct = {"intent": 0, "target": 0, "state": 0, "abstain": 0}
+    task_keys = ("intent", "target", "state", "abstain")
+    loss_sums = {key: 0.0 for key in task_keys}
+    loss_counts = {key: 0 for key in task_keys}
+    y_true = {key: [] for key in task_keys}
+    y_pred = {key: [] for key in task_keys}
+    class_counts = {
+        "intent": model.config.intent_count,
+        "target": model.config.target_count,
+        "state": model.config.state_count,
+        "abstain": 2,
+    }
+
     with torch.inference_mode():
         for start in range(0, len(indices), batch_size):
             selected = indices[start:start + batch_size]
             inputs, labels = tensor_batch(data, selected, device)
             output = model(**inputs)
             losses = compute_iipe_loss(output, labels)
-            weight = len(selected)
-            for key, value in losses.items():
-                loss_sums[key] += float(value.detach().cpu()) * weight
-            pairs = (
+
+            categorical = (
                 ("intent", output.intent_logits, labels["intent"]),
                 ("target", output.target_logits, labels["target"]),
                 ("state", output.state_logits, labels["state"]),
             )
-            for key, logits, target in pairs:
+            for key, logits, target in categorical:
                 active = output.valid_mask & (target >= 0)
-                counts[key] += int(active.sum().item())
-                if torch.any(active):
-                    correct[key] += int((logits.argmax(-1)[active] == target[active]).sum().item())
-            active = output.valid_mask & (labels["abstain"] >= 0)
-            counts["abstain"] += int(active.sum().item())
-            if torch.any(active):
-                predicted = output.abstain_logits >= 0.0
-                correct["abstain"] += int((predicted[active] == labels["abstain"][active].bool()).sum().item())
+                count = int(active.sum().item())
+                if count:
+                    loss_sums[key] += float(losses[key].detach().cpu()) * count
+                    loss_counts[key] += count
+                    y_true[key].extend(target[active].detach().cpu().long().tolist())
+                    y_pred[key].extend(
+                        logits.argmax(-1)[active].detach().cpu().long().tolist()
+                    )
 
-    report = {
-        "loss_" + key: value / max(1, len(indices))
-        for key, value in loss_sums.items()
-    }
-    for key in counts:
-        report[key + "_label_count"] = float(counts[key])
-        report[key + "_accuracy"] = (
-            correct[key] / counts[key] if counts[key] else None
+            active_abstain = output.valid_mask & (labels["abstain"] >= 0)
+            abstain_count = int(active_abstain.sum().item())
+            if abstain_count:
+                loss_sums["abstain"] += (
+                    float(losses["abstain"].detach().cpu()) * abstain_count
+                )
+                loss_counts["abstain"] += abstain_count
+                y_true["abstain"].extend(
+                    labels["abstain"][active_abstain].detach().cpu().long().tolist()
+                )
+                y_pred["abstain"].extend(
+                    (output.abstain_logits[active_abstain] >= 0)
+                    .detach().cpu().long().tolist()
+                )
+
+    loss_means = {
+        key: (
+            loss_sums[key] / loss_counts[key]
+            if loss_counts[key] else None
         )
-    return report
+        for key in task_keys
+    }
+    total_loss = (
+        loss_means["intent"]
+        + 0.5 * (loss_means["target"] or 0.0)
+        + 0.5 * (loss_means["state"] or 0.0)
+        + 0.5 * (loss_means["abstain"] or 0.0)
+        if loss_means["intent"] is not None else None
+    )
 
+    report: dict[str, object] = {
+        "loss_total": total_loss,
+        "loss_intent": loss_means["intent"],
+        "loss_target": loss_means["target"],
+        "loss_state": loss_means["state"],
+        "loss_abstain": loss_means["abstain"],
+        "metric_policy": (
+            "Macro metrics average classes with non-zero ground-truth support; "
+            "confusion matrices and per-class records retain the full fixed vocabulary."
+        ),
+    }
+    for key in task_keys:
+        metrics = classification_metrics(
+            y_true[key], y_pred[key], class_counts[key]
+        )
+        for metric_name, value in metrics.items():
+            report[f"{key}_{metric_name}"] = value
+    return report
 
 def run(args) -> dict[str, object]:
     random.seed(args.seed)
