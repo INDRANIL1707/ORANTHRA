@@ -82,6 +82,8 @@ def test_pack_sequences_builds_fixed_shape_causal_npz_arrays():
         stimulus_disjoint=False,
     )
     assert arrays["features"].shape == (2, 2, 3)
+    assert arrays["feature_mask"].shape == (2, 2, 3)
+    assert arrays["feature_mask"].dtype == np.bool_
     assert arrays["valid_mask"].shape == (2, 2)
     assert arrays["intent_labels"][0, 0] == -1
     assert arrays["intent_labels"][0, 1] == 1
