@@ -278,6 +278,7 @@ def pack_sequences(
     ordered: dict[str, list[dict[str, Any]]] = {}
     schema_by_source: dict[str, str] = {}
     maximum = 0
+    sequence_gap_count = 0
     for sequence_id, rows in grouped.items():
         rows.sort(key=lambda row: row["_packed"]["sequence_index"])
         for row in rows:
@@ -326,7 +327,6 @@ def pack_sequences(
     event_time_out = np.zeros((count, maximum), dtype=np.int64)
     uncertainty_out = np.zeros((count, maximum), dtype=np.int64)
     valid_until_out = np.full((count, maximum), -1, dtype=np.int64)
-    sequence_gap_count = 0
 
     for sequence_number, sequence_id in enumerate(sequence_ids):
         rows = ordered[sequence_id]
