@@ -944,7 +944,8 @@ The following implementation changes are committed to the active v0.27 branch. T
 - Future target windows with no valid modality are excluded from latent, scale and joint-outcome losses.
 - WSMTrainingOutput reports scale NLL and valid target count.
 - src/oranthra/rt_jepa_wsm/diagnostics.py: active latent-dimension fraction, covariance effective rank, normalized effective rank and insufficient-sample/collapse status.
-- The context/history path accepts realized-effect vectors; the training transition-action GRU consumes the realized effect sequence; the prospective candidate-action GRU consumes semantic candidate requests. The future-action encoders have separate input widths and map to the shared prediction memory space.
+- The context/history path accepts past realized-effect vectors; the training transition-action GRU consumes the realized effect sequence that caused the target observation; the prospective candidate-action GRU consumes semantic candidate requests. The two future-action encoders have separate input widths and map to the shared prediction memory space.
+- src/oranthra/rt_jepa_wsm/streaming.py now sizes action history buffers using effective_executed_action_dim and candidate rollout buffers using effective_candidate_action_dim, preserving distinct v0.3 runtime contracts.
 - RTJEPAWSMConfig preserves legacy action_dim compatibility and accepts explicit executed_action_dim and candidate_action_dim.
 - The model contract version is 0.3.0. The latent-scale output is learned latent-space dispersion, **not yet calibrated physical uncertainty** for eye pose, gaze, optical image error, user intent or world state.
 - training/rt_jepa_wsm/README.md describes target fusion, uncertainty limits, representation diagnostics and typed action semantics.
@@ -954,6 +955,7 @@ The following implementation changes are committed to the active v0.27 branch. T
 - schemas/presentation_event_v1.schema.json defines the lifecycle from proposal through outcome assessment.
 - src/oranthra/rt_jepa_wsm/presentation_events.py implements an append-only ledger with idempotency, producer/clock sequence, parent and episode/trace/plan consistency, stage-specific producer identity, event-time semantics, recursive exclusion of raw optical controls and evidence requirements.
 - tests/test_presentation_event_contract.py, tests/test_presentation_event_ledger.py and tests/test_rt_jepa_presentation_actions.py cover schema, event lifecycle and action feature invariants.
+- docs/70_PRESENTATION_ACTION_SEMANTICS_AND_MODEL_V03.md specifies the 32-value candidate request vector, 61-value realized-effect vector and the three action pathways (history, supervised transition action, prospective candidate action).
 
 ### Synthetic presentation-interaction training workbench
 - training/rt_jepa_wsm/synthetic_presentation.py generates simulator-only OIS/world/gaze/IMU/gesture/optical proxy streams, semantic candidate requests and simulated admission/scanout outcomes. Its user/gaze/task transition is explicitly a toy synthetic response process.
