@@ -463,11 +463,32 @@ The optical engine, eyewear and predictive model are now connected by an explici
 The v0.27 RT-JEPA–WSM successor now uses separate action feature schemas. The candidate request is a semantic plan that exists before ODE admission. The realized effect is the record of what the provider admitted, committed, scanned out or measured. They must not share a single untyped action vector.
 
 - Candidate presentation features: 32 values covering modality, anchor, region, detail, focus class, priority, requested duration, attention/fallback flags and optional normalized target geometry.
-- Realized presentation-effect features: 61 values covering the semantic request plus admission/output state, optical quality, pose/calibration status, latency and eye-box coverage validity.
+- Realized presentation-effect features: 62 values covering the semantic request plus admission/output state, optical quality, pose/calibration status, latency and eye-box coverage validity.
 
 The RT-JEPA–WSM model has three separate pathways: (1) the recurrent history state receives past realized effects; (2) the supervised transition-action encoder receives the realized effect sequence that caused each future observation target; and (3) the prospective candidate-action encoder receives only semantic requests whose future admission/scanout outcomes are not yet known.
 
-The 32/61-dimensional adapters and the separate model dimensions are in the v0.27 PR #40 branch. The exact feature layout and causal training requirements are specified in docs/70_PRESENTATION_ACTION_SEMANTICS_AND_MODEL_V03.md. These are software contracts and synthetic-model interfaces; they do not establish a measured ODE/OIS system.
+The 32/62-dimensional adapters and the separate model dimensions are in the v0.27 PR #40 branch. The exact feature layout and causal training requirements are specified in docs/70_PRESENTATION_ACTION_SEMANTICS_AND_MODEL_V03.md. These are software contracts and synthetic-model interfaces; they do not establish a measured ODE/OIS system.
 
 Training data must align an executed effect with the subsequent observation window it actually preceded. A denied or deferred request is an explicit no-output effect, not a displayed visual action. A scanout receipt is not an independent optical measurement. Optical measurement records must retain raw artifact hashes, configuration identity, calibration and instrument traceability.
 
+
+
+## 12. Nonvisual interaction output is a first-class physical effect
+
+The same interaction compiler may request visual, audio, haptic or conventional output. Only visual output uses the ODE scanout/optical-measurement chain. Audio/haptic/conventional output must not be represented as if photons were presented.
+
+The v0.27 model-side realized-effect vector therefore has six output states:
+- NOT_PRESENTED;
+- COMMITTED;
+- SCANNED_OUT;
+- MEASURED;
+- UNKNOWN;
+- NONVISUAL_OUTPUT_REPORTED.
+
+The resulting realized-effect feature width is 62 (candidate semantic request remains 32). For nonvisual output, the provider must report an output receipt and modality. Optical eye-box and photometric measurements remain absent/not-applicable; they are not fabricated as zero-valued optical measurements.
+
+The canonical lifecycle schema adds NONVISUAL_OUTPUT_RECEIPT, event-time semantic OUTPUT_TIME, producer INTERACTION_OUTPUT_PROVIDER, and effect state OUTPUT_REPORTED. A subsequent OIS/user-response event may cite a nonvisual provider receipt as a causal parent. The interaction model must distinguish request proposed, provider admitted or rejected, nonvisual output actually reported, subsequent response observed, and task outcome assessed.
+
+The schema and ledger live in PR #40. This eyewear interface document records the shared contract; it does not claim an audio/haptic provider has been built or measured.
+
+The synthetic presentation benchmark in PR #40 now distinguishes a nonvisual provider output receipt from no-output. Its gaze/task response is applied only after a simulated provider receipt has been recorded. This remains a toy synthetic process, not a model of actual human response.
