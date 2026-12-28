@@ -18,7 +18,7 @@ The model receives a completed window:
 - \`sample_mask\`: bool [B,T], indicating valid sample positions;
 - \`quality\`: float32 [B,4], with the declared quality vocabulary, initially valid fraction, artifact fraction, normalized SNR and saturation/clipping fraction.
 
-It returns task-class logits, a separate abstention logit, a learned embedding and a valid-window flag. Class zero must be \`NO_CONTROL\`; abstention is not the same as no control. The causal temporal encoder can be used on rolling windows, but this first trainer evaluates completed windows rather than claiming sample-by-sample continuous decoding.
+It returns task-class logits, a separate abstention logit, a learned embedding and a valid-window flag. The resident `NIRAInferenceService` owns the model for one declared modality, binds sessions to one calibration/preprocessing revision, validates event-time/clock uncertainty, expiry, replay and input contracts, and emits only uncalibrated shadow assessments. Class zero must be \`NO_CONTROL\`; abstention is not the same as no control. The causal temporal encoder can be used on rolling windows, but this first trainer evaluates completed windows rather than claiming sample-by-sample continuous decoding.
 
 Do not pool EEG and sEMG into one training archive. The current modality ID, ordered channel names, sampling rate, bandpass and preprocessing reference belong in the frozen config and run report.
 
@@ -62,3 +62,31 @@ Report participant-held-out and future-session performance separately. Required 
 ## Evidence boundary
 
 No participant model weights, real-data performance, clinical efficacy or hardware acquisition performance are claimed. Dataset file presence is not permission. A valid event TSV is not proof that events align to physical triggers. The first NIRA release gate requires exact dataset/version/license review, signal-unit/reference audit, event timing verification, leakage-safe splits and reproducible baseline reports.
+
+
+## Compute-puck resident inference service
+
+The canonical runtime is \`src/oranthra/nira/runtime.py\`. Create one service per loaded modality/checkpoint, then create a session bound to its current calibration reference. The service keeps the model resident on the selected local device and accepts a completed, preprocessed signal window from the protected acquisition store.
+
+The service refuses a window when its modality, ordered channel names, sample rate, preprocessing revision or calibration reference differs from the resident model/session. It also refuses windows with clock uncertainty above the configured budget, non-final event-time intervals, future/pre-session timestamps, expiry, stale age, out-of-order sequence, duplicate identity, invalid quality, missing channels/samples or non-finite samples.
+
+A successful result contains class scores and an abstention score explicitly marked \`uncalibrated\`, \`shadow_only\` and \`authority=none\`. It retains the source clock domain/epoch, clock mapping, calibration, preprocessing and provenance references. It does not publish COMMAND or ACTIVATION evidence and cannot authorize an operation.
+
+Example construction in an application adapter:
+
+    service = NIRAInferenceService(
+        model=loaded_model,
+        model_id="oranthra.nira.eeg",
+        model_version="0.1.0",
+        checkpoint_sha256=checkpoint_sha256,
+        device="cuda",
+    )
+    service.create_session(
+        session_id=session_id,
+        calibration_ref=calibration_ref,
+        started_at_ns=monotonic_now_ns,
+    )
+
+The acquisition adapter remains responsible for validating the analog front end, sample counters, physical units, channel montage, anti-aliasing, clock mapping and signal preprocessing before it constructs a window. This service validates the declared software contract; it does not certify sensor hardware or clinical safety.
+
+Focused tests are in \`tests/test_nira_runtime.py\`. They are source-level regression definitions until the repository runner executes them.
