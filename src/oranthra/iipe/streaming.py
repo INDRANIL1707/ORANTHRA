@@ -333,11 +333,11 @@ class IIPEStreamingService:
             try:
                 for event in selected:
                     if event.expires_at_ns <= watermark_ns:
-                        self.expired_count += 1
+                        expired_delta += 1
                         rejected.append(IIPERejectedEvent(event.event_id, "expired_before_inference"))
                         continue
                     if watermark_ns - event.event_time_ns > self.max_event_age_ns:
-                        self.stale_count += 1
+                        stale_delta += 1
                         rejected.append(IIPERejectedEvent(event.event_id, "event_exceeds_maximum_age"))
                         continue
                     if event.event_time_ns < working_last_event_time:
@@ -351,7 +351,7 @@ class IIPEStreamingService:
                         rejected.append(IIPERejectedEvent(event.event_id, "sequence_not_monotonic"))
                         continue
                     if event.quality_state == "invalid" or not any(event.feature_mask):
-                        self.invalid_count += 1
+                        invalid_delta += 1
                         rejected.append(IIPERejectedEvent(event.event_id, "invalid_or_empty_feature_window"))
                         continue
 
