@@ -54,7 +54,9 @@ def _loss(model, batch, *, train: bool, optimizer=None):
         "total_loss":float(result.total_loss.detach().cpu()),
         "latent_loss":float(result.latent_loss.detach().cpu()),
         "joint_nll":float(result.joint_nll.detach().cpu()),
+        "scale_nll":float(result.scale_nll.detach().cpu()),
         "prediction_count":int(result.prediction_count),
+        "valid_target_count":int(result.valid_target_count),
     }
 
 
