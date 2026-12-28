@@ -465,6 +465,10 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.output, **arrays)
     report["output_sha256"] = _sha256(args.output)
+    report["preprocessing_code_sha256"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+        + Path(__file__).with_name("split_audit.py").read_bytes()
+    ).hexdigest()
     report["events_sha256"] = _sha256(args.events)
     report["split_manifest_sha256"] = _sha256(args.splits)
     report["config_sha256"] = _sha256(args.config)
