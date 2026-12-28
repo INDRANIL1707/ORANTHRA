@@ -415,8 +415,12 @@ def make_synthetic_presentation_batch(
     # Build prospective candidate rollouts. These are requests only, repeated
     # over the horizon to model a persistent presentation policy.
     for episode in range(batch):
-        u = float(target[episode, 0].item())
-        v = float(target[episode, 1].item())
+        # Candidate requests are constructed from the latest sensor-visible
+        # observation only. Do not use simulator target state or evaluator truth
+        # here: that would leak hidden future/privileged state into planning.
+        latest_observed_target = modalities["vision"][episode, horizon, :2]
+        u = float(latest_observed_target[0].item())
+        v = float(latest_observed_target[1].item())
         options = {
             "visual_world_foveal": _make_candidate_vector(
                 "VISUAL", "WORLD_LOCKED", "FOVEAL", u, v, 7, episode * 10 + 1
