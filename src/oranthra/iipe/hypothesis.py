@@ -1,25 +1,27 @@
 """Non-authoritative IIPE to OS intent-hypothesis adapter.
 
-This adapter serializes a shadow interaction hypothesis to the language-neutral
-os.intent-hypothesis.v1 contract. It cannot create OS evidence, command requests,
-capabilities, permits or provider operations. The OS must independently evaluate
-current command/target/activation evidence through IntentArbiter and its authority
-pipeline.
+The adapter returns the canonical immutable OS IntentHypothesis object.
+It cannot create OS evidence, command requests, capabilities, permits or
+provider operations. The OS must independently evaluate command, target and
+direct activation evidence through IntentArbiter and its authority pipeline.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
 from types import MappingProxyType
 from typing import Mapping
+
+from oranthra.hypothesis_runtime import (
+    HypothesisRisk,
+    HypothesisStatus,
+    IntentHypothesis,
+)
 
 from .streaming import IIPEEventAssessment
 
 
-class HypothesisStatus(str, Enum):
-    NEEDS_DISAMBIGUATION = "needs_disambiguation"
-    ABSTAINED = "abstained"
-    EXPIRED = "expired"
+# Compatibility alias: there is one hypothesis model, owned by the OS contract.
+IIPEIntentHypothesis = IntentHypothesis
 
 
 @dataclass(frozen=True)
@@ -35,83 +37,6 @@ class IIPEIntentBinding:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be non-empty")
-
-
-@dataclass(frozen=True)
-class IIPEIntentHypothesis:
-    intent_id: str
-    candidate_id: str
-    goal: str
-    action: str | None
-    target_ref: str | None
-    evidence_refs: tuple[str, ...]
-    component_id: str
-    model_version: str
-    run_id: str
-    created_at_ns: int
-    expires_at_ns: int
-    status: HypothesisStatus
-    reason_codes: tuple[str, ...]
-
-    def __post_init__(self) -> None:
-        for name in (
-            "intent_id", "candidate_id", "goal", "component_id",
-            "model_version", "run_id",
-        ):
-            value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{name} must be non-empty")
-        for name in ("created_at_ns", "expires_at_ns"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(f"{name} must be a non-negative integer")
-        if self.expires_at_ns <= 0:
-            raise ValueError("expires_at_ns must be positive")
-        if self.action is not None and (not isinstance(self.action, str) or not self.action.strip()):
-            raise ValueError("action must be non-empty or None")
-        if self.target_ref is not None and (
-            not isinstance(self.target_ref, str) or not self.target_ref.strip()
-        ):
-            raise ValueError("target_ref must be non-empty or None")
-        if not isinstance(self.status, HypothesisStatus):
-            raise ValueError("status must be HypothesisStatus")
-        if not self.evidence_refs or len(set(self.evidence_refs)) != len(self.evidence_refs):
-            raise ValueError("evidence_refs must be non-empty and unique")
-        if any(not isinstance(ref, str) or not ref.strip() for ref in self.evidence_refs):
-            raise ValueError("evidence_refs must contain non-empty strings")
-        if len(set(self.reason_codes)) != len(self.reason_codes):
-            raise ValueError("reason_codes must be unique")
-        if any(not isinstance(code, str) or not code.strip() for code in self.reason_codes):
-            raise ValueError("reason_codes must contain non-empty strings")
-
-    def to_dict(self) -> dict[str, object]:
-        """Serialize exactly the OS intent-hypothesis v1 fields.
-
-        risk is deliberately unclassified and parameters are empty. A hypothesis
-        is not an authorization decision or a command request.
-        """
-        return {
-            "schema_version": "os.intent-hypothesis.v1",
-            "intent_id": self.intent_id,
-            "candidate_id": self.candidate_id,
-            "parent_intent_id": None,
-            "goal": self.goal,
-            "action": self.action,
-            "target_ref": self.target_ref,
-            "parameters": {},
-            "evidence_refs": list(self.evidence_refs),
-            "producer": {
-                "layer": "interaction_model",
-                "component_id": self.component_id,
-                "version": self.model_version,
-                "run_id": self.run_id,
-            },
-            "created_at_ns": self.created_at_ns,
-            "expires_at_ns": self.expires_at_ns,
-            "risk": "unclassified",
-            "status": self.status.value,
-            "reason_codes": list(self.reason_codes),
-        }
 
 
 class IIPEIntentHypothesisAdapter:
@@ -146,6 +71,10 @@ class IIPEIntentHypothesisAdapter:
             ):
                 raise ValueError("target_refs must map non-empty labels to semantic target references")
             targets[label] = target_ref
+        if not isinstance(no_intent_label, str) or not no_intent_label.strip():
+            raise ValueError("no_intent_label must be non-empty")
+        if not isinstance(no_target_label, str) or not no_target_label.strip():
+            raise ValueError("no_target_label must be non-empty")
         if no_intent_label in copied:
             raise ValueError("NO_INTENT must not be bound to an action")
         if no_target_label in targets:
@@ -161,7 +90,7 @@ class IIPEIntentHypothesisAdapter:
         *,
         run_id: str,
         now_ns: int,
-    ) -> IIPEIntentHypothesis:
+    ) -> IntentHypothesis:
         if not isinstance(assessment, IIPEEventAssessment):
             raise ValueError("assessment must be IIPEEventAssessment")
         if not isinstance(run_id, str) or not run_id.strip():
@@ -204,25 +133,31 @@ class IIPEIntentHypothesisAdapter:
             action = binding.action
             reasons.append("clarification_required_before_os_assessment")
 
-        return IIPEIntentHypothesis(
+        return IntentHypothesis(
             intent_id=assessment.assessment_id,
             candidate_id=assessment.candidate_id,
+            parent_intent_id=None,
             goal=goal,
             action=action,
             target_ref=target_ref,
+            parameters={},
             evidence_refs=assessment.evidence_refs,
-            component_id=self.COMPONENT_ID,
-            model_version=assessment.model_version,
+            producer_layer="interaction_model",
+            producer_component_id=self.COMPONENT_ID,
+            producer_version=assessment.model_version,
             run_id=run_id,
             created_at_ns=assessment.created_at_ns,
             expires_at_ns=assessment.expires_at_ns,
+            risk=HypothesisRisk.UNCLASSIFIED,
             status=status,
             reason_codes=tuple(dict.fromkeys(reasons)),
         )
 
 
 __all__ = [
+    "HypothesisRisk",
     "HypothesisStatus",
+    "IntentHypothesis",
     "IIPEIntentBinding",
     "IIPEIntentHypothesis",
     "IIPEIntentHypothesisAdapter",
