@@ -13,6 +13,7 @@ import random
 import time
 
 import torch
+import torch.nn.functional as F
 
 from oranthra.rt_jepa_wsm.diagnostics import latent_geometry_report
 from oranthra.rt_jepa_wsm.model import RTJEPAWSM, RTJEPAWSMConfig
@@ -43,6 +44,50 @@ def _metrics(model, batch):
         "prediction_count": int(result.prediction_count),
         "valid_target_count": int(result.valid_target_count),
         "representation_geometry": geometry,
+    }
+
+
+def _persistence_baseline(model, batch):
+    """Repeat the current fused latent and compare to future EMA target latents."""
+    model.eval()
+    with torch.no_grad():
+        context, _ = model.fuse_modalities(
+            batch.modalities,
+            batch.valid_masks,
+            batch.quality_features,
+            batch.time_features,
+            target=False,
+        )
+        target, target_valid = model.fuse_modalities(
+            batch.modalities,
+            batch.valid_masks,
+            batch.quality_features,
+            batch.time_features,
+            target=True,
+        )
+        time_steps = context.shape[1]
+        horizon_limit = model.config.max_horizons
+        per_horizon = []
+        for horizon in range(1, horizon_limit + 1):
+            losses = []
+            for start in range(time_steps - horizon_limit):
+                mask = target_valid[:, start + horizon]
+                if not bool(mask.any()):
+                    continue
+                losses.append(F.smooth_l1_loss(
+                    context[mask, start],
+                    target[mask, start + horizon],
+                    reduction="mean",
+                ))
+            per_horizon.append(
+                float(torch.stack(losses).mean().cpu()) if losses else None
+            )
+    finite = [value for value in per_horizon if value is not None]
+    return {
+        "per_horizon_smooth_l1": per_horizon,
+        "mean_smooth_l1": sum(finite) / len(finite) if finite else None,
+        "baseline": "persistence_repeat_current_fused_latent",
+        "interpretation": "same representation space and future-target masks; not a physical/task-space metric",
     }
 
 
@@ -238,9 +283,11 @@ def run(args) -> dict[str, object]:
     if best_state is not None:
         model.load_state_dict(best_state)
     test_metrics = _metrics(model, test)
+    test_persistence = _persistence_baseline(model, test)
     action_ablation = _action_ablation(model, test)
     candidate_sensitivity = _candidate_rollout_separation(model, test)
     shifted_test_metrics = _metrics(model, shifted_test)
+    shifted_persistence = _persistence_baseline(model, shifted_test)
     shifted_action_ablation = _action_ablation(model, shifted_test)
     elapsed_s = time.perf_counter() - started
 
@@ -276,7 +323,9 @@ def run(args) -> dict[str, object]:
         },
         "history": history,
         "test_metrics": test_metrics,
+        "test_persistence_baseline": test_persistence,
         "shifted_test_metrics": shifted_test_metrics,
+        "shifted_persistence_baseline": shifted_persistence,
         "action_ablation": action_ablation,
         "shifted_action_ablation": shifted_action_ablation,
         "candidate_rollout_sensitivity": candidate_sensitivity,
@@ -328,6 +377,7 @@ if __name__ == "__main__":
         "model_version": result["model_version"],
         "evidence_class": result["evidence_class"],
         "test_metrics": result["test_metrics"],
+        "test_persistence_baseline": result["test_persistence_baseline"],
         "action_ablation": result["action_ablation"],
         "candidate_rollout_sensitivity": result["candidate_rollout_sensitivity"],
         "checkpoint_sha256": result["checkpoint_sha256"],
