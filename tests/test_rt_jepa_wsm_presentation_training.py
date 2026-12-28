@@ -89,3 +89,12 @@ def test_calibration_rejection_and_visual_scanout_have_distinct_effect_codes():
     # Synthetic outputs never claim independent optical measurement.
     measurement_flag = batch.executed_actions[:, :, -1]
     assert torch.all(measurement_flag == 0)
+
+
+def test_candidate_rollouts_use_last_observed_features_not_hidden_simulator_truth():
+    batch = make_synthetic_presentation_batch(
+        episodes=5, horizon=9, seed=716, max_horizons=3,
+    )
+    candidate = batch.candidate_rollouts["visual_world_foveal"][:, 0]
+    observed = batch.modalities["vision"][:, -1, :2].clamp(-1.0, 1.0)
+    assert torch.allclose(candidate[:, 28:30], observed, atol=1e-6, rtol=0.0)
