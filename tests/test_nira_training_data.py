@@ -84,6 +84,13 @@ def interaction_eligibility_fixture():
         "sample_mask": np.ones((6, 8), dtype=np.bool_),
         "class_labels": np.asarray([0, 1, 0, 1, 0, 1], dtype=np.int64),
         "abstain_labels": np.asarray([0, 1, 0, 1, 0, 1], dtype=np.int64),
+        "recording_ref": np.asarray([
+            "recording-train", "recording-train",
+            "recording-validation", "recording-validation",
+            "recording-test", "recording-test",
+        ]),
+        "window_start_sample": np.asarray([0, 8, 0, 8, 0, 8], dtype=np.int64),
+        "window_end_sample": np.asarray([8, 16, 8, 16, 8, 16], dtype=np.int64),
     }
     indices = {
         "train": np.asarray([0, 1], dtype=np.int64),
@@ -107,9 +114,9 @@ def interaction_eligibility_fixture():
         "interaction_evidence_gate": {
             "review_status": "reviewed_for_interaction_evidence",
             "source_protocol_ref": "ORA-INTERACTION-01/protocol-v1",
-            "no_control_sample_count": 120_000,
-            "no_control_exposure_s": 60.0,
-            "abstention_label_counts": {"0": 400, "1": 120},
+            "no_control_sample_count": 24,
+            "no_control_exposure_s": 24 / 512.0,
+            "abstention_label_counts": {"0": 3, "1": 3},
         }
     }
     return data, indices, config, preprocessing
@@ -121,7 +128,8 @@ def test_interaction_eligibility_requires_reviewed_timed_null_and_both_abstentio
         data, indices, config, preprocessing
     )
     assert report["eligible"] is True
-    assert report["no_control_exposure_s"] == 60.0
+    assert report["no_control_exposure_s"] == pytest.approx(24 / 512.0)
+    assert report["no_control_exposure_counting"] == "union-of-sample-intervals-by-recording"
     assert report["split_support"]["train"] == {
         "no_control_count": 1,
         "abstain_0_count": 1,
@@ -172,6 +180,38 @@ def test_interaction_eligibility_fails_without_timed_no_control_exposure_manifes
     data, indices, config, preprocessing = interaction_eligibility_fixture()
     preprocessing["interaction_evidence_gate"]["no_control_exposure_s"] = 0
     with pytest.raises(ValueError, match="timed NO_CONTROL exposure"):
+        validate_interaction_evidence_eligibility(
+            data, indices, config, preprocessing
+        )
+
+
+def test_interaction_eligibility_uses_union_of_overlapping_no_control_intervals():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    data["class_labels"][1] = 0
+    data["window_start_sample"][1] = 4
+    data["window_end_sample"][1] = 12
+    preprocessing["interaction_evidence_gate"]["no_control_sample_count"] = 28
+    preprocessing["interaction_evidence_gate"]["no_control_exposure_s"] = 28 / 512.0
+    report = validate_interaction_evidence_eligibility(
+        data, indices, config, preprocessing
+    )
+    assert report["no_control_sample_count"] == 28
+    assert report["no_control_exposure_s"] == pytest.approx(28 / 512.0)
+
+
+def test_interaction_eligibility_rejects_manifest_exposure_not_matching_raw_intervals():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    preprocessing["interaction_evidence_gate"]["no_control_sample_count"] = 25
+    with pytest.raises(ValueError, match="union of class-0 sample intervals"):
+        validate_interaction_evidence_eligibility(
+            data, indices, config, preprocessing
+        )
+
+
+def test_interaction_eligibility_rejects_abstention_count_mismatch():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    preprocessing["interaction_evidence_gate"]["abstention_label_counts"]["1"] = 99
+    with pytest.raises(ValueError, match="abstention counts do not match"):
         validate_interaction_evidence_eligibility(
             data, indices, config, preprocessing
         )
