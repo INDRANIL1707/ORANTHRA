@@ -390,3 +390,16 @@ Therefore the live chain is explicitly two-phase:
 2. **Commitment/authority phase:** direct command evidence, calibrated spatial target evidence, and explicit activation evidence are collected independently; the OS evidence arbiter and command bridge re-check them; CFR performs capability, risk and confirmation decisions.
 
 A hypothesis may be useful even when it cannot be committed. That separation is intentional.
+
+
+## 15. Training sequence identity and hidden-state isolation
+
+The IIPE training pack now enforces a strict grouping invariant: **one sequence ID corresponds to one candidate ID**. A sequence may contain many source events and modalities, but it cannot contain two different interaction candidates. If a participant/session contains multiple intent candidates, each candidate receives a separate sequence ID and independent temporal state for training/replay.
+
+The sequence pack preserves candidate identity both as a sequence-level scalar and as a per-event trace. The trainer verifies:
+- every actual event's candidate ID equals its sequence-level candidate ID;
+- padded positions have empty event/candidate IDs;
+- candidate identity in the split TSV exactly matches the NPZ;
+- the same sequence and candidate cannot be silently reassembled across a different participant/session/task/stimulus context.
+
+Invalid or low-quality events are not padding: they retain their event and candidate identities but have their signal-validity mask set false. This distinction keeps missing measurements, rejected evidence and absent events epistemically separate.
