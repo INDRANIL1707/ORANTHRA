@@ -167,6 +167,10 @@ def audit_bids_root(
                         sample_rate = float(sample_rate)
                     except (TypeError, ValueError):
                         sample_rate = None
+                    if sample_rate is not None and (
+                        not math.isfinite(sample_rate) or sample_rate <= 0
+                    ):
+                        sample_rate = None
             recordings.append({
                 "modality": modality,
                 "recording_path": str(recording.relative_to(root)),
@@ -188,6 +192,7 @@ def audit_bids_root(
             })
 
     issues: list[str] = []
+    channel_count_invalid = False
     if not has_license:
         issues.append("LICENSE_FILE_MISSING_REVIEW_TERMS")
     if not recordings:
@@ -206,8 +211,19 @@ def audit_bids_root(
         elif item["channels"]["issues"]:
             issues.append("CHANNELS_INVALID:" + item["recording_path"])
         if item["channels_present"] and item["channel_count"] is not None:
-            if int(item["channel_count"]) != item["channels"]["channel_rows"]:
+            raw_count = item["channel_count"]
+            if (
+                isinstance(raw_count, bool)
+                or not isinstance(raw_count, (int, float))
+                or not math.isfinite(float(raw_count))
+                or int(raw_count) != raw_count
+                or int(raw_count) < 1
+            ):
+                issues.append("CHANNEL_COUNT_INVALID:" + item["recording_path"])
+                channel_count_invalid = True
+            elif int(raw_count) != item["channels"]["channel_rows"]:
                 issues.append("CHANNEL_COUNT_MISMATCH:" + item["recording_path"])
+                channel_count_invalid = True
 
     missing_events = any(not item["events_present"] for item in recordings)
     invalid_events = any(
@@ -219,11 +235,16 @@ def audit_bids_root(
         item["channels_present"] and bool(item["channels"]["issues"])
         for item in recordings
     )
+    missing_sampling_frequency = any(
+        item["sampling_frequency_hz"] is None for item in recordings
+    )
     blocked = (
         not recordings
         or not has_license
         or invalid_events
         or invalid_channels
+        or channel_count_invalid
+        or missing_sampling_frequency
         or (require_events and missing_events)
         or (require_channels and missing_channels)
     )
@@ -237,6 +258,9 @@ def audit_bids_root(
         "issues": issues,
         "events_required": require_events,
         "channels_required": require_channels,
+        "sampling_frequency_missing_count": sum(
+            item["sampling_frequency_hz"] is None for item in recordings
+        ),
         "missing_channel_recording_count": sum(
             not item["channels_present"] for item in recordings
         ),
