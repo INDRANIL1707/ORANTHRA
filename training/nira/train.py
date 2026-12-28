@@ -303,6 +303,16 @@ def run(args) -> dict[str, object]:
         manifest_split_hash = preprocessing_record.get("split_manifest_sha256")
         if manifest_split_hash != sha256_file(args.splits):
             raise ValueError("preprocessing manifest split hash does not match training split")
+        preprocessing_code_hash = preprocessing_record.get("preprocessing_code_sha256")
+        if (
+            not isinstance(preprocessing_code_hash, str)
+            or len(preprocessing_code_hash) != 64
+            or any(character not in "0123456789abcdef" for character in preprocessing_code_hash)
+        ):
+            raise ValueError("preprocessing manifest must carry the canonical source-code SHA-256")
+        manifest_config_hash = preprocessing_record.get("config_sha256")
+        if manifest_config_hash is not None and manifest_config_hash != sha256_file(args.config):
+            raise ValueError("preprocessing manifest config hash does not match training config")
         preprocessing_manifest_hash = sha256_file(args.preprocessing_manifest)
     required = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
     missing = [key for key in required if not source_manifest.get(key)]
