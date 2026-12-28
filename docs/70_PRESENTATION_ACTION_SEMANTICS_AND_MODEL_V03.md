@@ -91,7 +91,7 @@ A deterministic ODE provider resolves the semantic request against the supported
 
 ## 4. Executed presentation effect schema v1
 
-The executed-effect vector has 61 values:
+The executed-effect vector has 62 values:
 
 | Block | Width | Meaning |
 |---|---:|---|
@@ -107,7 +107,7 @@ The executed-effect vector has 61 values:
 | Coverage-valid flag | 1 | whether the coverage value exists |
 | Optical-measurement-available flag | 1 | whether independent optical measurement is linked |
 
-The encoder returns EXECUTED_EFFECT_DIM = 61.
+The encoder returns EXECUTED_EFFECT_DIM = 62.
 
 The sidecar must retain the scanout receipt, measurement record, raw artifact hash, calibration and optical configuration references. The feature vector alone cannot represent a complete optical measurement map.
 
@@ -184,7 +184,7 @@ For candidate action a and horizon h, evaluate the distribution over world, user
 
 Required reports: latent prediction loss by horizon; physical/task-space errors where ground truth exists; task outcome calibration; action-sensitivity under interventions; candidate ranking regret in controlled simulator tasks; risk/coverage and selective-prediction curve; prediction interval coverage and sharpness; subgroup/session/device/fit generalization; end-to-end model and transport latency; memory/power/thermal cost at the puck and visor.
 
-The 61-dimensional executed effect is not a universal action ontology. It is a versioned feature adapter for the first ODE interaction benchmark. Future robotic, application and external-machine actions require their own typed action families and an explicit versioned action adapter.
+The 62-dimensional executed effect is not a universal action ontology. It is a versioned feature adapter for the first ODE interaction benchmark. Future robotic, application and external-machine actions require their own typed action families and an explicit versioned action adapter.
 
 ---
 
