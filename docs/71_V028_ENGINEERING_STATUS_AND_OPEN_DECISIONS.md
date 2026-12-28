@@ -140,3 +140,22 @@ The numeric defaults in reference service constructors are scaffolding for tests
 ## 8. Release rule
 
 This increment is an executable architecture and experiment scaffold. It is not a validated BCI, a general-purpose neural decoder, a qualified real-time system or a deployable autonomous interaction controller. Promotion requires passing source/data rights, measurement, leakage, baseline, calibration, safety-boundary, runtime and human-evaluation gates.
+
+
+## 9. NEMAR sEMG conversion increment
+
+The v0.28 branch now includes a deterministic converter for nm001437 v1.0.0 at training/nira/prepare_nemar_semg.py. It extracts only the 100 already-labelled, non-overlapping 4-second trial windows from each of the 100 BDF session recordings. It preserves sample indices, original events, participant/session/word identity and a reproducible split manifest. It converts MNE's SI Volt representation to the BIDS µV unit, does not filter or resample, and records input-file, code, split, config and output hashes.
+
+The converter's NO_CONTROL class remains reserved but unobserved (class ID 0); observed classes are IDs 1–100. All abstention labels are -1. The model masks the unobserved class from its output distribution and the trainer rejects labels outside the declared observed-class support.
+
+## 10. Interaction-eligibility enforcement
+
+A task-only NIRA checkpoint cannot enter the IIPE neural-evidence path. Eligibility is false by default, is recorded in the checkpoint/model config, and is checked by both NIRAIIPEFeatureAdapter and ORANTHRAInteractionPipeline.
+
+Setting the flag to true is still insufficient by itself. The trainer requires a preprocessing record with a reviewed interaction annotation protocol, a real count and duration of NO_CONTROL exposure, and both abstention outcomes. It reconciles the manifest's no-control sample count and exposure duration against the union of the actual class-0 sample intervals by recording, so overlapping windows are not counted twice. It also reconciles the abstention counts and requires NO_CONTROL plus both abstention labels in each of train, validation and test.
+
+This is a data eligibility prerequisite only. It is not a risk-calibration or safety qualification.
+
+## 11. Local environment / acquisition boundary
+
+The current tool environment has MNE 1.11.0 and CPU PyTorch available, but outbound DNS/network resolution for GitHub and data.nemar.org is unavailable. The exact NEMAR BDF objects were therefore not downloaded, and the converter was not run against real participant data. Regression tests and a manual-dispatch conformance workflow are present, but their passing status remains unverified.
