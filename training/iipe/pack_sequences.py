@@ -111,6 +111,7 @@ def pack_sequences(
     )
     grouped: dict[str, list[dict[str, Any]]] = {}
     metadata: dict[str, dict[str, str]] = {}
+    candidate_sequence_owner: dict[str, str] = {}
     seen_events: set[str] = set()
 
     for row_number, event in enumerate(events, start=1):
@@ -148,6 +149,12 @@ def pack_sequences(
             raise ValueError(f"event row {row_number}: participant/session/task IDs must be non-empty")
         if sequence_id in metadata and metadata[sequence_id] != current_meta:
             raise ValueError(f"sequence metadata changes within {sequence_id}")
+        candidate_owner = candidate_sequence_owner.get(current_meta["candidate_id"])
+        if candidate_owner is not None and candidate_owner != sequence_id:
+            raise ValueError(
+                f"candidate_id {current_meta['candidate_id']!r} appears in multiple sequences"
+            )
+        candidate_sequence_owner[current_meta["candidate_id"]] = sequence_id
         metadata[sequence_id] = current_meta
 
         numeric_time_fields = ("sequence_index", "event_time_ns", "timestamp_uncertainty_ns")
