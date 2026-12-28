@@ -51,3 +51,29 @@ def test_malformed_event_times_are_blocked(tmp_path):
     report = audit_bids_root(root, require_events=True)
     assert report["status"] == "BLOCKED"
     assert any("EVENTS_INVALID" in issue for issue in report["issues"])
+
+
+def test_bids_audit_finds_session_nested_recordings(tmp_path):
+    root = tmp_path / "dataset"
+    eeg_dir = root / "sub-01" / "ses-02" / "eeg"
+    eeg_dir.mkdir(parents=True)
+    (root / "dataset_description.json").write_text(
+        json.dumps({"Name": "test", "BIDSVersion": "1.9.0"}),
+        encoding="utf-8",
+    )
+    (root / "LICENSE").write_text("terms must be reviewed", encoding="utf-8")
+    (eeg_dir / "sub-01_ses-02_task-imagined_eeg.vhdr").write_text(
+        "placeholder header", encoding="utf-8"
+    )
+    (eeg_dir / "sub-01_ses-02_task-imagined_eeg.json").write_text(
+        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 64}),
+        encoding="utf-8",
+    )
+    (eeg_dir / "sub-01_ses-02_task-imagined_events.tsv").write_text(
+        "onset\tduration\ttrial_type\n0.5\t1.0\tleft\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True)
+    assert report["status"] == "PASS"
+    assert report["recording_count"] == 1
+    assert "ses-02" in report["recordings"][0]["recording_path"]
