@@ -343,3 +343,36 @@ Immediate implementation sequence:
 10. run controlled human interaction evaluation only under appropriate ethics, consent and data governance.
 
 No raw participant recordings or model weights are committed to Git. All evidence claims retain the repository's SIMULATED / BENCH-MEASURED / HUMAN-RECORDED / INTEGRATED-PROTOTYPE / QUALIFIED distinctions.
+
+
+## 13. NIRA runtime and the typed neural-evidence ingress
+
+The v0.28 runtime source includes a resident \`NIRAInferenceService\` for one configured modality/checkpoint. A service instance keeps the model loaded on the compute puck, while each session binds inference to a declared calibration and preprocessing revision. It checks the ordered channel map, sampling rate, source-clock uncertainty, event-time finality, session epoch, maximum window age, expiry, replay sequence and signal/channel/sample validity before inference.
+
+A successful NIRA assessment carries:
+- modality and task-class scores, explicitly uncalibrated;
+- a learned embedding for a versioned downstream feature projector;
+- candidate/window/stream/sequence identity;
+- source clock domain/epoch and the clock-mapping reference;
+- calibration and preprocessing references;
+- acquisition-quality features and provenance;
+- an explicit \`shadow_only\` / \`authority=none\` posture.
+
+The bridge at \`src/oranthra/iipe/nira_adapter.py\` converts the assessment to an IIPE event only after a separately versioned projector supplies the common feature vector and per-feature mask. The feature dimension is checked, not guessed. The event role is hard-coded to \`neural_evidence\`; NIRA cannot claim \`command\`, \`target\` or \`activation\` by classification.
+
+This establishes a strict progression:
+
+\`\`\`text
+raw EEG / sEMG
+    -> acquisition + calibration + quality validation
+    -> NIRA signal reconstruction
+    -> NIRA shadow assessment + embedding
+    -> reviewed dimension-specific feature projection
+    -> IIPE typed neural_evidence event
+    -> IIPE multimodal candidate assessment
+    -> separate OS IntentArbiter over independent command/target/activation evidence
+    -> IntentCommandBridge evidence recheck
+    -> OS capability, risk, confirmation and permit boundary
+\`\`\`
+
+The projector architecture, output dimension, training objective and calibration protocol remain open decisions. They must be fixed by a measured, versioned experiment. Do not pad/truncate a neural embedding or treat NIRA class probabilities as interaction intent. The NIRA embedding itself is not proof of command intent.
