@@ -98,6 +98,8 @@ def _read_events(path: Path) -> dict[str, Any]:
     issues: list[str] = []
     if missing:
         issues.append("missing_required_columns:" + ",".join(sorted(missing)))
+    if not rows:
+        issues.append("no_event_rows")
     valid_rows = 0
     for number, row in enumerate(rows, start=2):
         try:
@@ -162,15 +164,12 @@ def audit_bids_root(
             sample_rate = None
             if sidecar:
                 sample_rate = sidecar.get("SamplingFrequency")
-                if sample_rate is not None:
-                    try:
-                        sample_rate = float(sample_rate)
-                    except (TypeError, ValueError):
-                        sample_rate = None
-                    if sample_rate is not None and (
-                        not math.isfinite(sample_rate) or sample_rate <= 0
-                    ):
-                        sample_rate = None
+                if isinstance(sample_rate, bool) or not isinstance(sample_rate, (int, float)):
+                    sample_rate = None
+                elif not math.isfinite(float(sample_rate)) or float(sample_rate) <= 0:
+                    sample_rate = None
+                else:
+                    sample_rate = float(sample_rate)
             recordings.append({
                 "modality": modality,
                 "recording_path": str(recording.relative_to(root)),
