@@ -257,3 +257,16 @@ def test_invalid_quality_vector_is_rejected_before_ingress():
             provenance_ref="provenance:bad-quality",
             expires_at_ns=1_000_000,
         )
+
+
+def test_reset_rejects_event_whose_uncertainty_interval_predates_new_session():
+    service = make_service()
+    service.reset_session(
+        "session-1", reason="new-calibration-session", now_ns=500
+    )
+    old_event = event(
+        event_id="old-event",
+        event_time_ns=490,
+        uncertainty_ns=5,
+    )
+    assert service.ingest(old_event) == "pre_session_event"
