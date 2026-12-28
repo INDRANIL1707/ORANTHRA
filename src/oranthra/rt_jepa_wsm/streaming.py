@@ -48,6 +48,7 @@ class TickStatus(str, Enum):
 
 @dataclass(frozen=True)
 class AssembledFeatureFrame:
+    episode_id: str
     anchor_time_ns: int
     modalities: Mapping[str, torch.Tensor]
     valid_masks: Mapping[str, torch.Tensor]
@@ -95,8 +96,11 @@ class StreamWindowAssembler:
         self.max_cross_modal_skew_ns = max_cross_modal_skew_ns
         self.action_schema_id = action_schema_id
         self._action_dim = action_dim
-        self._latest: dict[str, ObservationPacket] = {}
-        self._latest_action: ActionRecord | None = None
+        # Keep independent latest-sample state per episode/session. A single
+        # process may serve multiple sessions; sharing one "latest per
+        # modality" map would silently fuse observations from different users.
+        self._latest: dict[str, dict[str, ObservationPacket]] = {}
+        self._latest_action: dict[str, ActionRecord] = {}
         self._lock = threading.RLock()
 
     def validate_record(self, record: ObservationPacket | ActionRecord) -> bool:
@@ -125,13 +129,14 @@ class StreamWindowAssembler:
         if isinstance(record, ObservationPacket):
             modality_name = _MODALITY_MAP[record.modality]
             with self._lock:
-                previous = self._latest.get(modality_name)
+                episode_latest = self._latest.setdefault(record.episode_id, {})
+                previous = episode_latest.get(modality_name)
                 if previous is not None:
                     if record.event_time_ns < previous.event_time_ns:
                         return False
                     if record.event_time_ns == previous.event_time_ns and record.sequence <= previous.sequence:
                         return False
-                self._latest[modality_name] = record
+                episode_latest[modality_name] = record
                 return True
         if isinstance(record, ActionRecord):
             if record.action_kind is not ActionKind.EXECUTED:
@@ -139,10 +144,10 @@ class StreamWindowAssembler:
             if record.action_schema_id != self.action_schema_id:
                 raise ValueError("executed action schema mismatch")
             with self._lock:
-                previous = self._latest_action
+                previous = self._latest_action.get(record.episode_id)
                 if previous is not None and record.executed_at_ns <= previous.executed_at_ns:
                     return False
-                self._latest_action = record
+                self._latest_action[record.episode_id] = record
                 return True
         raise ValueError("record must be ObservationPacket or ActionRecord")
 
@@ -157,12 +162,23 @@ class StreamWindowAssembler:
         del age_ns
         return (valid_fraction, snr, artifact_fraction, clock_uncertainty_s)
 
-    def assemble(self, *, as_of_ns: int) -> AssembledFeatureFrame | None:
+    def assemble(
+        self, *, as_of_ns: int, episode_id: str | None = None
+    ) -> AssembledFeatureFrame | None:
         if isinstance(as_of_ns, bool) or not isinstance(as_of_ns, int) or as_of_ns < 0:
             raise ValueError("as_of_ns must be non-negative")
         with self._lock:
-            latest = dict(self._latest)
-            action = self._latest_action
+            known_episodes = set(self._latest) | set(self._latest_action)
+            if episode_id is None:
+                if not known_episodes:
+                    return None
+                if len(known_episodes) != 1:
+                    raise ValueError("episode_id is required when multiple sessions are present")
+                episode_id = next(iter(known_episodes))
+            if not isinstance(episode_id, str) or not episode_id.strip():
+                raise ValueError("episode_id must be a non-empty string")
+            latest = dict(self._latest.get(episode_id, {}))
+            action = self._latest_action.get(episode_id)
 
         eligible: dict[str, ObservationPacket] = {}
         for modality, packet in latest.items():
@@ -229,6 +245,7 @@ class StreamWindowAssembler:
             else None
         )
         return AssembledFeatureFrame(
+            episode_id=episode_id,
             anchor_time_ns=anchor,
             modalities=tensors,
             valid_masks=masks,
@@ -241,10 +258,14 @@ class StreamWindowAssembler:
             latest_action=valid_action,
         )
 
-    def reset(self) -> None:
+    def reset(self, episode_id: str | None = None) -> None:
         with self._lock:
-            self._latest.clear()
-            self._latest_action = None
+            if episode_id is None:
+                self._latest.clear()
+                self._latest_action.clear()
+            else:
+                self._latest.pop(episode_id, None)
+                self._latest_action.pop(episode_id, None)
 
 
 @dataclass
@@ -378,7 +399,9 @@ class RTJEPAStreamingService:
         records = self.runtime.drain_causal_inputs(watermark_ns, max_items=4096)
         for record in records:
             self.assembler.ingest(record)
-        frame = self.assembler.assemble(as_of_ns=watermark_ns)
+        frame = self.assembler.assemble(
+            as_of_ns=watermark_ns, episode_id=session.session_id
+        )
         if frame is None or not frame.has_any_modality:
             return StreamingTickResult(TickStatus.NO_FRESH_MODALITY, None, "no aligned fresh modality evidence")
         snapshot = self.runtime.canonical.snapshot(session.subject_id)
