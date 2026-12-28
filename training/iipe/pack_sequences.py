@@ -119,7 +119,7 @@ def pack_sequences(
             raise ValueError(f"event row {row_number}: missing {', '.join(missing)}")
         if event["schema_version"] != "oranthra.iipe-training-event.v1":
             raise ValueError(f"event row {row_number}: unsupported schema_version")
-        if event["privacy_class"] not in {"personal", "sensitive", "biometric"}:
+        if not isinstance(event["privacy_class"], str) or event["privacy_class"] not in {"personal", "sensitive", "biometric"}:
             raise ValueError(f"event row {row_number}: unsupported privacy_class")
         for field in ("clock_domain", "clock_epoch", "feature_schema_id", "calibration_ref", "provenance_ref"):
             if not isinstance(event[field], str) or not event[field].strip():
@@ -160,6 +160,11 @@ def pack_sequences(
         uncertainty_ns = event["timestamp_uncertainty_ns"]
         if min(sequence_index, event_time_ns, uncertainty_ns) < 0:
             raise ValueError(f"event row {row_number}: index/time fields must be non-negative")
+        valid_until = event.get("valid_until_ns")
+        if valid_until is not None and (
+            isinstance(valid_until, bool) or not isinstance(valid_until, int) or valid_until < 0
+        ):
+            raise ValueError(f"event row {row_number}: valid_until_ns must be a non-negative integer or null")
 
         features = event["features"]
         feature_mask = event["feature_mask"]
@@ -198,7 +203,7 @@ def pack_sequences(
         if any(value > 1 for value in quality_vector[:4]):
             raise ValueError(f"event row {row_number}: normalized quality fields must not exceed one")
         quality_state = quality.get("state", "unknown")
-        if quality_state not in {"valid", "degraded", "invalid", "unknown"}:
+        if not isinstance(quality_state, str) or quality_state not in {"valid", "degraded", "invalid", "unknown"}:
             raise ValueError(f"event row {row_number}: unknown quality state")
 
         labels = event["labels"]
