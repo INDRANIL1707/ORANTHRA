@@ -123,3 +123,27 @@ def test_bids_audit_accepts_brainvision_emg_recording(tmp_path):
     report = audit_bids_root(root, require_events=True, require_channels=True)
     assert report["status"] == "PASS"
     assert report["recordings"][0]["modality"] == "emg"
+
+
+def test_invalid_sampling_frequency_blocks_signal_preflight(tmp_path):
+    root = make_dataset(tmp_path)
+    sidecar = root / "sub-01" / "eeg" / "sub-01_task-imagined_eeg.json"
+    sidecar.write_text(
+        json.dumps({"SamplingFrequency": 0, "EEGChannelCount": 1}),
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "BLOCKED"
+    assert report["sampling_frequency_missing_count"] == 1
+
+
+def test_sidecar_and_channel_table_count_mismatch_blocks_preflight(tmp_path):
+    root = make_dataset(tmp_path)
+    sidecar = root / "sub-01" / "eeg" / "sub-01_task-imagined_eeg.json"
+    sidecar.write_text(
+        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 2}),
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "BLOCKED"
+    assert any("CHANNEL_COUNT_MISMATCH" in issue for issue in report["issues"])
