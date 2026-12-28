@@ -19,6 +19,7 @@ import torch
 from torch.optim import AdamW
 
 from oranthra.rt_jepa_wsm.model import RTJEPAWSM, RTJEPAWSMConfig
+from oranthra.rt_jepa_wsm.diagnostics import latent_geometry_report
 from synthetic_spatial import (
     EpisodeSplit, audit_disjoint_splits, make_synthetic_spatial_batch,
 )
@@ -58,6 +59,18 @@ def _loss(model, batch, *, train: bool, optimizer=None):
         "prediction_count":int(result.prediction_count),
         "valid_target_count":int(result.valid_target_count),
     }
+
+
+def _representation_report(model, batch) -> dict[str, object]:
+    with torch.no_grad():
+        fused, observed = model.fuse_modalities(
+            batch.modalities,
+            batch.valid_masks,
+            batch.quality_features,
+            batch.time_features,
+            target=False,
+        )
+        return latent_geometry_report(fused, observed)
 
 
 def run(args) -> dict[str,object]:
@@ -115,7 +128,13 @@ def run(args) -> dict[str,object]:
         model.eval()
         with torch.no_grad():
             valid_metrics=_loss(model,valid_data,train=False)
-        row={"epoch":epoch+1,"train":train_metrics,"validation":valid_metrics}
+        row={
+            "epoch":epoch+1,
+            "train":train_metrics,
+            "validation":valid_metrics,
+            "train_representation_geometry":_representation_report(model,train_data),
+            "validation_representation_geometry":_representation_report(model,valid_data),
+        }
         history.append(row)
         if valid_metrics["total_loss"]<best_valid:
             best_valid=valid_metrics["total_loss"]
@@ -126,6 +145,7 @@ def run(args) -> dict[str,object]:
     model.eval()
     with torch.no_grad():
         test_metrics=_loss(model,test_data,train=False)
+        test_representation_geometry=_representation_report(model,test_data)
 
     output=Path(args.output_dir)
     output.mkdir(parents=True,exist_ok=True)
@@ -162,6 +182,7 @@ def run(args) -> dict[str,object]:
         "split_audit":"PASS",
         "history":history,
         "test_metrics":test_metrics,
+        "test_representation_geometry":test_representation_geometry,
         "weights_file":weights_path.name,
         "weights_sha256":_hash(weights_path),
         "raw_participant_data_included":False,
@@ -174,6 +195,7 @@ def run(args) -> dict[str,object]:
         "weights_sha256":run_manifest["weights_sha256"],
         "best_validation_total_loss":best_valid,
         "test_metrics":test_metrics,
+        "test_representation_geometry":test_representation_geometry,
         "manifest":str(manifest_path),
         "device":str(device),
     }
