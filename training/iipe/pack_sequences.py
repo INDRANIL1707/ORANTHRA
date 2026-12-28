@@ -208,7 +208,12 @@ def pack_sequences(
         if any(field not in labels for field in label_fields):
             raise ValueError(f"event row {row_number}: labels must include all declared fields")
         has_label = any(labels.get(field) is not None for field in label_fields[:-1])
-        if has_label and not labels.get("annotation_ref"):
+        annotation_ref = labels.get("annotation_ref")
+        if annotation_ref is not None and (
+            not isinstance(annotation_ref, str) or not annotation_ref.strip()
+        ):
+            raise ValueError(f"event row {row_number}: annotation_ref must be non-empty string or null")
+        if has_label and not annotation_ref:
             raise ValueError(f"event row {row_number}: labelled events require annotation_ref")
         abstain = labels.get("abstain")
         if abstain is None:
@@ -223,9 +228,16 @@ def pack_sequences(
             "event_time_ns": event_time_ns,
             "timestamp_uncertainty_ns": uncertainty_ns,
             "event_id": event_id,
-            "calibration_ref": str(event["calibration_ref"]),
-            "provenance_ref": str(event["provenance_ref"]),
-            "feature_schema_id": str(event["feature_schema_id"]),
+            "clock_domain": event["clock_domain"],
+            "clock_epoch": event["clock_epoch"],
+            "calibration_ref": event["calibration_ref"],
+            "provenance_ref": event["provenance_ref"],
+            "feature_schema_id": event["feature_schema_id"],
+            "annotation_ref": labels["annotation_ref"] or "",
+            "privacy_class": event["privacy_class"],
+            "valid_until_ns": (
+                -1 if event.get("valid_until_ns") is None else event["valid_until_ns"]
+            ),
             "source_id": _label(event["source_id"], vocab["source"], "source"),
             "event_type_id": _label(event["event_type"], vocab["event_type"], "event_type"),
             "role_id": _label(event["evidence_role"], vocab["evidence_role"], "evidence_role"),
@@ -245,8 +257,9 @@ def pack_sequences(
     if set(split_map) != set(grouped):
         raise ValueError("split manifest sequence IDs must exactly match event sequences")
 
+    split_record_by_id = {record["sequence_id"]: record for record in split_records}
     for sequence_id, meta in metadata.items():
-        row = next(record for record in split_records if record["sequence_id"] == sequence_id)
+        row = split_record_by_id[sequence_id]
         for field in ("participant_id", "session_id", "task_id", "stimulus_id"):
             expected = meta[field]
             actual = "" if row.get(field) is None else str(row.get(field, "")).strip()
@@ -282,6 +295,9 @@ def pack_sequences(
             raise ValueError(f"duplicate sequence_index in {sequence_id}")
         if indices != sorted(indices) or times != sorted(times):
             raise ValueError(f"non-causal event ordering in {sequence_id}")
+        sequence_gap_count += sum(
+            max(0, right - left - 1) for left, right in zip(indices, indices[1:])
+        )
         ordered[sequence_id] = rows
         maximum = max(maximum, len(rows))
 
@@ -299,14 +315,18 @@ def pack_sequences(
     target_out = np.full((count, maximum), -1, dtype=np.int64)
     state_out = np.full((count, maximum), -1, dtype=np.int64)
     abstain_out = np.full((count, maximum), -1, dtype=np.int64)
-    event_id_width = max(1, max(len(row["_packed"]["event_id"]) for rows in ordered.values() for row in rows))
-    calibration_width = max(1, max(len(row["_packed"]["calibration_ref"]) for rows in ordered.values() for row in rows))
-    provenance_width = max(1, max(len(row["_packed"]["provenance_ref"]) for rows in ordered.values() for row in rows))
-    event_ids_out = np.full((count, maximum), "", dtype=f"<U{event_id_width}")
-    calibration_refs_out = np.full((count, maximum), "", dtype=f"<U{calibration_width}")
-    provenance_refs_out = np.full((count, maximum), "", dtype=f"<U{provenance_width}")
+    string_fields = (
+        "event_id", "clock_domain", "clock_epoch", "calibration_ref",
+        "provenance_ref", "feature_schema_id", "annotation_ref", "privacy_class",
+    )
+    string_arrays = {}
+    for field in string_fields:
+        width = max(1, max(len(str(row["_packed"][field])) for rows in ordered.values() for row in rows))
+        string_arrays[field] = np.full((count, maximum), "", dtype=f"<U{width}")
     event_time_out = np.zeros((count, maximum), dtype=np.int64)
     uncertainty_out = np.zeros((count, maximum), dtype=np.int64)
+    valid_until_out = np.full((count, maximum), -1, dtype=np.int64)
+    sequence_gap_count = 0
 
     for sequence_number, sequence_id in enumerate(sequence_ids):
         rows = ordered[sequence_id]
@@ -319,11 +339,11 @@ def pack_sequences(
             uncertainty_s = row["timestamp_uncertainty_ns"] / 1_000_000_000.0
             features_out[sequence_number, time_index] = packed["features"]
             feature_mask_out[sequence_number, time_index] = packed["feature_mask"]
-            event_ids_out[sequence_number, time_index] = packed["event_id"]
-            calibration_refs_out[sequence_number, time_index] = packed["calibration_ref"]
-            provenance_refs_out[sequence_number, time_index] = packed["provenance_ref"]
+            for field in string_fields:
+                string_arrays[field][sequence_number, time_index] = packed[field]
             event_time_out[sequence_number, time_index] = packed["event_time_ns"]
             uncertainty_out[sequence_number, time_index] = packed["timestamp_uncertainty_ns"]
+            valid_until_out[sequence_number, time_index] = packed["valid_until_ns"]
             source_out[sequence_number, time_index] = packed["source_id"]
             event_out[sequence_number, time_index] = packed["event_type_id"]
             role_out[sequence_number, time_index] = packed["role_id"]
@@ -348,11 +368,19 @@ def pack_sequences(
         "stimulus_id": np.asarray([metadata[x]["stimulus_id"] for x in sequence_ids], dtype=np.str_),
         "features": features_out,
         "feature_mask": feature_mask_out,
-        "event_ids": event_ids_out,
-        "calibration_refs": calibration_refs_out,
-        "provenance_refs": provenance_refs_out,
         "event_time_ns": event_time_out,
         "timestamp_uncertainty_ns": uncertainty_out,
+        "valid_until_ns": valid_until_out,
+        **{
+            "event_ids": string_arrays["event_id"],
+            "clock_domains": string_arrays["clock_domain"],
+            "clock_epochs": string_arrays["clock_epoch"],
+            "calibration_refs": string_arrays["calibration_ref"],
+            "provenance_refs": string_arrays["provenance_ref"],
+            "feature_schema_ids": string_arrays["feature_schema_id"],
+            "annotation_refs": string_arrays["annotation_ref"],
+            "privacy_classes": string_arrays["privacy_class"],
+        },
         "source_ids": source_out,
         "event_type_ids": event_out,
         "role_ids": role_out,
@@ -370,6 +398,7 @@ def pack_sequences(
         "sequence_count": count,
         "event_count": len(events),
         "max_events_per_sequence": maximum,
+        "sequence_gap_count": sequence_gap_count,
         "feature_dim": feature_dim,
         "quality_dim": quality_dim,
         "time_dim": time_dim,
@@ -385,7 +414,12 @@ def pack_sequences(
             "log1p(sequence_elapsed_seconds)",
         ],
         "feature_schema_by_source": schema_by_source,
-        "provenance_arrays": ["event_ids", "calibration_refs", "provenance_refs", "event_time_ns", "timestamp_uncertainty_ns"],
+        "provenance_arrays": [
+            "event_ids", "clock_domains", "clock_epochs", "calibration_refs",
+            "provenance_refs", "feature_schema_ids", "annotation_refs",
+            "privacy_classes", "event_time_ns", "timestamp_uncertainty_ns",
+            "valid_until_ns",
+        ],
         "raw_sensor_samples_included": False,
     }
     return arrays, report
