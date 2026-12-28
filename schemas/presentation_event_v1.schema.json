@@ -412,6 +412,18 @@
         "BIOMETRIC",
         "SAFETY_CRITICAL"
       ]
+    },
+    "provider_configuration_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "provider_calibration_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "allOf": [
@@ -469,9 +481,21 @@
           }
         },
         "required": [
-          "admission",
-          "optical_configuration_sha256",
-          "calibration_refs"
+          "admission"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "optical_configuration_sha256",
+              "calibration_refs"
+            ]
+          },
+          {
+            "required": [
+              "provider_configuration_sha256",
+              "provider_calibration_refs"
+            ]
+          }
         ]
       }
     },
