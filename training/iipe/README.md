@@ -164,3 +164,19 @@ Example paired runs:
     python -m training.iipe.train --dataset /secure/data/iipe_non_neural.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --seed 41 --model-id oranthra.iipe.non_neural_multimodal --output-dir /secure/runs/iipe-non-neural
 
 Compare participant-level and task-level outcomes, not just pooled event accuracy. Report the retained label counts and no-intent exposure in both arms. The current trainer does not estimate false activations/hour or calibrated risk-coverage; those require the protocol's timed no-intent intervals, a separate calibration partition and the evaluation gate described in the architecture paper.
+
+
+## Paired-run comparison gate
+
+After both training runs finish, compare them with:
+
+    python -m training.iipe.compare_paired_runs \
+      --with-neural-report /secure/runs/iipe-with-neural/metrics_report.json \
+      --with-neural-manifest /secure/runs/iipe-with-neural/model_training_run_manifest.json \
+      --non-neural-report /secure/runs/iipe-non-neural/metrics_report.json \
+      --non-neural-manifest /secure/runs/iipe-non-neural/model_training_run_manifest.json \
+      --output /secure/runs/paired-comparison.json
+
+The comparison refuses to compute deltas unless the exact source dataset/permission lineage, split hash, architecture/config, vocabulary, training code, random seed, environment, split counts and labelled test-event counts match. Training-data hashes and checkpoint hashes must differ.
+
+The resulting report gives test accuracy and supported-class macro precision/recall/F1 deltas for intent, target, interaction-state and abstention. It is a diagnostic gate only: participant-level confidence intervals, paired bootstrap/permutation analysis, false activations/hour and calibrated risk–coverage still require a dedicated human-data evaluation programme.
