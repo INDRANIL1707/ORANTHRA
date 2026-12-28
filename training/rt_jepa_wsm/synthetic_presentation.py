@@ -442,6 +442,8 @@ def make_synthetic_presentation_batch(
         "executed_action_dim": 61,
         "user_response_model": "toy_gaze_response_dynamics",
         "optical_measurement_available": False,
+        "human_participant_data_used": False,
+        "neural_data_used": False,
         "excluded_claims": [
             "real OIS performance",
             "human gaze or attention dynamics",
