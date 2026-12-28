@@ -654,7 +654,7 @@ def main() -> None:
     parser.add_argument("--splits", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--dataset-manifest", type=Path, required=True)
-    parser.add_argument("--preprocessing-manifest", type=Path)
+    parser.add_argument("--preprocessing-manifest", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/iipe"))
     parser.add_argument("--split-mode", choices=("participant_disjoint", "session_forward"), default="participant_disjoint")
     parser.add_argument("--stimulus-disjoint", action="store_true")
