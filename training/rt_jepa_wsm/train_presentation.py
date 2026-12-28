@@ -52,7 +52,7 @@ def _persistence_baseline(model, batch):
     """Repeat the current fused latent and compare to future EMA target latents."""
     model.eval()
     with torch.no_grad():
-        context, _ = model.fuse_modalities(
+        context, context_valid = model.fuse_modalities(
             batch.modalities,
             batch.valid_masks,
             batch.quality_features,
@@ -72,7 +72,7 @@ def _persistence_baseline(model, batch):
         for horizon in range(1, horizon_limit + 1):
             losses = []
             for start in range(time_steps - horizon_limit):
-                mask = target_valid[:, start + horizon]
+                mask = context_valid[:, start] & target_valid[:, start + horizon]
                 if not bool(mask.any()):
                     continue
                 losses.append(F.smooth_l1_loss(
@@ -88,7 +88,7 @@ def _persistence_baseline(model, batch):
         "per_horizon_smooth_l1": per_horizon,
         "mean_smooth_l1": sum(finite) / len(finite) if finite else None,
         "baseline": "persistence_repeat_current_fused_latent",
-        "interpretation": "same representation space and future-target masks; not a physical/task-space metric",
+        "interpretation": "same representation space and valid context/future-target masks; not a physical/task-space metric",
     }
 
 
