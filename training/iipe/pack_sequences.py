@@ -288,6 +288,7 @@ def pack_sequences(
     sequence_ids = sorted(ordered)
     count = len(sequence_ids)
     features_out = np.zeros((count, maximum, feature_dim), dtype=np.float32)
+    feature_mask_out = np.zeros((count, maximum, feature_dim), dtype=np.bool_)
     source_out = np.zeros((count, maximum), dtype=np.int64)
     event_out = np.zeros((count, maximum), dtype=np.int64)
     role_out = np.zeros((count, maximum), dtype=np.int64)
@@ -317,6 +318,7 @@ def pack_sequences(
             elapsed_s = (packed["event_time_ns"] - first_time) / 1_000_000_000.0
             uncertainty_s = row["timestamp_uncertainty_ns"] / 1_000_000_000.0
             features_out[sequence_number, time_index] = packed["features"]
+            feature_mask_out[sequence_number, time_index] = packed["feature_mask"]
             event_ids_out[sequence_number, time_index] = packed["event_id"]
             calibration_refs_out[sequence_number, time_index] = packed["calibration_ref"]
             provenance_refs_out[sequence_number, time_index] = packed["provenance_ref"]
@@ -345,6 +347,7 @@ def pack_sequences(
         "task_id": np.asarray([metadata[x]["task_id"] for x in sequence_ids], dtype=np.str_),
         "stimulus_id": np.asarray([metadata[x]["stimulus_id"] for x in sequence_ids], dtype=np.str_),
         "features": features_out,
+        "feature_mask": feature_mask_out,
         "event_ids": event_ids_out,
         "calibration_refs": calibration_refs_out,
         "provenance_refs": provenance_refs_out,
