@@ -62,6 +62,7 @@ class IIPEStreamModel(nn.Module):
 
     Tensor conventions:
       features       [B,T,F], float
+      feature_mask   [B,T,F], boolean
       source_ids     [B,T], long
       event_type_ids [B,T], long
       role_ids       [B,T], long
@@ -86,6 +87,7 @@ class IIPEStreamModel(nn.Module):
         self.source_embedding = nn.Embedding(config.source_count, width)
         self.event_embedding = nn.Embedding(config.event_type_count, width)
         self.role_embedding = nn.Embedding(config.role_count, width)
+        self.feature_mask_encoder = nn.Linear(config.feature_dim, width)
         self.quality_encoder = nn.Sequential(
             nn.Linear(config.quality_dim, width),
             nn.Tanh(),
@@ -95,7 +97,7 @@ class IIPEStreamModel(nn.Module):
             nn.Tanh(),
         )
         self.fusion = nn.Sequential(
-            nn.Linear(width * 6, width),
+            nn.Linear(width * 7, width),
             nn.LayerNorm(width),
             nn.GELU(),
             nn.Dropout(config.dropout),
@@ -133,6 +135,8 @@ class IIPEStreamModel(nn.Module):
         ):
             if value.shape != (batch, steps) or value.dtype != torch.long:
                 raise ValueError(f"{name} must be long [B,T]")
+        if feature_mask.shape != (batch, steps, self.config.feature_dim) or feature_mask.dtype != torch.bool:
+            raise ValueError("feature_mask must be bool [B,T,F]")
         if quality.shape != (batch, steps, self.config.quality_dim):
             raise ValueError("quality has incorrect shape")
         if time_features.shape != (batch, steps, self.config.time_dim):
@@ -157,6 +161,7 @@ class IIPEStreamModel(nn.Module):
     def encode_event(
         self,
         features: torch.Tensor,
+        feature_mask: torch.Tensor,
         source_ids: torch.Tensor,
         event_type_ids: torch.Tensor,
         role_ids: torch.Tensor,
@@ -165,6 +170,7 @@ class IIPEStreamModel(nn.Module):
     ) -> torch.Tensor:
         pieces = (
             self.feature_encoder(features),
+            self.feature_mask_encoder(feature_mask.to(dtype=features.dtype)),
             self.source_embedding(source_ids),
             self.event_embedding(event_type_ids),
             self.role_embedding(role_ids),
@@ -186,6 +192,7 @@ class IIPEStreamModel(nn.Module):
     def forward_step(
         self,
         features: torch.Tensor,
+        feature_mask: torch.Tensor,
         source_ids: torch.Tensor,
         event_type_ids: torch.Tensor,
         role_ids: torch.Tensor,
@@ -201,6 +208,8 @@ class IIPEStreamModel(nn.Module):
         batch = features.shape[0]
         if features.shape[1] != self.config.feature_dim:
             raise ValueError("step feature dimension mismatch")
+        if feature_mask.shape != features.shape or feature_mask.dtype != torch.bool:
+            raise ValueError("step feature_mask must be bool [B,F]")
         for name, value in (
             ("source_ids", source_ids),
             ("event_type_ids", event_type_ids),
@@ -227,7 +236,7 @@ class IIPEStreamModel(nn.Module):
         if state.shape != (batch, self.config.hidden_dim):
             raise ValueError("state has incorrect shape")
         event = self.encode_event(
-            features, source_ids, event_type_ids, role_ids, quality, time_features
+            features, feature_mask, source_ids, event_type_ids, role_ids, quality, time_features
         )
         proposed = self.temporal_cell(event, state)
         next_state = torch.where(valid_mask.unsqueeze(-1), proposed, state)
@@ -236,6 +245,7 @@ class IIPEStreamModel(nn.Module):
     def forward(
         self,
         features: torch.Tensor,
+        feature_mask: torch.Tensor,
         source_ids: torch.Tensor,
         event_type_ids: torch.Tensor,
         role_ids: torch.Tensor,
@@ -265,6 +275,7 @@ class IIPEStreamModel(nn.Module):
         for index in range(steps):
             head, state = self.forward_step(
                 features[:, index],
+                feature_mask[:, index],
                 source_ids[:, index],
                 event_type_ids[:, index],
                 role_ids[:, index],
