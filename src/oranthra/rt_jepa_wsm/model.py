@@ -91,6 +91,8 @@ class WSMTrainingOutput:
     latent_loss: torch.Tensor
     joint_nll: torch.Tensor
     prediction_count: int
+    scale_nll: torch.Tensor
+    valid_target_count: int
 
 
 class RTJEPAWSM(nn.Module):
@@ -137,6 +139,29 @@ class RTJEPAWSM(nn.Module):
         self.fusion_query = nn.Parameter(torch.zeros(config.latent_dim))
         nn.init.normal_(self.fusion_query, std=0.02)
         self.missing_observation = nn.Parameter(torch.zeros(config.latent_dim))
+
+        # The target path is a complete EMA copy of the representation and
+        # fusion stack. Sharing online quality/time/attention modules with the
+        # target path weakens the stop-gradient target definition.
+        self.target_quality_encoders = nn.ModuleDict({
+            name: nn.Linear(config.quality_dim, config.latent_dim)
+            for name in config.modality_dims
+        })
+        self.target_time_encoders = nn.ModuleDict({
+            name: nn.Linear(config.time_feature_dim, config.latent_dim)
+            for name in config.modality_dims
+        })
+        self.target_attention_scores = nn.ModuleDict({
+            name: nn.Sequential(nn.Linear(config.latent_dim * 2, config.width),
+                                nn.Tanh(), nn.Linear(config.width, 1))
+            for name in config.modality_dims
+        })
+        self.target_fusion_query = nn.Parameter(
+            self.fusion_query.detach().clone(), requires_grad=False
+        )
+        self.target_missing_observation = nn.Parameter(
+            self.missing_observation.detach().clone(), requires_grad=False
+        )
         self.context_gru = nn.GRU(
             input_size=config.latent_dim + config.action_dim,
             hidden_size=config.memory_dim,
@@ -153,17 +178,22 @@ class RTJEPAWSM(nn.Module):
         joint_size = config.observation_classes * config.successor_state_classes
         self.joint_outcome_head = _MLP(config.latent_dim, joint_size, config.width)
         for modality in self.modalities:
-            self.target_encoders[modality].load_state_dict(
-                self.context_encoders[modality].state_dict()
+            module_pairs = (
+                (self.target_encoders[modality], self.context_encoders[modality]),
+                (self.target_quality_encoders[modality], self.quality_encoders[modality]),
+                (self.target_time_encoders[modality], self.time_encoders[modality]),
+                (self.target_attention_scores[modality], self.attention_scores[modality]),
             )
-            for parameter in self.target_encoders[modality].parameters():
-                parameter.requires_grad_(False)
+            for target_module, online_module in module_pairs:
+                target_module.load_state_dict(online_module.state_dict())
+                for parameter in target_module.parameters():
+                    parameter.requires_grad_(False)
 
     @property
     def model_contract(self) -> dict[str, object]:
         return {
             "architecture_id": "rt-jepa-wsm-multimodal-reference",
-            "architecture_version": "0.1.0",
+            "architecture_version": "0.2.0",
             "modality_names": list(self.modalities),
             "action_dim": self.config.action_dim,
             "quality_dim": self.config.quality_dim,
@@ -174,6 +204,8 @@ class RTJEPAWSM(nn.Module):
             "joint_observation_classes": self.config.observation_classes,
             "joint_successor_state_classes": self.config.successor_state_classes,
             "ema_tau": self.config.ema_tau,
+            "target_fusion": "full_ema_copy",
+            "latent_scale_objective": "masked_diagonal_gaussian_nll",
             "prediction_is_canonical_state": False,
         }
 
@@ -229,15 +261,28 @@ class RTJEPAWSM(nn.Module):
             modalities, valid_masks, quality_features, time_features
         )
         tokens, masks, scores = [], [], []
-        query = self.fusion_query.view(1, 1, -1).expand(batch_size, time_steps, -1)
-        encoders = self.target_encoders if target else self.context_encoders
+        if target:
+            encoders = self.target_encoders
+            quality_encoders = self.target_quality_encoders
+            time_encoders = self.target_time_encoders
+            attention_scores = self.target_attention_scores
+            query_parameter = self.target_fusion_query
+            missing_token = self.target_missing_observation
+        else:
+            encoders = self.context_encoders
+            quality_encoders = self.quality_encoders
+            time_encoders = self.time_encoders
+            attention_scores = self.attention_scores
+            query_parameter = self.fusion_query
+            missing_token = self.missing_observation
+        query = query_parameter.view(1, 1, -1).expand(batch_size, time_steps, -1)
         for name in self.modalities:
             value = (
                 encoders[name](modalities[name])
-                + self.quality_encoders[name](quality_features[name])
-                + self.time_encoders[name](time_features[name])
+                + quality_encoders[name](quality_features[name])
+                + time_encoders[name](time_features[name])
             )
-            score = self.attention_scores[name](torch.cat((value, query), dim=-1)).squeeze(-1)
+            score = attention_scores[name](torch.cat((value, query), dim=-1)).squeeze(-1)
             tokens.append(value)
             masks.append(valid_masks[name])
             scores.append(score)
@@ -252,7 +297,7 @@ class RTJEPAWSM(nn.Module):
         fused = torch.where(
             has_observation.unsqueeze(-1),
             fused,
-            self.missing_observation.view(1, 1, -1).expand(batch_size, time_steps, -1),
+            missing_token.view(1, 1, -1).expand(batch_size, time_steps, -1),
         )
         return fused, has_observation
 
@@ -404,6 +449,7 @@ class RTJEPAWSM(nn.Module):
         successor_state_class_labels: torch.Tensor | None = None,
         latent_weight: float = 1.0,
         joint_weight: float = 0.25,
+        uncertainty_weight: float = 0.1,
     ) -> WSMTrainingOutput:
         """JEPA latent prediction plus optional joint observable-outcome training.
 
@@ -430,11 +476,20 @@ class RTJEPAWSM(nn.Module):
             if torch.any(successor_state_class_labels < 0) or torch.any(successor_state_class_labels >= self.config.successor_state_classes):
                 raise ValueError("successor-state class label outside configured range")
 
+        for name, weight in (
+            ("latent_weight", latent_weight),
+            ("joint_weight", joint_weight),
+            ("uncertainty_weight", uncertainty_weight),
+        ):
+            if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not torch.isfinite(torch.tensor(float(weight))) or weight < 0:
+                raise ValueError(f"{name} must be finite and non-negative")
+
         context_states, _ = self.encode_context(
             modalities, valid_masks, quality_features, time_features, past_actions
         )
         target_encoder_inputs = dict(modalities)
-        latent_losses, joint_losses = [], []
+        latent_losses, joint_losses, scale_losses = [], [], []
+        valid_target_count = 0
         max_h = min(self.config.max_horizons, time_steps - 1)
         for t in range(time_steps - max_h):
             context = context_states[:, t]
@@ -458,36 +513,80 @@ class RTJEPAWSM(nn.Module):
                     for name, tensor in time_features.items()
                 }
                 with torch.no_grad():
-                    target_latent, _ = self.fuse_modalities(
+                    target_latent_sequence, target_observed = self.fuse_modalities(
                         target_modalities, target_masks, target_quality,
                         target_time, target=True,
                     )
-                target_latent = target_latent[:, 0]
-                latent_losses.append(F.smooth_l1_loss(forecast.predicted_latent, target_latent))
+                target_latent = target_latent_sequence[:, 0]
+                valid_target = target_observed[:, 0].to(dtype=forecast.predicted_latent.dtype)
+                batch_valid_count = int(valid_target.sum().item())
+                if batch_valid_count == 0:
+                    continue
+                valid_target_count += batch_valid_count
+                mask_denominator = valid_target.sum().clamp_min(1.0)
+
+                residual = forecast.predicted_latent - target_latent
+                per_sample_latent = F.smooth_l1_loss(
+                    forecast.predicted_latent, target_latent, reduction="none"
+                ).mean(dim=-1)
+                latent_losses.append((per_sample_latent * valid_target).sum() / mask_denominator)
+
+                # The scale head is interpreted as a per-latent standard
+                # deviation and is trained with a diagonal Gaussian NLL.
+                # Calibration of this distribution remains a held-out task.
+                scale = forecast.latent_scale.clamp_min(1e-4)
+                per_dimension_nll = 0.5 * (
+                    residual.square() / scale.square() + 2.0 * torch.log(scale)
+                )
+                per_sample_nll = per_dimension_nll.mean(dim=-1)
+                scale_losses.append((per_sample_nll * valid_target).sum() / mask_denominator)
+
                 if observation_class_labels is not None:
                     obs_label = observation_class_labels[:, t, h-1].long()
                     state_label = successor_state_class_labels[:, t, h-1].long()
                     joint_label = obs_label * self.config.successor_state_classes + state_label
                     logits = forecast.joint_logits.flatten(start_dim=1)
-                    joint_losses.append(F.cross_entropy(logits, joint_label))
-        if not latent_losses:
-            raise ValueError("sequence is too short for configured prediction horizons")
+                    per_sample_joint = F.cross_entropy(logits, joint_label, reduction="none")
+                    joint_losses.append((per_sample_joint * valid_target).sum() / mask_denominator)
+        if not latent_losses or valid_target_count == 0:
+            raise ValueError("no valid future target observations for configured prediction horizons")
         latent_loss = torch.stack(latent_losses).mean()
         joint_loss = torch.stack(joint_losses).mean() if joint_losses else latent_loss.new_zeros(())
-        total = latent_weight * latent_loss + joint_weight * joint_loss
-        return WSMTrainingOutput(total, latent_loss, joint_loss, len(latent_losses))
+        scale_nll = torch.stack(scale_losses).mean()
+        total = (
+            latent_weight * latent_loss
+            + joint_weight * joint_loss
+            + uncertainty_weight * scale_nll
+        )
+        return WSMTrainingOutput(
+            total, latent_loss, joint_loss, len(latent_losses),
+            scale_nll, valid_target_count
+        )
 
     @torch.no_grad()
     def update_target_encoders(self) -> None:
+        """EMA-update the complete target representation/fusion stack."""
         tau = self.config.ema_tau
+        module_pairs = []
         for modality in self.modalities:
-            for target, source in zip(
-                self.target_encoders[modality].parameters(),
-                self.context_encoders[modality].parameters(),
-            ):
-                target.mul_(1.0 - tau).add_(source, alpha=tau)
-            for parameter in self.target_encoders[modality].parameters():
-                parameter.requires_grad_(False)
+            module_pairs.extend((
+                (self.target_encoders[modality], self.context_encoders[modality]),
+                (self.target_quality_encoders[modality], self.quality_encoders[modality]),
+                (self.target_time_encoders[modality], self.time_encoders[modality]),
+                (self.target_attention_scores[modality], self.attention_scores[modality]),
+            ))
+        with torch.no_grad():
+            for target_module, online_module in module_pairs:
+                for target_parameter, online_parameter in zip(
+                    target_module.parameters(), online_module.parameters()
+                ):
+                    target_parameter.mul_(1.0 - tau).add_(online_parameter, alpha=tau)
+                for parameter in target_module.parameters():
+                    parameter.requires_grad_(False)
+            self.target_fusion_query.mul_(1.0 - tau).add_(self.fusion_query, alpha=tau)
+            self.target_missing_observation.mul_(1.0 - tau).add_(
+                self.missing_observation, alpha=tau
+            )
 
 
 __all__ = ["RTJEPAWSMConfig", "WSMForecast", "WSMTrainingOutput", "RTJEPAWSM"]
