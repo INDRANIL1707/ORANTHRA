@@ -54,6 +54,14 @@ class NIRAIIPEFeatureAdapter:
     ) -> IIPEInputEvent:
         if not isinstance(assessment, NIRAWindowAssessment):
             raise ValueError("assessment must be NIRAWindowAssessment")
+        if (
+            assessment.calibration_status != "uncalibrated"
+            or assessment.decision_status != "shadow_only"
+            or assessment.authority != "none"
+        ):
+            raise ValueError("NIRA input must remain an uncalibrated, non-authoritative shadow assessment")
+        if assessment.modality not in {"eeg", "semg"}:
+            raise ValueError("NIRA assessment modality must be eeg or semg")
         values = tuple(projected_features)
         mask = tuple(feature_mask)
         if len(values) != self.feature_dim or len(mask) != self.feature_dim:
@@ -72,10 +80,16 @@ class NIRAIIPEFeatureAdapter:
             numeric_values.append(numeric if mask[index] else 0.0)
         quality = tuple(assessment.quality_features)
         if len(quality) != 5 or any(
-            not math.isfinite(float(value)) or float(value) < 0
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(float(value)) or float(value) < 0
             for value in quality
         ):
             raise ValueError("NIRA assessment must carry five finite non-negative quality features")
+        if len(assessment.evidence_refs) < 4 or not all(
+            isinstance(reference, str) and reference.strip()
+            for reference in assessment.evidence_refs
+        ):
+            raise ValueError("NIRA assessment must retain window, provenance, calibration and clock references")
         if assessment.expires_at_ns <= (
             assessment.event_time_ns + assessment.timestamp_uncertainty_ns
         ):
