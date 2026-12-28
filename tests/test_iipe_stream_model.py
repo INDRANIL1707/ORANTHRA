@@ -10,6 +10,7 @@ from training.iipe.model import IIPEConfig, IIPEStreamModel, compute_iipe_loss
 def make_inputs(batch=2, steps=5):
     return {
         "features": torch.randn(batch, steps, 7),
+        "feature_mask": torch.ones(batch, steps, 7, dtype=torch.bool),
         "source_ids": torch.zeros(batch, steps, dtype=torch.long),
         "event_type_ids": torch.ones(batch, steps, dtype=torch.long),
         "role_ids": torch.zeros(batch, steps, dtype=torch.long),
@@ -51,6 +52,7 @@ def test_invalid_event_does_not_advance_streaming_state():
     inputs["valid_mask"].fill_(False)
     _, next_state = model.forward_step(
         inputs["features"][:, 0],
+        inputs["feature_mask"][:, 0],
         inputs["source_ids"][:, 0],
         inputs["event_type_ids"][:, 0],
         inputs["role_ids"][:, 0],
@@ -71,6 +73,7 @@ def test_sequence_forward_matches_repeated_causal_step_in_eval_mode():
     for t in range(4):
         heads, state = model.forward_step(
             inputs["features"][:, t],
+            inputs["feature_mask"][:, t],
             inputs["source_ids"][:, t],
             inputs["event_type_ids"][:, t],
             inputs["role_ids"][:, t],
