@@ -187,3 +187,17 @@ def test_nira_config_rejects_duplicate_or_invalid_observed_class_ids():
             class_names=("NO_CONTROL", "left"),
             observed_class_ids=(2,),
         )
+
+
+def test_nira_config_cannot_be_interaction_eligible_without_observed_no_control():
+    with pytest.raises(ValueError, match="must observe NO_CONTROL"):
+        NIRAConfig(
+            modality="semg",
+            channel_names=("EMG1",),
+            sampling_rate_hz=512,
+            bandpass_hz=(20, 210),
+            preprocessing_ref="target-only-v1",
+            class_names=("NO_CONTROL", "word-001"),
+            observed_class_ids=(1,),
+            interaction_evidence_eligible=True,
+        )
