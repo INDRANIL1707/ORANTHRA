@@ -23,7 +23,11 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from training.nira.audit_nemar_release import audit_nemar_release, _sha256
+from training.nira.audit_nemar_release import (
+    audit_nemar_release,
+    _is_git_annex_pointer,
+    _sha256,
+)
 from training.iipe.split_audit import audit_sequence_records
 
 
@@ -42,7 +46,7 @@ QUALITY_FEATURE_NAMES = (
 )
 PREPROCESSING_REF = (
     "nemar.nm001437.v1.0.0.upstream-notch-bp20-210-downsample512-"
-    "4s-epochs-bdf-volts-to-microvolts.v1"
+    "4s-epochs-bdf-volts-to-microvolts-qualityproxy-v1"
 )
 
 
@@ -162,7 +166,10 @@ def prepare_session_windows(
     channel_masks = np.repeat(channel_mask[None, :], TRIALS_PER_SESSION, axis=0)
     quality = np.empty((TRIALS_PER_SESSION, 4), dtype=np.float32)
     class_labels = np.empty(TRIALS_PER_SESSION, dtype=np.int64)
-    abstain_labels = np.zeros(TRIALS_PER_SESSION, dtype=np.int64)
+    # The release contains no annotated reject/no-control periods. -1 means
+    # abstention supervision is absent; never turn every target word into a
+    # fabricated "do not abstain" target.
+    abstain_labels = np.full(TRIALS_PER_SESSION, -1, dtype=np.int64)
     starts = np.empty(TRIALS_PER_SESSION, dtype=np.int64)
     ends = np.empty(TRIALS_PER_SESSION, dtype=np.int64)
     window_ids: list[str] = []
@@ -610,6 +617,8 @@ def convert_release(
         "class_names": class_names,
         "no_control_class_id": 0,
         "no_control_sample_count": 0,
+        "abstention_labels_observed": False,
+        "abstention_label_count": 0,
         "target_word_class_count": 100,
         "target_word_sample_count": row_cursor,
         "signal_object_bytes_hashed": True,
