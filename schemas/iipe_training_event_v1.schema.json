@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:oranthra:schema:iipe-training-event:v1",
   "title": "ORANTHRA IIPE Training Event v1",
-  "description": "Pseudonymous, provenance-bearing adapter feature event for offline IIPE training. It is not a raw sensor record or an authority-bearing command.",
+  "description": "Pseudonymous, provenance-bearing adapter feature event for offline IIPE training. It is not a raw sensor record or an authority-bearing command. Biometric data remain in protected local storage by default; any external export requires a separately checked, purpose-specific consent and permission record.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -89,14 +89,14 @@
     },
     {
       "if": {
-        "properties": {"privacy_class": {"const": "biometric"}},
-        "required": ["privacy_class"]
+        "properties": {"export_consent_ref": {"type": "string"}},
+        "required": ["export_consent_ref"]
       },
       "then": {
         "properties": {
-          "export_consent_ref": {"type": "string", "minLength": 1},
           "export_consent_expires_at_ns": {"type": "integer", "minimum": 1}
-        }
+        },
+        "required": ["export_consent_expires_at_ns"]
       }
     }
   ]
