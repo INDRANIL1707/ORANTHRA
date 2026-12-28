@@ -18,7 +18,7 @@ This directory is for reproducible NIRA, IIPE and related engine-training source
 ## v0.28 executable workbenches
 
 - IIPE interaction-event model, split audit and trainer: [training/iipe/README.md](iipe/README.md).
-- NIRA BIDS EEG/EMG preflight, pinned NEMAR release audit, causal window model and permission-gated trainer: [training/nira/README.md](nira/README.md).
+- NIRA BIDS EEG/EMG preflight, pinned NEMAR release audit, sEMG window converter, observed-class masking and interaction-eligibility gates: [training/nira/README.md](nira/README.md).
 - IIPE architecture: [docs/69_IIPE_REALTIME_INTERACTION_INTELLIGENCE_v0.28.md](../docs/69_IIPE_REALTIME_INTERACTION_INTELLIGENCE_v0.28.md).
 - NIRA real-data pipeline and pinned source-release audit: [docs/70_NIRA_REAL_DATA_PIPELINE_AND_DATASET_AUDIT_v0.28.md](../docs/70_NIRA_REAL_DATA_PIPELINE_AND_DATASET_AUDIT_v0.28.md).
 - NEMAR release profiles: [datasets/nemar_source_profiles_v0.28.json](../datasets/nemar_source_profiles_v0.28.json).
