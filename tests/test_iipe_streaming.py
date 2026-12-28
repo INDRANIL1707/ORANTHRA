@@ -52,6 +52,7 @@ def make_service(**overrides):
 def event(
     event_id="event-1",
     *,
+    candidate_id="candidate-1",
     stream_id="gaze-stream",
     sequence=0,
     event_time_ns=100,
