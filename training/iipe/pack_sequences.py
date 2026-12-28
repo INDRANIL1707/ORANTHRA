@@ -323,7 +323,7 @@ def pack_sequences(
     state_out = np.full((count, maximum), -1, dtype=np.int64)
     abstain_out = np.full((count, maximum), -1, dtype=np.int64)
     string_fields = (
-        "event_id", "clock_domain", "clock_epoch", "calibration_ref",
+        "event_id", "candidate_id", "clock_domain", "clock_epoch", "calibration_ref",
         "provenance_ref", "feature_schema_id", "annotation_ref", "privacy_class",
     )
     string_arrays = {}
