@@ -27,10 +27,10 @@ class NIRAConfig:
     bandpass_hz: tuple[float, float]
     preprocessing_ref: str
     class_names: tuple[str, ...]
-    observed_class_ids: tuple[int, ...] = ()
+    observed_class_ids: tuple[int, ...]
+    quality_feature_names: tuple[str, ...]
     interaction_evidence_eligible: bool = False
     quality_dim: int = 4
-    quality_feature_names: tuple[str, ...] = ()
     hidden_dim: int = 96
     kernel_size: int = 9
     dilations: tuple[int, ...] = (1, 2, 4, 8)
@@ -44,13 +44,7 @@ class NIRAConfig:
         band = tuple(self.bandpass_hz)
         dilations = tuple(self.dilations)
         quality_names = tuple(self.quality_feature_names)
-        if not quality_names:
-            quality_names = tuple(
-                f"quality_{index}" for index in range(self.quality_dim)
-            )
         observed_classes = tuple(self.observed_class_ids)
-        if not observed_classes:
-            observed_classes = tuple(range(len(classes)))
         if not isinstance(self.interaction_evidence_eligible, bool):
             raise ValueError("interaction_evidence_eligible must be boolean")
         if (
