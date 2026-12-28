@@ -182,7 +182,7 @@ def make_synthetic_presentation_batch(
         "optical": torch.zeros((batch, steps, 2), dtype=torch.float32),
     }
     evaluator_truth = torch.zeros((batch, steps, 8), dtype=torch.float32)
-    executed_actions = torch.zeros((batch, horizon, 61), dtype=torch.float32)
+    executed_actions = torch.zeros((batch, horizon, 62), dtype=torch.float32)
     candidate_rollouts = {
         "visual_world_foveal": torch.zeros((batch, max_horizons, 32), dtype=torch.float32),
         "visual_head_peripheral": torch.zeros((batch, max_horizons, 32), dtype=torch.float32),
@@ -260,6 +260,8 @@ def make_synthetic_presentation_batch(
                 modality, anchor, region = "AUDIO", "NOT_APPLICABLE", "NOT_APPLICABLE"
             elif draw < 0.88:
                 modality, anchor, region = "HAPTIC", "NOT_APPLICABLE", "NOT_APPLICABLE"
+            elif draw < 0.94:
+                modality, anchor, region = "CONVENTIONAL", "NOT_APPLICABLE", "NOT_APPLICABLE"
             else:
                 modality, anchor, region = "NONE", "NOT_APPLICABLE", "NOT_APPLICABLE"
 
@@ -286,7 +288,25 @@ def make_synthetic_presentation_batch(
             else:
                 optical_quality = "QUALIFIED"
 
-            if modality != "VISUAL":
+            if modality in {"AUDIO", "HAPTIC", "CONVENTIONAL"}:
+                # A separate interaction output provider supplies its own
+                # admission and receipt; it is not an optical measurement.
+                if _uniform(gen) < 0.04:
+                    admission_state = "REJECTED"
+                    output_state = "NOT_PRESENTED"
+                    latency = None
+                    provider_receipt = None
+                else:
+                    admission_state = "ADMITTED"
+                    output_state = "NONVISUAL_OUTPUT_REPORTED"
+                    latency = 4.0 + 24.0 * _uniform(gen)
+                    provider_receipt = f"sim-nonvisual-receipt:{episode}:{t}"
+                quality_state = "NOT_APPLICABLE"
+                pose_for_effect = "NOT_APPLICABLE"
+                calibration_for_effect = "NOT_APPLICABLE"
+                coverage = None
+                has_measurement = False
+            elif modality == "NONE":
                 admission_state = "NOT_CHECKED"
                 output_state = "NOT_PRESENTED"
                 quality_state = "NOT_APPLICABLE"
@@ -353,8 +373,12 @@ def make_synthetic_presentation_batch(
                     cue_gain *= 0.55
                 cue_target = torch.tensor([request_u, request_v], dtype=torch.float32)
                 gaze[episode] = gaze[episode] + cue_gain * (cue_target - gaze[episode])
-            elif modality in {"AUDIO", "HAPTIC"}:
-                cue_gain = gain * (0.12 if modality == "AUDIO" else 0.08)
+            elif output_state == "NONVISUAL_OUTPUT_REPORTED":
+                cue_gain = gain * (
+                    0.12 if modality == "AUDIO"
+                    else 0.08 if modality == "HAPTIC"
+                    else 0.06
+                )
                 gaze[episode] = gaze[episode] + cue_gain * (target_xy - gaze[episode])
             else:
                 gaze[episode] = gaze[episode] + _randn((2,), gen) * 0.004
@@ -367,7 +391,7 @@ def make_synthetic_presentation_batch(
 
     # Previous-effect history is aligned so position t holds the effect that
     # caused observation t; position 0 is the no-previous-effect sentinel.
-    past_actions = torch.zeros((batch, steps, 61), dtype=torch.float32)
+    past_actions = torch.zeros((batch, steps, 62), dtype=torch.float32)
     past_actions[:, 1:] = executed_actions
 
     valid_masks: dict[str, torch.Tensor] = {}
@@ -442,7 +466,7 @@ def make_synthetic_presentation_batch(
         "evidence_class": "SYNTHETIC_MODEL_ONLY",
         "action_representation": "oranthra.presentation.action-features.v1",
         "candidate_action_dim": 32,
-        "executed_action_dim": 61,
+        "executed_action_dim": 62,
         "user_response_model": "toy_gaze_response_dynamics",
         "optical_measurement_available": False,
         "human_participant_data_used": False,
