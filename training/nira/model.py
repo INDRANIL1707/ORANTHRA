@@ -48,14 +48,16 @@ class NIRAConfig:
             raise ValueError("class_names[0] must be NO_CONTROL and at least one task class is required")
         if len(set(classes)) != len(classes):
             raise ValueError("class_names must be unique")
-        if len(band) != 2 or not all(isinstance(x, (int, float)) for x in band):
-            raise ValueError("bandpass_hz must contain lower and upper frequencies")
+        if isinstance(self.sampling_rate_hz, bool) or not isinstance(self.sampling_rate_hz, (int, float)) or self.sampling_rate_hz <= 0:
+            raise ValueError("sampling_rate_hz must be positive")
+        if len(band) != 2 or any(
+            isinstance(x, bool) or not isinstance(x, (int, float)) for x in band
+        ):
+            raise ValueError("bandpass_hz must contain numeric lower and upper frequencies")
         if not 0 < float(band[0]) < float(band[1]) < float(self.sampling_rate_hz) / 2:
             raise ValueError("bandpass must be positive, ordered and below Nyquist")
         if not isinstance(self.preprocessing_ref, str) or not self.preprocessing_ref.strip():
             raise ValueError("preprocessing_ref must identify the preprocessing pipeline")
-        if isinstance(self.sampling_rate_hz, bool) or not isinstance(self.sampling_rate_hz, (int, float)) or self.sampling_rate_hz <= 0:
-            raise ValueError("sampling_rate_hz must be positive")
         for name in ("quality_dim", "hidden_dim", "kernel_size"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
