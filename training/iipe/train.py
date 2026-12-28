@@ -24,7 +24,7 @@ from training.iipe.split_audit import audit_sequence_records, read_tsv
 
 
 ARRAY_KEYS = (
-    "sequence_id", "participant_id", "session_id", "task_id", "stimulus_id",
+    "sequence_id", "participant_id", "session_id", "task_id", "stimulus_id", "candidate_ids",
     "features", "feature_mask", "source_ids", "event_type_ids", "role_ids",
     "quality", "time_features", "valid_mask",
     "intent_labels", "target_labels", "state_labels", "abstain_labels",
@@ -73,6 +73,8 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     for key in ("participant_id", "session_id", "task_id", "stimulus_id"):
         if data[key].shape != (sequence_count,):
             raise ValueError(f"{key} must have shape [N]")
+    if data["candidate_ids"].shape != data["valid_mask"].shape:
+        raise ValueError("candidate_ids must have shape [N,T]")
     features = data["features"]
     if features.ndim != 3 or features.shape[0] != sequence_count:
         raise ValueError("features must have shape [N,T,F]")
