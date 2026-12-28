@@ -104,7 +104,7 @@ def pack_sequences(
 
     required = (
         "schema_version", "event_id", "sequence_id", "participant_id", "session_id",
-        "task_id", "stimulus_id", "sequence_index", "source_id", "event_type",
+        "task_id", "sequence_index", "source_id", "event_type",
         "evidence_role", "event_time_ns", "clock_domain", "clock_epoch",
         "timestamp_uncertainty_ns", "feature_schema_id", "features", "feature_mask",
         "quality", "calibration_ref", "provenance_ref", "privacy_class", "labels",
@@ -136,7 +136,7 @@ def pack_sequences(
             "participant_id": str(event["participant_id"]).strip(),
             "session_id": str(event["session_id"]).strip(),
             "task_id": str(event["task_id"]).strip(),
-            "stimulus_id": "" if event["stimulus_id"] is None else str(event["stimulus_id"]).strip(),
+            "stimulus_id": "" if event.get("stimulus_id") is None else str(event["stimulus_id"]).strip(),
         }
         if any(not value for key, value in current_meta.items() if key != "stimulus_id"):
             raise ValueError(f"event row {row_number}: participant/session/task IDs must be non-empty")
