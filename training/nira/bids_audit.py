@@ -110,7 +110,8 @@ def audit_bids_root(root: Path, *, require_events: bool = False) -> dict[str, An
         ("eeg", "eeg", EEG_SUFFIXES),
         ("emg", "emg", EMG_SUFFIXES),
     ):
-        for recording in sorted(root.glob(f"sub-*/{directory}/*")):
+        # Support both sub-XX/eeg and sub-XX/ses-YY/eeg BIDS layouts.
+        for recording in sorted(root.glob(f"sub-*/**/{directory}/*")):
             if not recording.is_file() or recording.suffix.lower() not in suffixes:
                 continue
             sidecar_path = _matching_sidecar(recording, modality)
