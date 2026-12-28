@@ -128,6 +128,8 @@ class NIRAWindowAssessment:
     stream_id: str
     source_id: str
     sequence: int
+    observed_class_ids: tuple[int, ...]
+    interaction_evidence_eligible: bool
     embedding: tuple[float, ...]
     quality_features: tuple[float, ...]
     timestamp_uncertainty_ns: int
@@ -384,6 +386,8 @@ class NIRAInferenceService:
                 stream_id=window.stream_id,
                 source_id=window.source_id,
                 sequence=window.sequence,
+                observed_class_ids=tuple(self.model.config.observed_class_ids),
+                interaction_evidence_eligible=self.model.config.interaction_evidence_eligible,
                 embedding=tuple(float(x) for x in output.embedding[0].cpu().tolist()),
                 quality_features=tuple(float(x) for x in (
                     *window.quality,
