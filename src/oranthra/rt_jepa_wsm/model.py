@@ -12,6 +12,7 @@ from measurement-backed evidence.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Mapping, Sequence
 
 try:
@@ -536,7 +537,9 @@ class RTJEPAWSM(nn.Module):
                 # Calibration of this distribution remains a held-out task.
                 scale = forecast.latent_scale.clamp_min(1e-4)
                 per_dimension_nll = 0.5 * (
-                    residual.square() / scale.square() + 2.0 * torch.log(scale)
+                    residual.square() / scale.square()
+                    + 2.0 * torch.log(scale)
+                    + math.log(2.0 * math.pi)
                 )
                 per_sample_nll = per_dimension_nll.mean(dim=-1)
                 scale_losses.append((per_sample_nll * valid_target).sum() / mask_denominator)
