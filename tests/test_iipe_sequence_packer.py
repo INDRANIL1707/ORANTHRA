@@ -25,6 +25,7 @@ def vocab():
 
 def event(sequence, index, time_ns, *, label=None):
     return {
+        "schema_version": "oranthra.iipe-training-event.v1",
         "event_id": f"{sequence}-event-{index}",
         "sequence_id": sequence,
         "participant_id": "participant-1" if sequence == "seq-1" else "participant-2",
@@ -40,6 +41,9 @@ def event(sequence, index, time_ns, *, label=None):
         "clock_epoch": "epoch-1",
         "timestamp_uncertainty_ns": 1000,
         "feature_schema_id": "gaze.features.v1",
+        "calibration_ref": "calibration-1",
+        "provenance_ref": f"provenance-{sequence}-{index}",
+        "privacy_class": "biometric",
         "features": [0.1, 0.2, 0.3],
         "feature_mask": [True, True, True],
         "quality": {
@@ -100,7 +104,7 @@ def test_invalid_quality_step_is_preserved_but_masked():
         stimulus_disjoint=False,
     )
     index = list(arrays["sequence_id"]).index("seq-1")
-    assert arrays["valid_mask"][index, 0] is np.False_
+    assert not bool(arrays["valid_mask"][index, 0])
 
 
 def test_inconsistent_sequence_identity_and_split_leakage_are_rejected():
