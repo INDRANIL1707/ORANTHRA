@@ -51,7 +51,17 @@ def _matching_channels(recording: Path, modality: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def _read_channels(path: Path) -> dict[str, Any]:
+CHANNEL_COUNT_FIELDS = {
+    "EEG": "EEGChannelCount",
+    "EOG": "EOGChannelCount",
+    "ECG": "ECGChannelCount",
+    "EMG": "EMGChannelCount",
+    "MISC": "MiscChannelCount",
+    "TRIG": "TriggerChannelCount",
+}
+
+
+def _read_channels(path: Path, *, expected_sampling_rate_hz: float | None = None) -> dict[str, Any]:
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         fields = list(reader.fieldnames or ())
@@ -63,8 +73,28 @@ def _read_channels(path: Path) -> dict[str, Any]:
         issues.append("missing_required_columns:" + ",".join(missing))
 
     names = [row.get("name", "").strip() for row in rows]
-    types = [row.get("type", "").strip() for row in rows]
+    types = [row.get("type", "").strip().upper() for row in rows]
     units = [row.get("units", "").strip() for row in rows]
+    type_counts = {
+        channel_type: types.count(channel_type)
+        for channel_type in sorted(set(types))
+    }
+    channel_sampling_rates: list[float] = []
+    invalid_channel_sampling_rate_rows: list[int] = []
+    if "sampling_frequency" in fields:
+        for row_number, row in enumerate(rows, start=2):
+            value = row.get("sampling_frequency", "").strip()
+            if not value or value.lower() == "n/a":
+                continue
+            try:
+                rate = float(value)
+            except ValueError:
+                invalid_channel_sampling_rate_rows.append(row_number)
+                continue
+            if not math.isfinite(rate) or rate <= 0:
+                invalid_channel_sampling_rate_rows.append(row_number)
+            else:
+                channel_sampling_rates.append(rate)
 
     if "name" in fields:
         if any(not name or name.lower() == "n/a" for name in names):
@@ -74,11 +104,22 @@ def _read_channels(path: Path) -> dict[str, Any]:
     if "type" in fields:
         if any(not channel_type or channel_type.lower() == "n/a" for channel_type in types):
             issues.append("empty_channel_type")
-        if any(channel_type and channel_type != channel_type.upper() for channel_type in types):
-            issues.append("channel_type_not_uppercase")
     if "units" in fields:
         if any(not unit for unit in units):
             issues.append("empty_channel_units")
+    if invalid_channel_sampling_rate_rows:
+        issues.append(
+            "invalid_channel_sampling_frequency_rows:"
+            + ",".join(map(str, invalid_channel_sampling_rate_rows))
+        )
+    if expected_sampling_rate_hz is not None and channel_sampling_rates:
+        if any(
+            not math.isclose(
+                rate, expected_sampling_rate_hz, rel_tol=0.0, abs_tol=1e-6
+            )
+            for rate in channel_sampling_rates
+        ):
+            issues.append("CHANNEL_SAMPLING_FREQUENCY_MISMATCH")
 
     return {
         "path": str(path),
@@ -86,10 +127,82 @@ def _read_channels(path: Path) -> dict[str, Any]:
         "channel_names": names,
         "channel_types": types,
         "channel_units": units,
+        "channel_type_counts": type_counts,
+        "channel_sampling_rates_hz": channel_sampling_rates,
         "columns": fields,
         "issues": issues,
     }
 
+
+
+def _matching_brainvision_marker(recording: Path) -> Path | None:
+    if recording.suffix.lower() != ".vhdr":
+        return None
+    candidate = recording.with_suffix(".vmrk")
+    return candidate if candidate.is_file() else None
+
+
+def _read_brainvision_markers(path: Path) -> dict[str, Any]:
+    """Audit BrainVision marker records without inventing their semantics."""
+    marker_rows: list[dict[str, Any]] = []
+    inside_marker_info = False
+    malformed_rows: list[int] = []
+    with path.open("r", encoding="utf-8-sig", errors="replace") as handle:
+        for line_number, raw_line in enumerate(handle, start=1):
+            line = raw_line.strip()
+            if not line or line.startswith(";"):
+                continue
+            if line.startswith("[") and line.endswith("]"):
+                inside_marker_info = line.lower() == "[marker infos]"
+                continue
+            if not inside_marker_info or not re.match(r"^Mk\d+\s*=", line, re.IGNORECASE):
+                continue
+            try:
+                _key, payload = line.split("=", 1)
+                fields = payload.split(",", 4)
+                if len(fields) < 3:
+                    raise ValueError("marker has fewer than three fields")
+                marker_type = fields[0].strip()
+                description = fields[1].strip()
+                position = int(fields[2].strip())
+                size = int(fields[3].strip()) if len(fields) > 3 and fields[3].strip() else None
+                channel = int(fields[4].strip()) if len(fields) > 4 and fields[4].strip() else None
+                if not marker_type or position < 1 or (size is not None and size < 1):
+                    raise ValueError("marker type, position or size is invalid")
+                marker_rows.append({
+                    "type": marker_type,
+                    "description": description,
+                    "position_1based": position,
+                    "size_samples": size,
+                    "channel_1based": channel,
+                })
+            except (ValueError, IndexError):
+                malformed_rows.append(line_number)
+
+    type_counts: dict[str, int] = {}
+    for marker in marker_rows:
+        marker_type = marker["type"]
+        type_counts[marker_type] = type_counts.get(marker_type, 0) + 1
+    segment_only = bool(marker_rows) and all(
+        str(marker["type"]).strip().lower() in {
+            "new segment", "comment", "syncstatus",
+        }
+        for marker in marker_rows
+    )
+    return {
+        "path": str(path),
+        "marker_entry_count": len(marker_rows),
+        "marker_type_counts": type_counts,
+        "markers": marker_rows,
+        "malformed_marker_line_numbers": malformed_rows,
+        "segment_or_comment_only": segment_only,
+        "trial_label_semantics_verified": False,
+        "issues": (
+            ["BRAINVISION_MARKER_FILE_EMPTY"] if not marker_rows else []
+        ) + (
+            ["BRAINVISION_MARKER_ROWS_MALFORMED"] if malformed_rows else []
+        ),
+    }
 
 def _optional_bids_number(value: object, *, field: str, row_number: int) -> float | None:
     if not isinstance(value, str):
@@ -110,6 +223,7 @@ def _read_events(
     path: Path,
     *,
     label_columns: Sequence[str] = (),
+    require_markers: bool = False,
 ) -> dict[str, Any]:
     """Read BIDS events while separating BIDS validity from training readiness.
 
@@ -267,7 +381,6 @@ def audit_bids_root(
                 if events_path else None
             )
             channels_path = _matching_channels(recording, modality)
-            channel_report = _read_channels(channels_path) if channels_path else None
             sample_rate = None
             if sidecar:
                 sample_rate = sidecar.get("SamplingFrequency")
@@ -277,6 +390,18 @@ def audit_bids_root(
                     sample_rate = None
                 else:
                     sample_rate = float(sample_rate)
+            channel_report = (
+                _read_channels(
+                    channels_path,
+                    expected_sampling_rate_hz=sample_rate,
+                )
+                if channels_path else None
+            )
+            marker_path = _matching_brainvision_marker(recording)
+            marker_report = (
+                _read_brainvision_markers(marker_path)
+                if marker_path else None
+            )
             recordings.append({
                 "modality": modality,
                 "recording_path": str(recording.relative_to(root)),
@@ -295,6 +420,8 @@ def audit_bids_root(
                 "events_present": event_report is not None,
                 "channels": channel_report,
                 "channels_present": channel_report is not None,
+                "brainvision_markers": marker_report,
+                "brainvision_marker_file_present": marker_report is not None,
             })
 
     issues: list[str] = []
@@ -323,13 +450,76 @@ def audit_bids_root(
                 or not isinstance(raw_count, (int, float))
                 or not math.isfinite(float(raw_count))
                 or int(raw_count) != raw_count
-                or int(raw_count) < 1
+                or int(raw_count) < 0
             ):
                 issues.append("CHANNEL_COUNT_INVALID:" + item["recording_path"])
                 channel_count_invalid = True
-            elif int(raw_count) != item["channels"]["channel_rows"]:
-                issues.append("CHANNEL_COUNT_MISMATCH:" + item["recording_path"])
-                channel_count_invalid = True
+            else:
+                expected_type = "EEG" if item["modality"] == "eeg" else "EMG"
+                observed_type_count = item["channels"]["channel_type_counts"].get(
+                    expected_type, 0
+                )
+                if int(raw_count) != observed_type_count:
+                    issues.append(
+                        "CHANNEL_TYPE_COUNT_MISMATCH:"
+                        + item["recording_path"]
+                        + f":{expected_type}:expected={int(raw_count)}:observed={observed_type_count}"
+                    )
+                    channel_count_invalid = True
+            sidecar = _read_json(root / item["sidecar_path"]) if item["sidecar_path"] else None
+            if sidecar and item["channels_present"]:
+                for channel_type, field_name in CHANNEL_COUNT_FIELDS.items():
+                    declared = sidecar.get(field_name)
+                    if declared is None:
+                        continue
+                    if (
+                        isinstance(declared, bool)
+                        or not isinstance(declared, (int, float))
+                        or not math.isfinite(float(declared))
+                        or int(declared) != declared
+                        or int(declared) < 0
+                    ):
+                        issues.append(
+                            "CHANNEL_TYPE_COUNT_INVALID:"
+                            + item["recording_path"]
+                            + ":"
+                            + field_name
+                        )
+                        channel_count_invalid = True
+                        continue
+                    observed = item["channels"]["channel_type_counts"].get(
+                        channel_type, 0
+                    )
+                    if int(declared) != observed:
+                        issues.append(
+                            "CHANNEL_TYPE_COUNT_MISMATCH:"
+                            + item["recording_path"]
+                            + f":{channel_type}:expected={int(declared)}:observed={observed}"
+                        )
+                        channel_count_invalid = True
+                declared_total = sum(
+                    int(sidecar[field_name])
+                    for field_name in CHANNEL_COUNT_FIELDS.values()
+                    if field_name in sidecar
+                    and isinstance(sidecar[field_name], (int, float))
+                    and not isinstance(sidecar[field_name], bool)
+                    and math.isfinite(float(sidecar[field_name]))
+                    and int(sidecar[field_name]) == sidecar[field_name]
+                    and int(sidecar[field_name]) >= 0
+                )
+                if declared_total and declared_total != item["channels"]["channel_rows"]:
+                    issues.append(
+                        "TOTAL_CHANNEL_ROW_COUNT_MISMATCH:"
+                        + item["recording_path"]
+                        + f":expected={declared_total}:observed={item['channels']['channel_rows']}"
+                    )
+                    channel_count_invalid = True
+        if item["brainvision_marker_file_present"]:
+            if item["brainvision_markers"]["issues"]:
+                issues.extend(
+                    issue + ":" + item["recording_path"]
+                    for issue in item["brainvision_markers"]["issues"]
+                )
 
     missing_events = any(not item["events_present"] for item in recordings)
     invalid_events = any(
@@ -355,6 +545,16 @@ def audit_bids_root(
     if recordings_without_timed_labels:
         issues.append("LABELLED_EVENTS_HAVE_UNKNOWN_ONSET")
     missing_channels = any(not item["channels_present"] for item in recordings)
+    missing_marker_files = [
+        item["recording_path"] for item in recordings
+        if item["recording_path"].endswith(".vhdr")
+        and not item["brainvision_marker_file_present"]
+    ]
+    empty_marker_files = [
+        item["recording_path"] for item in recordings
+        if item["brainvision_marker_file_present"]
+        and item["brainvision_markers"]["marker_entry_count"] == 0
+    ]
     invalid_channels = any(
         item["channels_present"] and bool(item["channels"]["issues"])
         for item in recordings
@@ -371,6 +571,7 @@ def audit_bids_root(
         or missing_sampling_frequency
         or (require_events and missing_events)
         or (require_channels and missing_channels)
+        or (require_markers and (bool(missing_marker_files) or bool(empty_marker_files)))
         or (require_supervised_labels and bool(recordings_without_labels))
         or (require_timed_labels and bool(recordings_without_timed_labels))
     )
@@ -386,6 +587,9 @@ def audit_bids_root(
         "issues": issues,
         "events_required": require_events,
         "channels_required": require_channels,
+        "markers_required": require_markers,
+        "recordings_missing_brainvision_markers": missing_marker_files,
+        "recordings_with_empty_brainvision_markers": empty_marker_files,
         "supervised_labels_required": require_supervised_labels,
         "timed_labels_required": require_timed_labels,
         "selected_label_columns": list(normalized_label_columns),
@@ -418,6 +622,7 @@ def main() -> None:
     parser.add_argument("dataset_root", type=Path)
     parser.add_argument("--require-events", action="store_true")
     parser.add_argument("--require-channels", action="store_true")
+    parser.add_argument("--require-markers", action="store_true")
     parser.add_argument("--require-supervised-labels", action="store_true")
     parser.add_argument("--require-timed-labels", action="store_true")
     parser.add_argument(
@@ -432,6 +637,7 @@ def main() -> None:
         args.dataset_root,
         require_events=args.require_events,
         require_channels=args.require_channels,
+        require_markers=args.require_markers,
         require_supervised_labels=args.require_supervised_labels,
         require_timed_labels=args.require_timed_labels,
         label_columns=args.label_column,
