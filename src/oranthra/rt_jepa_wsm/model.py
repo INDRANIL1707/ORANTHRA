@@ -29,6 +29,8 @@ except ImportError as exc:  # keep the non-ML OS runtime usable without PyTorch
 class RTJEPAWSMConfig:
     modality_dims: Mapping[str, int]
     action_dim: int
+    executed_action_dim: int | None = None
+    candidate_action_dim: int | None = None
     quality_dim: int = 4
     time_feature_dim: int = 2
     latent_dim: int = 96
@@ -49,8 +51,22 @@ class RTJEPAWSMConfig:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
+        for name in ("executed_action_dim", "candidate_action_dim"):
+            value = getattr(self, name)
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value < 1
+            ):
+                raise ValueError(f"{name} must be a positive integer when supplied")
         if not 0.0 < self.ema_tau <= 1.0:
             raise ValueError("ema_tau must lie in (0,1]")
+
+    @property
+    def effective_executed_action_dim(self) -> int:
+        return self.executed_action_dim or self.action_dim
+
+    @property
+    def effective_candidate_action_dim(self) -> int:
+        return self.candidate_action_dim or self.action_dim
 
 
 class _MLP(nn.Module):
@@ -105,9 +121,10 @@ class RTJEPAWSM(nn.Module):
       quality_features[name][B, T, quality_dim]
       time_features[name]   [B, T, time_feature_dim]
 
-    past_actions is [B,T,A], with index t containing the action executed between
-    observations t-1 and t; index zero is normally the zero/no-previous-action
-    vector. Candidate future action sequences are [B,H,A]. During training,
+    past_actions is [B,T,A_exec], with index t containing the realized effect
+    of the action executed between observations t-1 and t. Candidate future
+    action sequences are [B,H,A_candidate] and contain semantic requests only.
+    A_exec and A_candidate may have different dimensions. During training,
     executed_actions[t] caused observation t+1 and is used only to condition
     the forecast from observation t to its future target.
     """
@@ -164,12 +181,12 @@ class RTJEPAWSM(nn.Module):
             self.missing_observation.detach().clone(), requires_grad=False
         )
         self.context_gru = nn.GRU(
-            input_size=config.latent_dim + config.action_dim,
+            input_size=config.latent_dim + config.effective_executed_action_dim,
             hidden_size=config.memory_dim,
             batch_first=True,
         )
         self.action_gru = nn.GRU(
-            input_size=config.action_dim,
+            input_size=config.effective_candidate_action_dim,
             hidden_size=config.memory_dim,
             batch_first=True,
         )
@@ -197,6 +214,13 @@ class RTJEPAWSM(nn.Module):
             "architecture_version": "0.2.0",
             "modality_names": list(self.modalities),
             "action_dim": self.config.action_dim,
+            "executed_action_dim": self.config.effective_executed_action_dim,
+            "candidate_action_dim": self.config.effective_candidate_action_dim,
+            "action_semantics": {
+                "history": "realized_executed_effect",
+                "future": "semantic_candidate_request",
+                "schema_version": "oranthra.presentation.action-features.v1"
+            },
             "quality_dim": self.config.quality_dim,
             "time_feature_dim": self.config.time_feature_dim,
             "latent_dim": self.config.latent_dim,
@@ -315,7 +339,7 @@ class RTJEPAWSM(nn.Module):
         batch_size, time_steps = self._validate_inputs(
             modalities, valid_masks, quality_features, time_features
         )
-        if past_actions.shape != (batch_size, time_steps, self.config.action_dim):
+        if past_actions.shape != (batch_size, time_steps, self.config.effective_executed_action_dim):
             raise ValueError("past_actions must have shape [B,T,A]")
         if not torch.isfinite(past_actions).all():
             raise ValueError("past_actions must be finite")
@@ -339,7 +363,7 @@ class RTJEPAWSM(nn.Module):
     ) -> WSMForecast:
         if candidate_actions.ndim != 3 or candidate_actions.shape[1] < 1:
             raise ValueError("candidate_actions must have shape [B,H,A] with H>=1")
-        if candidate_actions.shape[-1] != self.config.action_dim:
+        if candidate_actions.shape[-1] != self.config.effective_candidate_action_dim:
             raise ValueError("candidate action dimension mismatch")
         if not 0 <= horizon_index < self.config.max_horizons:
             raise ValueError("horizon_index exceeds configured maximum")
@@ -370,7 +394,7 @@ class RTJEPAWSM(nn.Module):
         )
         if time_steps != 1:
             raise ValueError("encode_stream_step accepts exactly one time index")
-        if previous_action.shape != (batch_size, self.config.action_dim):
+        if previous_action.shape != (batch_size, self.config.effective_executed_action_dim):
             raise ValueError("previous_action must have shape [B,A]")
         if not torch.isfinite(previous_action).all():
             raise ValueError("previous_action must be finite")
@@ -397,7 +421,7 @@ class RTJEPAWSM(nn.Module):
             raise ValueError("candidate_action_sequences must have shape [B,H,A]")
         if candidate_action_sequences.shape[1] < 1 or not torch.isfinite(candidate_action_sequences).all():
             raise ValueError("candidate action sequence must be non-empty and finite")
-        if candidate_action_sequences.shape[2] != self.config.action_dim:
+        if candidate_action_sequences.shape[2] != self.config.effective_candidate_action_dim:
             raise ValueError("candidate action dimension mismatch")
         count = min(candidate_action_sequences.shape[1], self.config.max_horizons)
         context_state = hidden[-1]
@@ -462,7 +486,7 @@ class RTJEPAWSM(nn.Module):
         batch_size, time_steps = self._validate_inputs(
             modalities, valid_masks, quality_features, time_features
         )
-        if executed_actions.shape != (batch_size, time_steps - 1, self.config.action_dim):
+        if executed_actions.shape != (batch_size, time_steps - 1, self.config.effective_executed_action_dim):
             raise ValueError("executed_actions must have shape [B,T-1,A]")
         if past_actions.shape != (batch_size, time_steps, self.config.action_dim):
             raise ValueError("past_actions must have shape [B,T,A]")
