@@ -59,8 +59,8 @@ class IIPEInputEvent:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"{name} must be a non-negative integer")
-        if self.expires_at_ns <= self.event_time_ns:
-            raise ValueError("expires_at_ns must be later than event_time_ns")
+        if self.expires_at_ns <= self.event_time_ns + self.timestamp_uncertainty_ns:
+            raise ValueError("expires_at_ns must be later than the upper event-time bound")
         if not self.features or len(self.features) != len(self.feature_mask):
             raise ValueError("features and feature_mask must have matching non-zero lengths")
         if any(not isinstance(flag, bool) for flag in self.feature_mask):
@@ -149,17 +149,20 @@ class IIPEStreamingService:
         max_pending_events: int = 2048,
         max_recent_events: int = 8192,
         max_event_age_ns: int = 500_000_000,
+        max_clock_uncertainty_ns: int = 5_000_000,
         device: str = "cpu",
     ) -> None:
         if not isinstance(model, IIPEStreamModel):
             raise ValueError("model must be an IIPEStreamModel")
+        if model.config.time_dim != 3:
+            raise ValueError("v0.1 streaming service requires time_dim=3")
         if not model_id.strip() or not model_version.strip():
             raise ValueError("model identity is required")
         if len(checkpoint_sha256) != 64 or any(
             character not in "0123456789abcdef" for character in checkpoint_sha256
         ):
             raise ValueError("checkpoint_sha256 must be lowercase SHA-256")
-        limits = (max_pending_events, max_recent_events, max_event_age_ns)
+        limits = (max_pending_events, max_recent_events, max_event_age_ns, max_clock_uncertainty_ns)
         if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in limits):
             raise ValueError("queue and age limits must be positive integers")
 
@@ -198,6 +201,7 @@ class IIPEStreamingService:
         self.max_pending_events = max_pending_events
         self.max_recent_events = max_recent_events
         self.max_event_age_ns = max_event_age_ns
+        self.max_clock_uncertainty_ns = max_clock_uncertainty_ns
 
         self._sessions: dict[str, IIPEInferenceSession] = {}
         self._pending: dict[str, list[IIPEInputEvent]] = {}
@@ -249,6 +253,8 @@ class IIPEStreamingService:
                 raise ValueError("event feature dimension does not match model")
             if len(event.quality) != self.model.config.quality_dim:
                 raise ValueError("event quality dimension does not match model")
+            if event.timestamp_uncertainty_ns > self.max_clock_uncertainty_ns:
+                return "clock_uncertainty_exceeded"
             if event.source_id not in self.indices["source"]:
                 raise ValueError(f"unknown source vocabulary label: {event.source_id}")
             if event.event_type not in self.indices["event_type"]:
