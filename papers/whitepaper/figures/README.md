@@ -29,4 +29,4 @@ Plots use a pinned Python environment and scripts. Each plot script records inpu
 - FIG-010: ODE/OIS optical function split.
 - FIG-020: safety and independent source-disable boundary.
 
-These are first architecture drafts. Cross-review them against current branch-specific interface contracts before presenting as final figures.
+All seven sources are first-pass conceptual architecture diagrams. Their solid connectors describe intended logical relationships, not proof that the complete paths are implemented or integrated. Each exported figure must carry the caption status CONCEPTUAL / ARCHITECTURE PROPOSAL until individual edges are checked against implementation evidence. Cross-review them against current branch-specific interface contracts before presenting as final figures.
