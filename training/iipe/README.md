@@ -106,3 +106,12 @@ The bridge accepts an explicit \`projected_features\` vector and \`feature_mask\
 The emitted event retains candidate ID, source clock domain/epoch, clock mapping, timestamp uncertainty, calibration, preprocessing feature-schema ID, provenance, acquisition quality and expiry. IIPE can then evaluate how neural/somatic evidence changes its interaction hypothesis while retaining its source and epistemic role.
 
 A NIRA class prediction is not an OS intent. The separate OS interaction evidence path must still obtain a semantically grounded command, a calibrated spatial target and explicit activation input under its own policy. Neural evidence alone is insufficient to construct a command request.
+
+
+## OS-side hypothesis inbox
+
+\`ORANTHRAOSRuntime.submit_intent_hypothesis\` accepts the v1 mapping and stores it in a dedicated bounded, expiring \`IntentHypothesisStore\`. The inbox detects duplicate IDs and content conflicts, and can return active proposals by candidate for UI/context presentation.
+
+This inbox is separate from \`MultimodalInteractionCoordinator\`, \`IntentArbiter\` and \`IntentCommandBridge\`. An accepted inbox item is not an evidence event and does not populate the evidence registry. The OS interaction assessment therefore remains incomplete/abstained until independently sourced command, target and direct activation evidence arrive. The command bridge continues to re-read and validate that evidence under its own policy.
+
+The OS inbox stores only the semantic proposal and references. It does not grant a capability, create a permit, invoke a provider or mutate canonical world state.
