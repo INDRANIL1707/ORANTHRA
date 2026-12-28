@@ -44,13 +44,17 @@ class IIPEInputEvent:
     calibration_ref: str
     provenance_ref: str
     expires_at_ns: int
+    quality_schema_id: str = "oranthra.quality.generic.v1"
+    quality_feature_names: tuple[str, ...] = (
+        "valid_fraction", "artifact_fraction", "snr_normalized", "freshness"
+    )
 
     def __post_init__(self) -> None:
         required_text = (
             "event_id", "session_id", "candidate_id", "stream_id", "source_id", "event_type",
             "evidence_role", "source_clock_domain", "source_clock_epoch",
             "clock_mapping_ref", "feature_schema_id", "calibration_ref",
-            "provenance_ref",
+            "provenance_ref", "quality_schema_id",
         )
         for name in required_text:
             value = getattr(self, name)
@@ -81,6 +85,13 @@ class IIPEInputEvent:
             raise ValueError("first four quality features must be normalized to [0,1]")
         if float(self.quality[4]) < 0:
             raise ValueError("clock uncertainty quality feature must be non-negative")
+        if (
+            not isinstance(self.quality_feature_names, tuple)
+            or len(self.quality_feature_names) != 4
+            or any(not isinstance(name, str) or not name.strip() for name in self.quality_feature_names)
+            or len(set(self.quality_feature_names)) != 4
+        ):
+            raise ValueError("quality_feature_names must contain four unique ordered names")
         if self.quality_state not in {"valid", "degraded", "invalid", "unknown"}:
             raise ValueError("unsupported quality_state")
 
@@ -125,6 +136,7 @@ class IIPEInferenceSession:
     last_watermark_ns: int = -1
     last_processed_sequence: dict[tuple[str, str], int] = field(default_factory=dict)
     recent_evidence: list[tuple[str, tuple[str, ...], int]] = field(default_factory=list)
+    quality_schema_by_source: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
     assessment_sequence: int = 0
     lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
 
@@ -280,6 +292,13 @@ class IIPEStreamingService:
         # Session lock then service lock is the consistent lock order used by
         # advance/reset; a capture event behind the committed watermark is late.
         with session.lock:
+            prior_quality_schema = session.quality_schema_by_source.get(event.source_id)
+            current_quality_schema = (
+                event.quality_schema_id,
+                tuple(event.quality_feature_names),
+            )
+            if prior_quality_schema is not None and prior_quality_schema != current_quality_schema:
+                return "quality_schema_mismatch_for_source"
             if event.event_time_ns - event.timestamp_uncertainty_ns < session.started_at_ns:
                 self.stale_count += 1
                 return "pre_session_event"
@@ -298,6 +317,7 @@ class IIPEStreamingService:
                     self.backpressure_count += 1
                     return "backpressure"
                 self._remember(event.session_id, event)
+                session.quality_schema_by_source[event.source_id] = current_quality_schema
                 pending.append(event)
                 return "accepted"
 
@@ -423,6 +443,7 @@ class IIPEStreamingService:
                         event.provenance_ref,
                         event.calibration_ref,
                         event.clock_mapping_ref,
+                        "quality_schema:" + event.quality_schema_id,
                     )
                     working_evidence_history.append((
                         event.candidate_id,
@@ -525,6 +546,7 @@ class IIPEStreamingService:
             session.last_watermark_ns = -1
             session.last_processed_sequence.clear()
             session.recent_evidence.clear()
+            session.quality_schema_by_source.clear()
             session.assessment_sequence = 0
             session.started_at_ns = now_ns
 
