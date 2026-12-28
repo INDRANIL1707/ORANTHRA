@@ -1,0 +1,67 @@
+# ORANTHRA IIPE Training Workbench
+
+This package contains the first trainable, causal interaction-event baseline. It consumes fixed-dimensional features emitted by versioned modality adapters. It is not a raw EEG/EMG model and it does not perform OS authorization.
+
+## Model semantics
+
+- Intent class index 0 is reserved for NO_INTENT.
+- Target class index 0 is reserved for NO_TARGET.
+- ABSTAIN is a separate binary head.
+- A label value of -1 means unannotated/ignored, not a negative example.
+- Invalid event steps preserve recurrent state and are excluded from supervised loss.
+- Input events must already be causally ordered and carry source, event-type, role, quality, time and provenance in the upstream data product.
+- Calibration is performed after training on a distinct calibration partition; this baseline does not claim calibrated probabilities.
+
+The reference model is a GRUCell event encoder with separate intent, target, interaction-state and abstention heads. A causal TCN and causal Transformer/state-space challenger should be evaluated on the same split and compute budget before the architecture is changed.
+
+## Model-ready NPZ contract
+
+A single NumPy NPZ archive contains one complete interaction sequence per leading row. Use allow_pickle=False-compatible arrays only.
+
+Required keys:
+- sequence_id, participant_id, session_id, task_id, split: Unicode string arrays of length N;
+- stimulus_id: Unicode string array of length N; use an empty string where not applicable;
+- session_order: integer array of length N for the session-forward regime;
+- features: float32 [N,T,F];
+- source_ids, event_type_ids, role_ids: int64 [N,T];
+- quality: float32 [N,T,5];
+- time_features: float32 [N,T,3];
+- valid_mask: bool [N,T];
+- intent_labels, target_labels, state_labels: int64 [N,T], with -1 for unannotated positions;
+- abstain_labels: int64 [N,T], values 0/1 and -1 for unannotated positions.
+
+Rows are padded to a common T. Padding has valid_mask=false and label=-1. Do not repeat a sequence across rows to create windows before splitting. Do not fit normalization, vocabulary, imputation or feature selection on validation/test data.
+
+Suggested quality dimensions are valid_fraction, artifact_fraction, SNR-normalized, freshness and clock-uncertainty-normalized. The exact feature and vocabulary mapping is versioned in the dataset manifest.
+
+Suggested time dimensions are log1p(event_delta_seconds), log1p(timestamp_uncertainty_seconds), and log1p(event_age_seconds). They must derive from capture time and causal history, not packet arrival or future events.
+
+## Split audit
+
+Create a TSV with one row per sequence and columns:
+sequence_id, split, participant_id, session_id, task_id, stimulus_id.
+For session_forward also include session_order.
+
+Run before windowing:
+
+    python -m training.iipe.split_audit splits.tsv --mode participant_disjoint
+    python -m training.iipe.split_audit splits.tsv --mode session_forward
+
+Add --stimulus-disjoint only for an experiment whose declared claim requires held-out stimuli/scenario templates.
+
+## Training
+
+The model implementation is training/iipe/model.py. Training is permitted only after:
+1. exact dataset version, source, licence and purpose permission are pinned;
+2. raw/event/feature provenance and annotation integrity are audited;
+3. sequence splits are created and the split audit passes;
+4. vocabularies and feature normalizers are fit on training data only;
+5. no-intent and abstention examples are verified against protocol ground truth.
+
+A training driver is intentionally not promoted until the dataset pack, vocabularies and manifest schema are fixed and reviewed. Do not invent placeholder labels or report random-weight outputs as model performance.
+
+## Evaluation required before shadow deployment
+
+Report intent/target/state confusion matrices, event-level precision/recall/F1, false activations per hour using actual NO_INTENT exposure, abstention coverage and risk-coverage, NLL, Brier score, reliability diagrams, cross-session and participant-held-out results, p50/p95/p99 end-to-end latency, energy and memory. Model accuracy alone is insufficient.
+
+No trained weights, participant data, or performance claims are included in this repository.
