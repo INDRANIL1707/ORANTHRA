@@ -307,7 +307,7 @@ def run(args) -> dict[str, object]:
     for split_name, events in event_splits.items():
         event_path = output / f"{split_name}_presentation_events.jsonl"
         event_path.write_text(
-            "".join(json.dumps(event, sort_keys=True, allow_nan=False) + "\\n" for event in events),
+            "".join(json.dumps(event, sort_keys=True, allow_nan=False) + "\n" for event in events),
             encoding="utf-8",
         )
         event_artifacts[split_name] = {
