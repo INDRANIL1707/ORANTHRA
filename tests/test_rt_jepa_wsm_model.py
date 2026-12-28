@@ -140,6 +140,7 @@ def test_all_missing_modalities_use_missing_observation_token():
 def test_surrogate_input_dimensions_are_explicit_and_not_a_vjepa_claim():
     model=RTJEPAWSM(config())
     assert model.model_contract["architecture_id"]=="rt-jepa-wsm-multimodal-reference"
+    assert model.model_contract["architecture_version"] == "0.3.0"
     assert model.model_contract["prediction_is_canonical_state"] is False
 
 
