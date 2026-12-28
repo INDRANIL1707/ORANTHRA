@@ -13,6 +13,10 @@ from .epistemic import (
     DiscrepancyMonitor, ResidualRecord,
 )
 from .runtime import RTJEPAWSMRuntime, PredictionAdmission
+from .model_governance import (
+    ActiveModelRecord, CandidateState, EvidenceLevel, EvaluationEvidence,
+    ModelArtifact, ModelGovernance, PromotionDecision, PromotionPolicy,
+)
 
 __all__ = [
     "ActionKind","ActionRecord","CanonicalSourceKind","CanonicalWorldSnapshot",
@@ -22,5 +26,7 @@ __all__ = [
     "PredictionRecord","QualityValue","score_joint_outcome","CausalStreamBuffer",
     "StreamResult","StreamStatus","CandidateExperiment","DiagnosisKind",
     "DiagnosisProposal","DiscrepancyMonitor","ResidualRecord",
-    "RTJEPAWSMRuntime","PredictionAdmission",
+    "RTJEPAWSMRuntime","PredictionAdmission","ActiveModelRecord",
+    "CandidateState","EvidenceLevel","EvaluationEvidence","ModelArtifact",
+    "ModelGovernance","PromotionDecision","PromotionPolicy",
 ]

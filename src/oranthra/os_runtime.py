@@ -60,6 +60,9 @@ from .rt_jepa_wsm.contracts import (
     ObservedOutcome,
 )
 from .rt_jepa_wsm.runtime import RTJEPAWSMRuntime
+from .rt_jepa_wsm.model_governance import (
+    EvaluationEvidence, ModelArtifact, ModelGovernance, PromotionPolicy,
+)
 
 
 def _text(value: str, name: str) -> None:
@@ -222,6 +225,7 @@ class ORANTHRAOSRuntime:
         journal: DurableJournal | None = None,
         predictive_runtime: RTJEPAWSMRuntime | None = None,
         streaming_wsm_service: object | None = None,
+        model_governance: ModelGovernance | None = None,
     ) -> None:
         if not isinstance(os_layer, OranthraOSLayer):
             raise ValueError("os_layer must be OranthraOSLayer")
@@ -235,6 +239,9 @@ class ORANTHRAOSRuntime:
         self.journal = journal
         self.predictive_runtime = predictive_runtime or RTJEPAWSMRuntime()
         self.streaming_wsm_service = streaming_wsm_service
+        self.model_governance = model_governance
+        if self.model_governance is not None and self.streaming_wsm_service is not None:
+            self._validate_streaming_model_identity(self.streaming_wsm_service)
 
     def _record(self, event_type: str, payload: dict[str, object], *, now_ns: int) -> None:
         """Audit metadata only; never copy raw biometric payloads into the journal."""
@@ -552,12 +559,79 @@ class ORANTHRAOSRuntime:
         required = ("create_session", "submit_observation", "submit_action", "advance")
         if any(not callable(getattr(service, name, None)) for name in required):
             raise ValueError("streaming WSM service does not satisfy the runtime adapter contract")
+        self._validate_streaming_model_identity(service)
         self.streaming_wsm_service = service
+
+    def _validate_streaming_model_identity(self, service: object) -> None:
+        if self.model_governance is None:
+            return
+        active = self.model_governance.active.artifact
+        if (getattr(service, "model_id", None) != active.model_id
+                or getattr(service, "model_version", None) != active.model_version):
+            raise RuntimeError("streaming backend does not match the currently promoted model artifact")
 
     def _require_streaming_wsm(self):
         if self.streaming_wsm_service is None:
             raise RuntimeError("no streaming RT-JEPA–WSM backend is attached")
         return self.streaming_wsm_service
+
+    def register_model_candidate(self, candidate_id: str, artifact: ModelArtifact) -> None:
+        if self.model_governance is None:
+            raise RuntimeError("model governance is not configured")
+        self.model_governance.register_candidate(candidate_id, artifact)
+        self._record("OS_MODEL_CANDIDATE_REGISTERED", {
+            "candidate_id": candidate_id, "model_id": artifact.model_id,
+            "model_version": artifact.model_version,
+            "checkpoint_sha256": artifact.checkpoint_sha256,
+        }, now_ns=artifact.trained_at_ns)
+
+    def attach_model_evaluation(self, candidate_id: str, evidence: EvaluationEvidence) -> None:
+        if self.model_governance is None:
+            raise RuntimeError("model governance is not configured")
+        self.model_governance.attach_evaluation(candidate_id, evidence)
+        self._record("OS_MODEL_SHADOW_EVALUATION_ATTACHED", {
+            "candidate_id": candidate_id, "evaluation_id": evidence.evaluation_id,
+            "candidate_sha256": evidence.candidate_sha256,
+            "baseline_sha256": evidence.baseline_sha256,
+            "evidence_level": evidence.evidence_level.value,
+            "split_manifest_sha256": evidence.split_manifest_sha256,
+            "sample_count": evidence.sample_count,
+        }, now_ns=evidence.completed_at_ns)
+
+    def promote_model_candidate(
+        self, candidate_id: str, *, policy: PromotionPolicy,
+        reviewer_acceptance_ref: str, now_ns: int,
+    ):
+        if self.model_governance is None:
+            raise RuntimeError("model governance is not configured")
+        promoted = self.model_governance.promote(
+            candidate_id, policy=policy,
+            reviewer_acceptance_ref=reviewer_acceptance_ref, now_ns=now_ns,
+        )
+        self._record("OS_MODEL_PROMOTED", {
+            "model_id": promoted.artifact.model_id,
+            "model_version": promoted.artifact.model_version,
+            "checkpoint_sha256": promoted.artifact.checkpoint_sha256,
+            "promotion_evidence_id": promoted.promotion_evidence_id,
+            "reviewer_acceptance_ref": promoted.reviewer_acceptance_ref,
+            "streaming_backend_requires_reload": True,
+        }, now_ns=now_ns)
+        return promoted
+
+    def rollback_active_model(self, *, reviewer_acceptance_ref: str, now_ns: int):
+        if self.model_governance is None:
+            raise RuntimeError("model governance is not configured")
+        active = self.model_governance.rollback(
+            reviewer_acceptance_ref=reviewer_acceptance_ref, now_ns=now_ns,
+        )
+        self._record("OS_MODEL_ROLLED_BACK", {
+            "model_id": active.artifact.model_id,
+            "model_version": active.artifact.model_version,
+            "checkpoint_sha256": active.artifact.checkpoint_sha256,
+            "reviewer_acceptance_ref": active.reviewer_acceptance_ref,
+            "streaming_backend_requires_reload": True,
+        }, now_ns=now_ns)
+        return active
 
     def create_wsm_session(self, session_id: str, subject_id: str):
         session = self._require_streaming_wsm().create_session(session_id, subject_id)
@@ -611,7 +685,9 @@ class ORANTHRAOSRuntime:
         candidate_action_refs: Sequence[str] = (),
         horizon_ns: Sequence[int] | None = None,
     ):
-        result = self._require_streaming_wsm().advance(
+        service = self._require_streaming_wsm()
+        self._validate_streaming_model_identity(service)
+        result = service.advance(
             session_id,
             watermark_ns=watermark_ns,
             candidate_action_sequences=candidate_action_sequences,
