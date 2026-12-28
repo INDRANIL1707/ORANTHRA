@@ -74,6 +74,11 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     for key in ("participant_id", "session_id", "task_id", "candidate_id", "stimulus_id"):
         if data[key].shape != (sequence_count,):
             raise ValueError(f"{key} must have shape [N]")
+    candidate_values = [str(value) for value in data["candidate_id"].tolist()]
+    if any(not value.strip() for value in candidate_values):
+        raise ValueError("candidate_id entries must be non-empty")
+    if len(set(candidate_values)) != sequence_count:
+        raise ValueError("candidate IDs must be unique across training sequences")
     features = data["features"]
     if features.ndim != 3 or features.shape[0] != sequence_count or features.shape[1] < 1:
         raise ValueError("features must have shape [N,T,F] with T >= 1")
