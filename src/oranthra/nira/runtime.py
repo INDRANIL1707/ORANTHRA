@@ -49,6 +49,7 @@ class NIRAWindowInput:
     calibration_ref: str
     provenance_ref: str
     quality_state: str
+    quality_feature_names: tuple[str, ...]
     signal: torch.Tensor
     channel_mask: tuple[bool, ...]
     sample_mask: tuple[bool, ...]
@@ -91,6 +92,13 @@ class NIRAWindowInput:
             raise ValueError("sample_mask must be a non-empty tuple")
         if any(not isinstance(flag, bool) for flag in self.sample_mask):
             raise ValueError("sample_mask must contain booleans")
+        if (
+            not isinstance(self.quality_feature_names, tuple)
+            or len(self.quality_feature_names) != 4
+            or any(not isinstance(name, str) or not name.strip() for name in self.quality_feature_names)
+            or len(set(self.quality_feature_names)) != 4
+        ):
+            raise ValueError("quality_feature_names must contain four unique ordered names")
         if not isinstance(self.quality, tuple) or len(self.quality) != 4:
             raise ValueError("quality must contain four normalized acquisition metrics")
         if any(
@@ -289,6 +297,11 @@ class NIRAInferenceService:
         if window.modality != self.model.config.modality:
             self.contract_rejection_count += 1
             return NIRAProcessResult(NIRAResultStatus.REJECTED, "modality_mismatch")
+        if tuple(window.quality_feature_names) != tuple(self.model.config.quality_feature_names):
+            self.contract_rejection_count += 1
+            return NIRAProcessResult(
+                NIRAResultStatus.REJECTED, "quality_feature_schema_mismatch"
+            )
         if tuple(window.channel_names) != tuple(self.model.config.channel_names):
             self.contract_rejection_count += 1
             return NIRAProcessResult(NIRAResultStatus.REJECTED, "ordered_channel_map_mismatch")
