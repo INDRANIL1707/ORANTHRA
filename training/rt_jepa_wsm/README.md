@@ -104,7 +104,7 @@ The model now supports distinct action dimensions:
 - executed-action history: features describing the request plus the realized disposition/output of the past action;
 - candidate-action sequence: semantic request features available before admission or output.
 
-The active adapter module is src/oranthra/rt_jepa_wsm/presentation_actions.py. It currently emits 61 executed-effect features and 32 candidate-action features. The model's GRU history path accepts the executed-effect dimension; its action-sequence predictor accepts the candidate-request dimension. The legacy shared numeric action dimension remains supported for the original synthetic spatial benchmark.
+The active adapter module is src/oranthra/rt_jepa_wsm/presentation_actions.py. It currently emits 62 executed-effect features and 32 candidate-action features. The model's GRU history path accepts the executed-effect dimension; its action-sequence predictor accepts the candidate-request dimension. The legacy shared numeric action dimension remains supported for the original synthetic spatial benchmark.
 
 The candidate encoder contains no admission, scanout, metrology or future-response fields. The executed-effect encoder includes admission/output state, quality, pose/calibration validity and optional latency/eye-box evidence. A rejected or deferred request cannot be encoded as scanned-out output; measured output requires an optical measurement and provider receipt.
 
@@ -114,7 +114,7 @@ These typed encoders and separate-dimension model support are now implemented an
 
 The branch now includes:
 - training/rt_jepa_wsm/synthetic_presentation.py — a causal toy environment in which the realized presentation effect changes subsequent gaze/task proxy dynamics;
-- training/rt_jepa_wsm/train_presentation.py — RT-JEPA–WSM v0.3 trainer using 61-dimensional realized effects and 32-dimensional semantic candidate actions;
+- training/rt_jepa_wsm/train_presentation.py — RT-JEPA–WSM v0.3 trainer using 62-dimensional realized effects and 32-dimensional semantic candidate actions;
 - tests/test_rt_jepa_wsm_presentation_training.py — deterministic data, hidden evaluator-truth isolation, typed tensor dimensions and model integration tests.
 
 The trainer produces IID validation/test metrics plus a deliberately shifted synthetic test with higher toy response gain, more feature noise/dropout and higher calibration-fault rates. It reports correct-vs-zero-vs-shuffled executed-action loss and candidate-rollout latent sensitivity. Those are diagnostic outputs and need matched simple baselines.
