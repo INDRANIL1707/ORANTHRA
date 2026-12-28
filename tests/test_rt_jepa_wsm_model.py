@@ -177,12 +177,26 @@ def test_candidate_and_executed_action_dimensions_can_differ():
     assert len(forecasts) == 2
     assert model.model_contract["executed_action_dim"] == 61
     assert model.model_contract["candidate_action_dim"] == 32
+    candidate_probe = sum(f.predicted_latent.square().mean() for f in forecasts)
+    candidate_probe.backward()
+    assert any(
+        parameter.grad is not None and torch.any(parameter.grad != 0)
+        for parameter in model.candidate_action_gru.parameters()
+    )
+    assert all(parameter.grad is None for parameter in model.executed_action_gru.parameters())
+    model.zero_grad(set_to_none=True)
 
     training_inputs = batch.agent_inputs()
     training_inputs["past_actions"] = past_effects
     training_inputs["executed_actions"] = torch.zeros(3, 5, 61)
     result = model.training_loss(**training_inputs)
     assert torch.isfinite(result.total_loss)
+    result.total_loss.backward()
+    assert any(
+        parameter.grad is not None and torch.any(parameter.grad != 0)
+        for parameter in model.executed_action_gru.parameters()
+    )
+    assert all(parameter.grad is None for parameter in model.candidate_action_gru.parameters())
 
 
 def test_legacy_shared_action_dim_remains_compatible():
