@@ -16,7 +16,11 @@ def make_dataset(tmp_path: Path, *, with_events=True):
     recording = eeg_dir / "sub-01_task-imagined_eeg.vhdr"
     recording.write_text("placeholder header", encoding="utf-8")
     (eeg_dir / "sub-01_task-imagined_eeg.json").write_text(
-        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 64}),
+        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 1}),
+        encoding="utf-8",
+    )
+    (eeg_dir / "sub-01_task-imagined_channels.tsv").write_text(
+        "name\ttype\tunits\nCz\tEEG\tuV\n",
         encoding="utf-8",
     )
     if with_events:
@@ -66,7 +70,11 @@ def test_bids_audit_finds_session_nested_recordings(tmp_path):
         "placeholder header", encoding="utf-8"
     )
     (eeg_dir / "sub-01_ses-02_task-imagined_eeg.json").write_text(
-        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 64}),
+        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 1}),
+        encoding="utf-8",
+    )
+    (eeg_dir / "sub-01_ses-02_task-imagined_channels.tsv").write_text(
+        "name\ttype\tunits\nCz\tEEG\tuV\n",
         encoding="utf-8",
     )
     (eeg_dir / "sub-01_ses-02_task-imagined_events.tsv").write_text(
@@ -77,3 +85,41 @@ def test_bids_audit_finds_session_nested_recordings(tmp_path):
     assert report["status"] == "PASS"
     assert report["recording_count"] == 1
     assert "ses-02" in report["recordings"][0]["recording_path"]
+
+
+def test_require_channels_blocks_missing_channel_map(tmp_path):
+    root = make_dataset(tmp_path)
+    channel_file = root / "sub-01" / "eeg" / "sub-01_task-imagined_channels.tsv"
+    channel_file.unlink()
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "BLOCKED"
+    assert report["missing_channel_recording_count"] == 1
+
+
+def test_bids_audit_accepts_brainvision_emg_recording(tmp_path):
+    root = tmp_path / "dataset"
+    emg_dir = root / "sub-01" / "emg"
+    emg_dir.mkdir(parents=True)
+    (root / "dataset_description.json").write_text(
+        json.dumps({"Name": "test", "BIDSVersion": "1.9.0"}),
+        encoding="utf-8",
+    )
+    (root / "LICENSE").write_text("terms must be reviewed", encoding="utf-8")
+    (emg_dir / "sub-01_task-silent_emg.vhdr").write_text(
+        "placeholder header", encoding="utf-8"
+    )
+    (emg_dir / "sub-01_task-silent_emg.json").write_text(
+        json.dumps({"SamplingFrequency": 512, "EMGChannelCount": 1}),
+        encoding="utf-8",
+    )
+    (emg_dir / "sub-01_task-silent_channels.tsv").write_text(
+        "name\ttype\tunits\nmasseter\tEMG\tuV\n",
+        encoding="utf-8",
+    )
+    (emg_dir / "sub-01_task-silent_events.tsv").write_text(
+        "onset\tduration\ttrial_type\n0.5\t4.0\tword\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "PASS"
+    assert report["recordings"][0]["modality"] == "emg"
