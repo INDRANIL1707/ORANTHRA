@@ -55,6 +55,8 @@ def compare_paired_runs(
             raise ValueError(f"{name} run manifest is not completed")
         if not manifest.get("training_data_sha256") or not manifest.get("weights_sha256"):
             raise ValueError(f"{name} run manifest lacks training-data or checkpoint hash")
+        if not manifest.get("preprocessing_manifest_sha256"):
+            raise ValueError(f"{name} run manifest lacks preprocessing-manifest hash")
         if report.get("model_id") != manifest.get("model_id"):
             raise ValueError(f"{name} report/model manifest ID mismatch")
         if report.get("training_data_sha256") != manifest.get("training_data_sha256"):
@@ -151,11 +153,13 @@ def compare_paired_runs(
         "with_neural": {
             "model_id": with_neural_manifest["model_id"],
             "training_data_sha256": with_neural_manifest["training_data_sha256"],
+            "preprocessing_manifest_sha256": with_neural_manifest["preprocessing_manifest_sha256"],
             "weights_sha256": with_neural_manifest["weights_sha256"],
         },
         "non_neural": {
             "model_id": non_neural_manifest["model_id"],
             "training_data_sha256": non_neural_manifest["training_data_sha256"],
+            "preprocessing_manifest_sha256": non_neural_manifest["preprocessing_manifest_sha256"],
             "weights_sha256": non_neural_manifest["weights_sha256"],
         },
         "matched_controls": [
