@@ -218,7 +218,7 @@ def test_producer_sequence_must_be_monotonic_within_one_clock_epoch():
     ledger = PresentationLifecycleLedger()
     first = event("proposal", "PRESENTATION_PROPOSED", "PROPOSED", "INTERACTION_COMPILER", "DECISION_TIME", sequence=2)
     ledger.append(first)
-    second = event("proposal-2", "PRESENTATION_PROPOSED", "PROPOSED", "INTERACTION_COMPILER", "DECISION_TIME", sequence=1)
+    second = event("proposal-2", "PRESENTATION_PROPOSED", "PROPOSED", "INTERACTION_COMPILER", "DECISION_TIME", sequence=1, plan="plan-2")
     with pytest.raises(ValueError, match="producer sequence must increase"):
         ledger.append(second)
 
