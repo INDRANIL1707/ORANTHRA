@@ -140,3 +140,67 @@ def test_boolean_is_not_accepted_as_numeric_duration_or_latency():
         encode_candidate_action(candidate(requested_duration_ms=True))
     with pytest.raises(ValueError, match="not boolean"):
         encode_executed_effect(effect(actual_latency_ms=True))
+
+
+def test_nonvisual_provider_output_has_distinct_state_and_no_optical_measurement():
+    audio_candidate = candidate(
+        modality="AUDIO",
+        anchor_mode="NOT_APPLICABLE",
+        region="NOT_APPLICABLE",
+        detail_class="NOT_APPLICABLE",
+        focus_class="NOT_APPLICABLE",
+        target_u=None,
+        target_v=None,
+        target_depth_m=None,
+    )
+    record = ExecutedPresentationEffect(
+        candidate=audio_candidate,
+        admission_state="ADMITTED",
+        output_state="NONVISUAL_OUTPUT_REPORTED",
+        optical_quality="NOT_APPLICABLE",
+        pose_state="NOT_APPLICABLE",
+        calibration_state="NOT_APPLICABLE",
+        actual_latency_ms=12.0,
+        eye_box_coverage=None,
+        optical_measurement_available=False,
+        event_id="event:audio-output:1",
+        provider_receipt_ref="audio-provider-receipt:1",
+    )
+    features = encode_executed_effect(record)
+    assert len(features) == 62
+    output_start = CANDIDATE_ACTION_DIM + 4
+    output = features[output_start:output_start + 6]
+    assert output[-1] == 1.0
+    assert sum(output) == pytest.approx(1.0)
+
+
+def test_nonvisual_provider_output_requires_provider_receipt_and_nonvisual_candidate():
+    audio_candidate = candidate(
+        modality="AUDIO",
+        anchor_mode="NOT_APPLICABLE",
+        region="NOT_APPLICABLE",
+        detail_class="NOT_APPLICABLE",
+        focus_class="NOT_APPLICABLE",
+        target_u=None,
+        target_v=None,
+        target_depth_m=None,
+    )
+    record = ExecutedPresentationEffect(
+        candidate=audio_candidate,
+        admission_state="ADMITTED",
+        output_state="NONVISUAL_OUTPUT_REPORTED",
+        optical_quality="NOT_APPLICABLE",
+        pose_state="NOT_APPLICABLE",
+        calibration_state="NOT_APPLICABLE",
+        actual_latency_ms=12.0,
+        eye_box_coverage=None,
+        optical_measurement_available=False,
+        event_id="event:audio-output:2",
+        provider_receipt_ref=None,
+    )
+    with pytest.raises(ValueError, match="provider_receipt_ref"):
+        encode_executed_effect(record)
+
+    visual_record = effect(output_state="NONVISUAL_OUTPUT_REPORTED")
+    with pytest.raises(ValueError, match="nonvisual output requires"):
+        encode_executed_effect(visual_record)
