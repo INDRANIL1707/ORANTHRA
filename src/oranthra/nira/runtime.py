@@ -125,6 +125,13 @@ class NIRAWindowAssessment:
     model_version: str
     checkpoint_sha256: str
     modality: str
+    stream_id: str
+    source_id: str
+    sequence: int
+    embedding: tuple[float, ...]
+    quality_features: tuple[float, ...]
+    timestamp_uncertainty_ns: int
+    quality_state: str
     class_scores_uncalibrated: tuple[float, ...]
     abstain_score_uncalibrated: float
     top_class_label: str
@@ -371,6 +378,16 @@ class NIRAInferenceService:
                 model_version=self.model_version,
                 checkpoint_sha256=self.checkpoint_sha256,
                 modality=window.modality,
+                stream_id=window.stream_id,
+                source_id=window.source_id,
+                sequence=window.sequence,
+                embedding=tuple(float(x) for x in output.embedding[0].cpu().tolist()),
+                quality_features=tuple(float(x) for x in (
+                    *window.quality,
+                    window.timestamp_uncertainty_ns / 1_000_000_000.0,
+                )),
+                timestamp_uncertainty_ns=window.timestamp_uncertainty_ns,
+                quality_state=window.quality_state,
                 class_scores_uncalibrated=tuple(float(x) for x in class_scores),
                 abstain_score_uncalibrated=abstain_score,
                 top_class_label=self.model.config.class_names[
