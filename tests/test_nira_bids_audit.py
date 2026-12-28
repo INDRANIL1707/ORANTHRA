@@ -285,3 +285,109 @@ def test_arbitrary_noncore_event_metadata_is_not_treated_as_a_supervised_label(t
     )
     assert strict["status"] == "BLOCKED"
     assert strict["recordings_without_supervised_labels"]
+
+
+def test_bids_channel_counts_compare_types_not_total_rows(tmp_path):
+    root = tmp_path / "dataset"
+    eeg_dir = root / "sub-01" / "eeg"
+    eeg_dir.mkdir(parents=True)
+    (root / "dataset_description.json").write_text(
+        json.dumps({"Name": "EEG with MISC auxiliaries", "BIDSVersion": "1.9.0"}),
+        encoding="utf-8",
+    )
+    (root / "LICENSE").write_text("CC-BY-4.0", encoding="utf-8")
+    (eeg_dir / "sub-01_task-test_eeg.vhdr").write_text("Brain Vision header", encoding="utf-8")
+    (eeg_dir / "sub-01_task-test_eeg.json").write_text(
+        json.dumps({
+            "SamplingFrequency": 500,
+            "EEGChannelCount": 64,
+            "EOGChannelCount": 0,
+            "ECGChannelCount": 0,
+            "EMGChannelCount": 0,
+            "MiscChannelCount": 3,
+            "TriggerChannelCount": 0,
+        }),
+        encoding="utf-8",
+    )
+    rows = ["name\ttype\tunits"]
+    rows.extend(f"EEG{i:02d}\tEEG\tµV" for i in range(64))
+    rows.extend(("x_dir\tMISC\tn/a", "y_dir\tMISC\tn/a", "z_dir\tMISC\tn/a"))
+    (eeg_dir / "sub-01_task-test_channels.tsv").write_text(
+        "\n".join(rows) + "\n", encoding="utf-8"
+    )
+    report = audit_bids_root(root, require_channels=True)
+    assert report["status"] == "PASS_WITH_WARNINGS"
+    channels = report["recordings"][0]["channels"]
+    assert channels["channel_rows"] == 67
+    assert channels["channel_type_counts"] == {"EEG": 64, "MISC": 3}
+    assert not any("CHANNEL_TYPE_COUNT_MISMATCH" in x for x in report["issues"])
+    assert not any("TOTAL_CHANNEL_ROW_COUNT_MISMATCH" in x for x in report["issues"])
+
+
+def test_bids_channel_type_count_mismatch_is_rejected_even_when_total_matches(tmp_path):
+    root = tmp_path / "dataset"
+    eeg_dir = root / "sub-01" / "eeg"
+    eeg_dir.mkdir(parents=True)
+    (root / "dataset_description.json").write_text(
+        json.dumps({"Name": "Bad type map", "BIDSVersion": "1.9.0"}),
+        encoding="utf-8",
+    )
+    (root / "LICENSE").write_text("CC-BY-4.0", encoding="utf-8")
+    (eeg_dir / "sub-01_task-test_eeg.vhdr").write_text("Brain Vision header", encoding="utf-8")
+    (eeg_dir / "sub-01_task-test_eeg.json").write_text(
+        json.dumps({"SamplingFrequency": 500, "EEGChannelCount": 2, "MiscChannelCount": 0}),
+        encoding="utf-8",
+    )
+    (eeg_dir / "sub-01_task-test_channels.tsv").write_text(
+        "name\ttype\tunits\nC3\tEEG\tuV\nCz\tMISC\tn/a\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_channels=True)
+    assert report["status"] == "BLOCKED"
+    assert any("CHANNEL_TYPE_COUNT_MISMATCH" in x for x in report["issues"])
+
+
+def test_brainvision_marker_audit_reports_marker_types_and_positions(tmp_path):
+    root = make_dataset(tmp_path)
+    eeg_dir = root / "sub-01" / "eeg"
+    marker = eeg_dir / "sub-01_task-imagined_eeg.vmrk"
+    marker.write_text(
+        "Brain Vision Data Exchange Marker File, Version 1.0\n"
+        "[Common Infos]\n"
+        "DataFile=sub-01_task-imagined_eeg.eeg\n"
+        "[Marker Infos]\n"
+        "Mk1=New Segment,,1,1,0\n"
+        "Mk2=Stimulus,S 1,501,1,0\n"
+        "Mk3=Stimulus,S 2,1001,1,0\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root)
+    marker_report = report["recordings"][0]["brainvision_markers"]
+    assert marker_report["marker_entry_count"] == 3
+    assert marker_report["marker_type_counts"] == {
+        "New Segment": 1, "Stimulus": 2
+    }
+    assert marker_report["markers"][1]["position_1based"] == 501
+    assert marker_report["trial_label_semantics_verified"] is False
+
+
+def test_empty_brainvision_marker_file_is_distinguished_from_file_absence(tmp_path):
+    root = make_dataset(tmp_path)
+    eeg_dir = root / "sub-01" / "eeg"
+    marker = eeg_dir / "sub-01_task-imagined_eeg.vmrk"
+    marker.write_text(
+        "[Common Infos]\nDataFile=x.eeg\n[Marker Infos]\n; header only\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_markers=True)
+    marker_report = report["recordings"][0]["brainvision_markers"]
+    assert marker_report["marker_entry_count"] == 0
+    assert "BRAINVISION_MARKER_FILE_EMPTY" in marker_report["issues"]
+    assert report["status"] == "BLOCKED"
+
+
+def test_brainvision_marker_file_absence_is_reported_when_required(tmp_path):
+    root = make_dataset(tmp_path)
+    report = audit_bids_root(root, require_markers=True)
+    assert report["recordings_missing_brainvision_markers"]
+    assert report["status"] == "BLOCKED"
