@@ -15,13 +15,23 @@ def config():
     )
 
 
-def test_target_encoders_start_as_frozen_copies():
+def test_full_target_fusion_stack_starts_as_frozen_ema_copy():
     model=RTJEPAWSM(config())
     for name in model.modalities:
-        for online,target in zip(model.context_encoders[name].parameters(),
-                                 model.target_encoders[name].parameters()):
-            assert torch.equal(online,target)
-            assert target.requires_grad is False
+        pairs = (
+            (model.context_encoders[name], model.target_encoders[name]),
+            (model.quality_encoders[name], model.target_quality_encoders[name]),
+            (model.time_encoders[name], model.target_time_encoders[name]),
+            (model.attention_scores[name], model.target_attention_scores[name]),
+        )
+        for online_module, target_module in pairs:
+            for online, target in zip(online_module.parameters(), target_module.parameters()):
+                assert torch.equal(online, target)
+                assert target.requires_grad is False
+    assert torch.equal(model.fusion_query, model.target_fusion_query)
+    assert torch.equal(model.missing_observation, model.target_missing_observation)
+    assert model.target_fusion_query.requires_grad is False
+    assert model.target_missing_observation.requires_grad is False
 
 
 def test_predict_returns_multiple_horizons_and_joint_laws():
@@ -47,11 +57,71 @@ def test_training_loss_is_causal_target_and_backpropagates():
     )
     model=RTJEPAWSM(config())
     output=model.training_loss(**batch.agent_inputs())
-    assert output.total_loss.item()>=0
+    assert torch.isfinite(output.total_loss)
+    assert torch.isfinite(output.scale_nll)
+    assert output.valid_target_count > 0
     output.total_loss.backward()
     assert any(p.grad is not None for p in model.context_encoders.parameters())
-    assert all(p.grad is None for p in model.target_encoders.parameters())
+    assert any(p.grad is not None and torch.any(p.grad != 0) for p in model.scale_head.parameters())
+    target_parameters = (
+        list(model.target_encoders.parameters())
+        + list(model.target_quality_encoders.parameters())
+        + list(model.target_time_encoders.parameters())
+        + list(model.target_attention_scores.parameters())
+    )
+    assert all(p.grad is None for p in target_parameters)
+    assert model.target_fusion_query.grad is None
+    assert model.target_missing_observation.grad is None
     model.update_target_encoders()
+
+
+def test_target_ema_updates_the_complete_fusion_stack():
+    model = RTJEPAWSM(config())
+    online = model.quality_encoders["vision"].weight
+    target = model.target_quality_encoders["vision"].weight
+    before = target.detach().clone()
+    with torch.no_grad():
+        online.add_(1.0)
+        model.fusion_query.add_(0.5)
+    expected = before * (1.0 - model.config.ema_tau) + online * model.config.ema_tau
+    model.update_target_encoders()
+    assert torch.allclose(target, expected)
+    assert torch.allclose(
+        model.target_fusion_query,
+        model.fusion_query,
+        atol=1.0,
+        rtol=0.0,
+    ) is False
+
+
+def test_invalid_future_target_samples_are_excluded_from_loss():
+    batch = make_synthetic_spatial_batch(
+        episodes=2, horizon=5, seed=29, max_horizons=2,
+    )
+    masks = {name: values.clone() for name, values in batch.valid_masks.items()}
+    for values in masks.values():
+        values[0, 1:] = False
+        values[1, :] = True
+    model = RTJEPAWSM(config())
+    inputs = batch.agent_inputs()
+    inputs["valid_masks"] = masks
+    result = model.training_loss(**inputs)
+    # T=5, H=2 => 3 start positions x 2 horizons; only sample 1 is valid.
+    assert result.valid_target_count == 6
+
+
+def test_training_rejects_sequences_with_no_valid_future_targets():
+    batch = make_synthetic_spatial_batch(
+        episodes=2, horizon=5, seed=30, max_horizons=2,
+    )
+    masks = {name: values.clone() for name, values in batch.valid_masks.items()}
+    for values in masks.values():
+        values[:, 1:] = False
+    inputs = batch.agent_inputs()
+    inputs["valid_masks"] = masks
+    model = RTJEPAWSM(config())
+    with pytest.raises(ValueError, match="no valid future target"):
+        model.training_loss(**inputs)
 
 
 def test_all_missing_modalities_use_missing_observation_token():
