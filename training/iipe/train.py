@@ -24,7 +24,7 @@ from training.iipe.split_audit import audit_sequence_records, read_tsv
 
 
 ARRAY_KEYS = (
-    "sequence_id", "participant_id", "session_id", "task_id",
+    "sequence_id", "participant_id", "session_id", "task_id", "stimulus_id",
     "features", "source_ids", "event_type_ids", "role_ids",
     "quality", "time_features", "valid_mask",
     "intent_labels", "target_labels", "state_labels", "abstain_labels",
@@ -70,7 +70,7 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     sequence_count = len(data["sequence_id"])
     if sequence_count < 3:
         raise ValueError("at least three sequences are required")
-    for key in ("participant_id", "session_id", "task_id"):
+    for key in ("participant_id", "session_id", "task_id", "stimulus_id"):
         if data[key].shape != (sequence_count,):
             raise ValueError(f"{key} must have shape [N]")
     features = data["features"]
@@ -110,6 +110,8 @@ def validate_split_manifest(
     stimulus_disjoint: bool,
 ) -> dict[str, object]:
     records = read_tsv(manifest_path)
+    if not records or "stimulus_id" not in records[0]:
+        raise ValueError("split TSV must include a stimulus_id column; use an empty value when not applicable")
     report = audit_sequence_records(
         records,
         mode=mode,
@@ -120,6 +122,7 @@ def validate_split_manifest(
             "participant_id": str(data["participant_id"][i]),
             "session_id": str(data["session_id"][i]),
             "task_id": str(data["task_id"][i]),
+            "stimulus_id": str(data["stimulus_id"][i]),
         }
         for i in range(len(data["sequence_id"]))
     }
@@ -130,8 +133,9 @@ def validate_split_manifest(
         if sequence_id not in metadata:
             raise ValueError(f"split manifest contains unknown sequence: {sequence_id}")
         expected = metadata[sequence_id]
-        for field in ("participant_id", "session_id", "task_id"):
-            if str(record[field]) != expected[field]:
+        for field in ("participant_id", "session_id", "task_id", "stimulus_id"):
+            actual = str(record.get(field, ""))
+            if actual != expected[field]:
                 raise ValueError(f"split manifest {field} mismatch for {sequence_id}")
     split_by_sequence = {
         str(record["sequence_id"]): str(record["split"])
