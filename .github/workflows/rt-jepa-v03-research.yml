@@ -1,0 +1,138 @@
+name: ORANTHRA RT-JEPA–WSM v0.3 research conformance
+
+on:
+  push:
+    branches:
+      - agentic/v0.27.0-spatial-interaction-runtime
+    paths:
+      - "src/oranthra/rt_jepa_wsm/**"
+      - "training/rt_jepa_wsm/**"
+      - "tests/test_rt_jepa*"
+      - "tests/test_presentation_event*"
+      - "schemas/presentation_event_v1.schema.json"
+      - "requirements-rt-jepa.txt"
+      - ".github/workflows/rt-jepa-v03-research.yml"
+  pull_request:
+    branches:
+      - agentic/v0.26.0-reality-system-runtime
+    paths:
+      - "src/oranthra/rt_jepa_wsm/**"
+      - "training/rt_jepa_wsm/**"
+      - "tests/test_rt_jepa*"
+      - "tests/test_presentation_event*"
+      - "schemas/presentation_event_v1.schema.json"
+      - "requirements-rt-jepa.txt"
+      - ".github/workflows/rt-jepa-v03-research.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rt-jepa-v03-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rt-jepa-cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-oslayer-test.txt
+            requirements-rt-jepa.txt
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-oslayer-test.txt
+
+      - name: Install CPU PyTorch backend
+        run: |
+          python -m pip install \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            -r requirements-rt-jepa.txt
+
+      - name: Compile model, training workbench and tests
+        run: python -m compileall -q src training/rt_jepa_wsm tests
+
+      - name: Validate presentation lifecycle schema
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema.validators import validator_for
+
+          path = Path("schemas/presentation_event_v1.schema.json")
+          schema = json.loads(path.read_text(encoding="utf-8"))
+          validator_for(schema).check_schema(schema)
+          print(f"VALID {path}")
+          PY
+
+      - name: Run RT-JEPA and interaction contract tests
+        env:
+          PYTHONPATH: src:training/rt_jepa_wsm
+        run: |
+          python -m pytest -q \
+            tests/test_rt_jepa_wsm_model.py \
+            tests/test_rt_jepa_wsm_diagnostics.py \
+            tests/test_rt_jepa_presentation_actions.py \
+            tests/test_rt_jepa_wsm_presentation_training.py \
+            tests/test_rt_jepa_wsm_presentation_event_dataset.py \
+            tests/test_presentation_event_contract.py \
+            tests/test_presentation_event_ledger.py \
+            tests/test_rt_jepa_wsm_streaming.py \
+            tests/test_rt_jepa_wsm_session_isolation.py
+
+      - name: Execute small synthetic training and event-replay smoke test
+        env:
+          PYTHONPATH: src:training/rt_jepa_wsm
+        run: |
+          python training/rt_jepa_wsm/train_presentation.py \
+            --output-dir artifacts/rt_jepa_wsm_presentation_smoke \
+            --device cpu \
+            --seed 20261228 \
+            --epochs 1 \
+            --train-episodes 8 \
+            --val-episodes 3 \
+            --test-episodes 3 \
+            --horizon 8 \
+            --max-horizons 2 \
+            --latent-dim 16 \
+            --memory-dim 24 \
+            --width 32
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("artifacts/rt_jepa_wsm_presentation_smoke")
+          manifest = json.loads((root / "run_manifest.json").read_text(encoding="utf-8"))
+          assert manifest["model_version"] == "0.3.0"
+          assert manifest["evidence_class"] == "SYNTHETIC_MODEL_ONLY"
+          assert manifest["checkpoint_sha256"]
+          for split in ("train", "validation", "test", "shifted_test"):
+              artifact = manifest["presentation_event_sidecars"][split]
+              path = root / artifact["file"]
+              assert path.is_file() and path.stat().st_size > 0
+              assert len(path.read_text(encoding="utf-8").splitlines()) == artifact["event_count"]
+          print("SYNTHETIC TRAINING AND EVENT SIDECARS VALID")
+          PY
+
+      - name: Upload checkpoint, run manifest and lifecycle traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rt-jepa-wsm-v03-cpu-smoke
+          path: artifacts/rt_jepa_wsm_presentation_smoke/
+          if-no-files-found: warn
+          retention-days: 30

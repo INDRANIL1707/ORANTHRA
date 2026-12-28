@@ -1,0 +1,2 @@
+# Optional RT-JEPA–WSM research backend
+torch>=2.4

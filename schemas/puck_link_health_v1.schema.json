@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:puck-link-health:v1",
+  "title": "ORANTHRA Main Compute Puck Link Health Snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "binding_id",
+    "observed_at_ns",
+    "valid_for_ns",
+    "source_measurement_ref",
+    "planes"
+  ],
+  "properties": {
+    "binding_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_at_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valid_for_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source_measurement_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "planes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control",
+        "data",
+        "event_time"
+      ],
+      "properties": {
+        "control": {
+          "$ref": "#/$defs/plane_health"
+        },
+        "data": {
+          "$ref": "#/$defs/plane_health"
+        },
+        "event_time": {
+          "$ref": "#/$defs/plane_health"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "plane_health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forward_latency_p95_ns",
+        "reverse_latency_p95_ns",
+        "bandwidth_bytes_per_s",
+        "loss_ppm",
+        "event_time_uncertainty_ns",
+        "observed_at_ns",
+        "valid_for_ns",
+        "sample_count"
+      ],
+      "properties": {
+        "forward_latency_p95_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reverse_latency_p95_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bandwidth_bytes_per_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "loss_ppm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "event_time_uncertainty_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_at_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_for_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

@@ -20,23 +20,70 @@
     "available"
   ],
   "properties": {
-    "link_id": {"type": "string", "minLength": 1},
-    "source_node_id": {"type": "string", "minLength": 1},
-    "target_node_id": {"type": "string", "minLength": 1},
+    "link_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_node_id": {
+      "type": "string",
+      "minLength": 1
+    },
     "planes": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": {"enum": ["control", "data", "event_time", "management"]}
+      "items": {
+        "enum": [
+          "control",
+          "data",
+          "event_time",
+          "management"
+        ]
+      }
     },
-    "bandwidth_bytes_per_s": {"type": "integer", "minimum": 1},
-    "latency_p95_ns": {"type": "integer", "minimum": 0},
-    "energy_uj_per_mib": {"type": "number", "minimum": 0},
-    "max_payload_bytes": {"type": "integer", "minimum": 1},
-    "measured_at_ns": {"type": "integer", "minimum": 0},
-    "measurement_ttl_ns": {"type": "integer", "minimum": 1},
-    "confidentiality_verified": {"type": "boolean"},
-    "integrity_verified": {"type": "boolean"},
-    "available": {"type": "boolean"}
+    "bandwidth_bytes_per_s": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "latency_p95_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "energy_uj_per_mib": {
+      "type": "number",
+      "minimum": 0
+    },
+    "max_payload_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "measured_at_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "measurement_ttl_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "confidentiality_verified": {
+      "type": "boolean"
+    },
+    "integrity_verified": {
+      "type": "boolean"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "transport_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    }
   }
 }

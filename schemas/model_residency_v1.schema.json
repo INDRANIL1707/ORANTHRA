@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:model-residency:v1",
+  "title": "ORANTHRA Model Residency Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_id",
+    "model_id",
+    "model_version",
+    "checkpoint_sha256",
+    "engine_ids",
+    "memory_bytes",
+    "privacy_class",
+    "state",
+    "loaded_at_ns",
+    "valid_until_ns",
+    "runtime_id"
+  ],
+  "properties": {
+    "node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "checkpoint_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "engine_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "memory_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "privacy_class": {
+      "enum": [
+        "public",
+        "personal",
+        "sensitive",
+        "biometric",
+        "safety_critical"
+      ]
+    },
+    "state": {
+      "enum": [
+        "warm",
+        "cold",
+        "loading",
+        "failed"
+      ]
+    },
+    "loaded_at_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valid_until_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "runtime_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state_schema_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "warm"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "valid_until_ns": {
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    }
+  ]
+}

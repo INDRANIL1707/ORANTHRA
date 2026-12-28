@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:compute-node-profile:v1",
+  "title": "ORANTHRA Compute Node Hardware Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_id",
+    "role",
+    "profile_id",
+    "configuration_epoch",
+    "accelerators",
+    "memory_pools",
+    "runtime_ids",
+    "power_mode",
+    "local_sensor_ingress",
+    "local_fallback_capabilities",
+    "secure_boot_verified",
+    "secure_execution_available",
+    "power_headroom_mw",
+    "thermal_headroom_millic",
+    "profiled_at_ns",
+    "valid_for_ns",
+    "supported_puck_transports"
+  ],
+  "properties": {
+    "node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "main_compute_puck",
+        "visor_edge",
+        "phone",
+        "tablet",
+        "workstation",
+        "robot",
+        "environment",
+        "remote_provider"
+      ]
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "configuration_epoch": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "accelerators": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "engine_id",
+          "kind",
+          "vendor",
+          "architecture",
+          "supported_kernel_ids",
+          "supported_capabilities",
+          "supported_precisions",
+          "supported_runtimes",
+          "max_concurrent_contexts",
+          "max_tensor_bytes",
+          "profile_epoch"
+        ],
+        "properties": {
+          "engine_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "npu",
+              "dsp",
+              "isp",
+              "fpga",
+              "optical_engine"
+            ]
+          },
+          "vendor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "architecture": {
+            "type": "string",
+            "minLength": 1
+          },
+          "supported_kernel_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "supported_capabilities": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "supported_precisions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "supported_runtimes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "max_concurrent_contexts": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "max_tensor_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profile_epoch": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "memory_pools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pool_id",
+          "domain",
+          "capacity_bytes",
+          "free_bytes",
+          "privacy_ceiling",
+          "secure",
+          "zero_copy_local",
+          "dma_buf_import",
+          "observed_at_ns",
+          "valid_for_ns"
+        ],
+        "properties": {
+          "pool_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "enum": [
+              "system_unified",
+              "host_dram",
+              "device_local",
+              "pinned_shared",
+              "secure",
+              "optical_buffer"
+            ]
+          },
+          "capacity_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "free_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "privacy_ceiling": {
+            "enum": [
+              "public",
+              "personal",
+              "sensitive",
+              "biometric",
+              "safety_critical"
+            ]
+          },
+          "secure": {
+            "type": "boolean"
+          },
+          "zero_copy_local": {
+            "type": "boolean"
+          },
+          "dma_buf_import": {
+            "type": "boolean"
+          },
+          "observed_at_ns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "valid_for_ns": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "runtime_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "power_mode": {
+      "enum": [
+        "battery",
+        "usb_powered",
+        "usb_pd_sink",
+        "external_supply"
+      ]
+    },
+    "local_sensor_ingress": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "local_fallback_capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "secure_boot_verified": {
+      "type": "boolean"
+    },
+    "secure_execution_available": {
+      "type": "boolean"
+    },
+    "power_headroom_mw": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "thermal_headroom_millic": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "profiled_at_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valid_for_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "supported_puck_transports": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "ble",
+          "usb_c",
+          "wifi_direct",
+          "wifi",
+          "ethernet",
+          "pcie_tunnel",
+          "proprietary_local"
+        ]
+      }
+    }
+  }
+}
