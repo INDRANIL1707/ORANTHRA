@@ -118,7 +118,11 @@ def pack_sequences(
         missing = [key for key in required if key not in event]
         if missing:
             raise ValueError(f"event row {row_number}: missing {', '.join(missing)}")
-        if event["schema_version"] != "oranthra.iipe-training-event.v1":
+        event_schema_version = event["schema_version"]
+        if event_schema_version not in {
+            "oranthra.iipe-training-event.v1",
+            "oranthra.iipe-training-event.v2",
+        }:
             raise ValueError(f"event row {row_number}: unsupported schema_version")
         if not isinstance(event["privacy_class"], str) or event["privacy_class"] not in {"personal", "sensitive", "biometric"}:
             raise ValueError(f"event row {row_number}: unsupported privacy_class")
@@ -191,19 +195,45 @@ def pack_sequences(
         quality = event["quality"]
         if not isinstance(quality, dict):
             raise ValueError(f"event row {row_number}: quality must be an object")
-        quality_values = [
-            quality.get("valid_fraction"),
-            quality.get("artifact_fraction"),
-            quality.get("snr_normalized"),
-            quality.get("freshness"),
-        ]
-        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in quality_values):
+        if event_schema_version == "oranthra.iipe-training-event.v1":
+            quality_schema_id = event.get(
+                "quality_schema_id", "oranthra.quality.generic.v1"
+            )
+            quality_feature_names = tuple(event.get(
+                "quality_feature_names",
+                ("valid_fraction", "artifact_fraction", "snr_normalized", "freshness"),
+            ))
+            quality_values = [
+                quality.get(name) for name in quality_feature_names
+            ]
+        else:
+            quality_schema_id = event.get("quality_schema_id")
+            quality_feature_names = tuple(event.get("quality_feature_names", ()))
+            quality_features = quality.get("features")
+            if not isinstance(quality_features, dict):
+                raise ValueError(
+                    f"event row {row_number}: v2 quality.features must be an object"
+                )
+            quality_values = [
+                quality_features.get(name) for name in quality_feature_names
+            ]
+        if (
+            not isinstance(quality_schema_id, str)
+            or not quality_schema_id.strip()
+            or len(quality_feature_names) != 4
+            or any(not isinstance(name, str) or not name.strip() for name in quality_feature_names)
+            or len(set(quality_feature_names)) != 4
+        ):
+            raise ValueError(
+                f"event row {row_number}: quality schema must name four unique ordered features"
+            )
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            for value in quality_values
+        ):
             raise ValueError(f"event row {row_number}: normalized quality values must be numeric")
         quality_vector = [
-            float(quality_values[0]),
-            float(quality_values[1]),
-            float(quality_values[2]),
-            float(quality_values[3]),
+            *(float(value) for value in quality_values),
             uncertainty_ns / 1_000_000_000.0,
         ]
         if any(not math.isfinite(value) or value < 0 for value in quality_vector):
@@ -238,6 +268,19 @@ def pack_sequences(
         else:
             raise ValueError(f"event row {row_number}: abstain label must be boolean or null")
 
+        source_label = event["source_id"]
+        prior_quality_schema = quality_schema_by_source.get(source_label)
+        quality_schema_record = {
+            "schema_id": quality_schema_id,
+            "feature_names": list(quality_feature_names),
+        }
+        if prior_quality_schema is not None and prior_quality_schema != quality_schema_record:
+            raise ValueError(
+                f"source {source_label!r} mixes quality schemas "
+                f"{prior_quality_schema!r} and {quality_schema_record!r}"
+            )
+        quality_schema_by_source[source_label] = quality_schema_record
+
         event["_packed"] = {
             "sequence_index": sequence_index,
             "event_time_ns": event_time_ns,
@@ -249,6 +292,7 @@ def pack_sequences(
             "calibration_ref": event["calibration_ref"],
             "provenance_ref": event["provenance_ref"],
             "feature_schema_id": event["feature_schema_id"],
+            "quality_schema_id": quality_schema_id,
             "annotation_ref": labels["annotation_ref"] or "",
             "privacy_class": event["privacy_class"],
             "valid_until_ns": (
@@ -293,6 +337,7 @@ def pack_sequences(
 
     ordered: dict[str, list[dict[str, Any]]] = {}
     schema_by_source: dict[str, str] = {}
+    quality_schema_by_source: dict[str, dict[str, Any]] = {}
     maximum = 0
     sequence_gap_count = 0
     for sequence_id, rows in grouped.items():
@@ -334,7 +379,8 @@ def pack_sequences(
     abstain_out = np.full((count, maximum), -1, dtype=np.int64)
     string_fields = (
         "event_id", "candidate_id", "clock_domain", "clock_epoch", "calibration_ref",
-        "provenance_ref", "feature_schema_id", "annotation_ref", "privacy_class",
+        "provenance_ref", "feature_schema_id", "quality_schema_id",
+        "annotation_ref", "privacy_class",
     )
     string_arrays = {}
     for field in string_fields:
@@ -396,6 +442,7 @@ def pack_sequences(
             "calibration_refs": string_arrays["calibration_ref"],
             "provenance_refs": string_arrays["provenance_ref"],
             "feature_schema_ids": string_arrays["feature_schema_id"],
+            "quality_schema_ids": string_arrays["quality_schema_id"],
             "annotation_refs": string_arrays["annotation_ref"],
             "privacy_classes": string_arrays["privacy_class"],
         },
@@ -432,10 +479,11 @@ def pack_sequences(
             "log1p(sequence_elapsed_seconds)",
         ],
         "feature_schema_by_source": schema_by_source,
+        "quality_schema_by_source": quality_schema_by_source,
         "provenance_arrays": [
             "event_id", "candidate_id", "clock_domain", "clock_epoch", "calibration_ref",
-            "provenance_refs", "feature_schema_ids", "annotation_refs",
-            "privacy_classes", "event_time_ns", "timestamp_uncertainty_ns",
+            "provenance_refs", "feature_schema_ids", "quality_schema_ids",
+            "annotation_refs", "privacy_classes", "event_time_ns", "timestamp_uncertainty_ns",
             "valid_until_ns",
         ],
         "raw_sensor_samples_included": False,
