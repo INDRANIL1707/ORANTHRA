@@ -116,6 +116,8 @@ class NIRAIngressResult:
     iipe_ingest_status: str | None
     input_event: IIPEInputEvent | None
     projection_ref: str | None
+    projection_error: str | None = None
+    projection_pending: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,7 @@ class ORANTHRAInteractionPipeline:
         hypothesis_adapter: IIPEIntentHypothesisAdapter,
         run_id: str,
         hypothesis_sink: IntentHypothesisSink | None = None,
+        max_pending_projections: int = 512,
     ) -> None:
         if not isinstance(nira_services, Mapping) or not nira_services:
             raise ValueError("nira_services must be a non-empty modality map")
@@ -150,6 +153,12 @@ class ORANTHRAInteractionPipeline:
             raise ValueError("hypothesis_adapter must be IIPEIntentHypothesisAdapter")
         if not isinstance(run_id, str) or not run_id.strip():
             raise ValueError("run_id must be non-empty")
+        if (
+            isinstance(max_pending_projections, bool)
+            or not isinstance(max_pending_projections, int)
+            or max_pending_projections < 1
+        ):
+            raise ValueError("max_pending_projections must be a positive integer")
 
         services: dict[str, NIRAInferenceService] = {}
         adapters: dict[str, NIRAIIPEFeatureAdapter] = {}
@@ -173,6 +182,13 @@ class ORANTHRAInteractionPipeline:
                 raise ValueError(f"{modality} projector must publish feature_schema_id")
             if not isinstance(projection_ref, str) or not projection_ref.strip():
                 raise ValueError(f"{modality} projector must publish projection_ref")
+            dry_run = projector.project(tuple(0.0 for _ in range(service.model.config.hidden_dim)))
+            if not isinstance(dry_run, ProjectedNIRAFeatures):
+                raise ValueError(f"{modality} projector must return ProjectedNIRAFeatures")
+            if len(dry_run.features) != iipe_service.model.config.feature_dim:
+                raise ValueError(f"{modality} projector dry-run output dimension differs from IIPE")
+            if dry_run.projection_ref != projection_ref:
+                raise ValueError(f"{modality} projector dry-run reference differs from configured projection_ref")
             source_label = f"nira_{modality}"
             event_type_label = f"nira_{modality}_window"
             if source_label not in iipe_service.indices["source"]:
@@ -201,7 +217,10 @@ class ORANTHRAInteractionPipeline:
         self.hypothesis_adapter = hypothesis_adapter
         self.hypothesis_sink = hypothesis_sink
         self.run_id = run_id
+        self.max_pending_projections = max_pending_projections
         self._sessions: dict[str, int] = {}
+        self._pending_projections: dict[tuple[str, str], tuple[str, NIRAWindowAssessment]] = {}
+        self._projection_reservations = 0
         self._lock = threading.RLock()
 
     def create_session(
@@ -224,7 +243,7 @@ class ORANTHRAInteractionPipeline:
             if session_id in self._sessions:
                 raise ValueError("interaction pipeline session already exists")
             self.iipe_service.create_session(session_id, started_at_ns=started_at_ns)
-            created: list[tuple[NIRAInferenceService, str]] = []
+            created: list[NIRAInferenceService] = []
             try:
                 for modality, service in self.nira_services.items():
                     service.create_session(
@@ -232,21 +251,11 @@ class ORANTHRAInteractionPipeline:
                         calibration_ref=calibration_refs[modality],
                         started_at_ns=started_at_ns,
                     )
-                    created.append((service, calibration_refs[modality]))
+                    created.append(service)
             except Exception:
-                # Roll back service state that has been created. The IIPE session
-                # remains resettable and cannot be reused through this pipeline.
-                for service, calibration_ref in created:
-                    service.reset_session(
-                        session_id,
-                        calibration_ref=calibration_ref,
-                        now_ns=started_at_ns,
-                    )
-                self.iipe_service.reset_session(
-                    session_id,
-                    reason="pipeline_session_creation_rollback",
-                    now_ns=started_at_ns,
-                )
+                for service in created:
+                    service.close_session(session_id)
+                self.iipe_service.close_session(session_id)
                 raise
             self._sessions[session_id] = started_at_ns
 
@@ -256,6 +265,29 @@ class ORANTHRAInteractionPipeline:
             if event.session_id not in self._sessions:
                 raise KeyError(f"unknown pipeline session: {event.session_id}")
         return self.iipe_service.ingest(event)
+
+    def _project_and_ingest(
+        self,
+        assessment: NIRAWindowAssessment,
+        *,
+        modality: str,
+    ) -> tuple[IIPEInputEvent, str, str]:
+        projector = self.projectors[modality]
+        adapter = self.nira_adapters[modality]
+        projection = projector.project(assessment.embedding)
+        if not isinstance(projection, ProjectedNIRAFeatures):
+            raise ValueError("projector must return ProjectedNIRAFeatures")
+        if len(projection.features) != self.iipe_service.model.config.feature_dim:
+            raise ValueError("projector output dimension changed after pipeline construction")
+        if projection.projection_ref != projector.projection_ref:
+            raise ValueError("projector output reference changed after pipeline construction")
+        event = adapter.adapt(
+            assessment,
+            projected_features=projection.features,
+            feature_mask=projection.feature_mask,
+        )
+        ingest_status = self.iipe_service.ingest(event)
+        return event, ingest_status, projection.projection_ref
 
     def process_nira_window(
         self,
@@ -267,38 +299,105 @@ class ORANTHRAInteractionPipeline:
             if window.session_id not in self._sessions:
                 raise KeyError(f"unknown pipeline session: {window.session_id}")
             service = self.nira_services.get(window.modality)
-            projector = self.projectors.get(window.modality)
-            adapter = self.nira_adapters.get(window.modality)
-        if service is None or projector is None or adapter is None:
-            raise ValueError(f"no resident NIRA model/projector for modality {window.modality}")
+            if len(self._pending_projections) + self._projection_reservations >= self.max_pending_projections:
+                rejected = NIRAProcessResult(
+                    NIRAResultStatus.REJECTED,
+                    "projection_retry_queue_full",
+                )
+                return NIRAIngressResult(rejected, None, None, None, "projection retry queue is full")
+            self._projection_reservations += 1
+        if service is None:
+            with self._lock:
+                self._projection_reservations -= 1
+            raise ValueError(f"no resident NIRA model for modality {window.modality}")
 
-        nira_result = service.process_window(window, now_ns=now_ns)
-        if nira_result.status is NIRAResultStatus.REJECTED:
-            return NIRAIngressResult(nira_result, None, None, None)
-        assessment = nira_result.assessment
-        if assessment is None:
-            raise RuntimeError("NIRA shadow assessment status has no assessment payload")
+        try:
+            nira_result = service.process_window(window, now_ns=now_ns)
+            if nira_result.status is NIRAResultStatus.REJECTED:
+                return NIRAIngressResult(nira_result, None, None, None)
+            assessment = nira_result.assessment
+            if assessment is None:
+                raise RuntimeError("NIRA shadow assessment status has no assessment payload")
+            try:
+                event, ingest_status, projection_ref = self._project_and_ingest(
+                    assessment,
+                    modality=window.modality,
+                )
+                return NIRAIngressResult(
+                    nira_result=nira_result,
+                    iipe_ingest_status=ingest_status,
+                    input_event=event,
+                    projection_ref=projection_ref,
+                )
+            except Exception as exc:
+                key = (window.session_id, assessment.window_id)
+                with self._lock:
+                    self._pending_projections[key] = (window.modality, assessment)
+                return NIRAIngressResult(
+                    nira_result=nira_result,
+                    iipe_ingest_status=None,
+                    input_event=None,
+                    projection_ref=None,
+                    projection_error=str(exc),
+                    projection_pending=True,
+                )
+        finally:
+            with self._lock:
+                self._projection_reservations -= 1
 
-        projection = projector.project(assessment.embedding)
-        if not isinstance(projection, ProjectedNIRAFeatures):
-            raise ValueError("projector must return ProjectedNIRAFeatures")
-        if len(projection.features) != self.iipe_service.model.config.feature_dim:
-            raise ValueError("projector output dimension changed after pipeline construction")
-        if not isinstance(projection.projection_ref, str) or not projection.projection_ref.strip():
-            raise ValueError("projector output must carry a projection reference")
-
-        event = adapter.adapt(
+    def retry_projection(
+        self,
+        session_id: str,
+        window_id: str,
+        *,
+        now_ns: int,
+    ) -> NIRAIngressResult:
+        """Retry an accepted NIRA assessment whose IIPE projection previously failed."""
+        key = (session_id, window_id)
+        with self._lock:
+            pending = self._pending_projections.get(key)
+        if pending is None:
+            raise KeyError(f"no pending projection for {session_id}/{window_id}")
+        modality, assessment = pending
+        nira_result = NIRAProcessResult(
+            NIRAResultStatus.SHADOW_ASSESSMENT,
+            "previously accepted NIRA assessment awaiting IIPE projection",
             assessment,
-            projected_features=projection.features,
-            feature_mask=projection.feature_mask,
         )
-        ingest_status = self.iipe_service.ingest(event)
+        if now_ns >= assessment.expires_at_ns:
+            with self._lock:
+                self._pending_projections.pop(key, None)
+            return NIRAIngressResult(
+                nira_result, None, None, None,
+                projection_error="accepted NIRA assessment expired before projection retry",
+                projection_pending=False,
+            )
+        try:
+            event, ingest_status, projection_ref = self._project_and_ingest(
+                assessment,
+                modality=modality,
+            )
+        except Exception as exc:
+            return NIRAIngressResult(
+                nira_result, None, None, None,
+                projection_error=str(exc),
+                projection_pending=True,
+            )
+        if ingest_status != "backpressure":
+            with self._lock:
+                self._pending_projections.pop(key, None)
         return NIRAIngressResult(
             nira_result=nira_result,
             iipe_ingest_status=ingest_status,
             input_event=event,
-            projection_ref=projection.projection_ref,
+            projection_ref=projection_ref,
+            projection_pending=ingest_status == "backpressure",
         )
+
+    @property
+    def pending_projection_count(self) -> int:
+        with self._lock:
+            return len(self._pending_projections)
 
     def advance(
         self,
@@ -344,8 +443,12 @@ class ORANTHRAInteractionPipeline:
     ) -> None:
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("reason is required")
+        if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
+            raise ValueError("now_ns must be non-negative")
         if not isinstance(calibration_refs, Mapping) or set(calibration_refs) != set(self.nira_services):
             raise ValueError("calibration_refs must name every NIRA modality exactly once")
+        if any(not isinstance(value, str) or not value.strip() for value in calibration_refs.values()):
+            raise ValueError("calibration references must be non-empty")
         with self._lock:
             if session_id not in self._sessions:
                 raise KeyError(f"unknown pipeline session: {session_id}")
@@ -360,7 +463,24 @@ class ORANTHRAInteractionPipeline:
                 reason=reason,
                 now_ns=now_ns,
             )
+            self._pending_projections = {
+                key: value for key, value in self._pending_projections.items()
+                if key[0] != session_id
+            }
             self._sessions[session_id] = now_ns
+
+    def close_session(self, session_id: str) -> None:
+        with self._lock:
+            if session_id not in self._sessions:
+                raise KeyError(f"unknown pipeline session: {session_id}")
+            for service in self.nira_services.values():
+                service.close_session(session_id)
+            self.iipe_service.close_session(session_id)
+            self._pending_projections = {
+                key: value for key, value in self._pending_projections.items()
+                if key[0] != session_id
+            }
+            del self._sessions[session_id]
 
 
 __all__ = [
