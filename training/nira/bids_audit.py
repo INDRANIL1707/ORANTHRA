@@ -16,7 +16,7 @@ from typing import Any
 
 
 EEG_SUFFIXES = (".vhdr", ".edf", ".bdf", ".set", ".fif")
-EMG_SUFFIXES = (".bdf", ".edf", ".set", ".fif")
+EMG_SUFFIXES = (".vhdr", ".bdf", ".edf", ".set", ".fif")
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -39,6 +39,39 @@ def _matching_sidecar(recording: Path, modality: str) -> Path | None:
         return None
     candidate = recording.with_name(name[:match.start()] + f"_{modality}.json")
     return candidate
+
+
+def _matching_channels(recording: Path, modality: str) -> Path | None:
+    name = recording.name
+    pattern = rf"_{modality}(\\.[^.]+)$"
+    match = re.search(pattern, name)
+    if not match:
+        return None
+    return recording.with_name(name[:match.start()] + "_channels.tsv")
+
+
+def _read_channels(path: Path) -> dict[str, Any]:
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\\t")
+        fields = set(reader.fieldnames or ())
+        rows = list(reader)
+    issues: list[str] = []
+    if "name" not in fields:
+        issues.append("missing_name_column")
+    names = [row.get("name", "").strip() for row in rows]
+    if any(not name for name in names):
+        issues.append("empty_channel_name")
+    if len(names) != len(set(names)):
+        issues.append("duplicate_channel_name")
+    if "units" not in fields:
+        issues.append("units_column_missing")
+    return {
+        "path": str(path),
+        "channel_rows": len(rows),
+        "channel_names": names,
+        "columns": sorted(fields),
+        "issues": issues,
+    }
 
 
 def _matching_events(recording: Path, modality: str) -> Path | None:
@@ -91,7 +124,12 @@ def _read_events(path: Path) -> dict[str, Any]:
     }
 
 
-def audit_bids_root(root: Path, *, require_events: bool = False) -> dict[str, Any]:
+def audit_bids_root(
+    root: Path,
+    *,
+    require_events: bool = False,
+    require_channels: bool = False,
+) -> dict[str, Any]:
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"dataset root does not exist: {root}")
@@ -118,6 +156,8 @@ def audit_bids_root(root: Path, *, require_events: bool = False) -> dict[str, An
             sidecar = _read_json(sidecar_path) if sidecar_path else None
             events_path = _matching_events(recording, modality)
             event_report = _read_events(events_path) if events_path else None
+            channels_path = _matching_channels(recording, modality)
+            channel_report = _read_channels(channels_path) if channels_path else None
             sample_rate = None
             if sidecar:
                 sample_rate = sidecar.get("SamplingFrequency")
@@ -142,6 +182,8 @@ def audit_bids_root(root: Path, *, require_events: bool = False) -> dict[str, An
                 ),
                 "events": event_report,
                 "events_present": event_report is not None,
+                "channels": channel_report,
+                "channels_present": channel_report is not None,
             })
 
     issues: list[str] = []
@@ -158,17 +200,31 @@ def audit_bids_root(root: Path, *, require_events: bool = False) -> dict[str, An
             issues.append("EVENTS_FILE_MISSING:" + item["recording_path"])
         elif item["events"]["issues"]:
             issues.append("EVENTS_INVALID:" + item["recording_path"])
+        if not item["channels_present"]:
+            issues.append("CHANNELS_FILE_MISSING:" + item["recording_path"])
+        elif item["channels"]["issues"]:
+            issues.append("CHANNELS_INVALID:" + item["recording_path"])
+        if item["channels_present"] and item["channel_count"] is not None:
+            if int(item["channel_count"]) != item["channels"]["channel_rows"]:
+                issues.append("CHANNEL_COUNT_MISMATCH:" + item["recording_path"])
 
     missing_events = any(not item["events_present"] for item in recordings)
     invalid_events = any(
         item["events_present"] and bool(item["events"]["issues"])
         for item in recordings
     )
+    missing_channels = any(not item["channels_present"] for item in recordings)
+    invalid_channels = any(
+        item["channels_present"] and bool(item["channels"]["issues"])
+        for item in recordings
+    )
     blocked = (
         not recordings
         or not has_license
         or invalid_events
+        or invalid_channels
         or (require_events and missing_events)
+        or (require_channels and missing_channels)
     )
     return {
         "schema": "oranthra.nira-bids-audit.v1",
@@ -179,6 +235,10 @@ def audit_bids_root(root: Path, *, require_events: bool = False) -> dict[str, An
         "recordings": recordings,
         "issues": issues,
         "events_required": require_events,
+        "channels_required": require_channels,
+        "missing_channel_recording_count": sum(
+            not item["channels_present"] for item in recordings
+        ),
         "missing_event_recording_count": sum(
             not item["events_present"] for item in recordings
         ),
@@ -196,9 +256,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset_root", type=Path)
     parser.add_argument("--require-events", action="store_true")
+    parser.add_argument("--require-channels", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    report = audit_bids_root(args.dataset_root, require_events=args.require_events)
+    report = audit_bids_root(
+        args.dataset_root,
+        require_events=args.require_events,
+        require_channels=args.require_channels,
+    )
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
