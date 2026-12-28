@@ -385,6 +385,8 @@ class PresentationLifecycleLedger:
                 PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT: {PresentationEventKind.PRESENTATION_ADMITTED.value},
                 PresentationEventKind.OPTICAL_MEASUREMENT: {PresentationEventKind.SCANOUT_RECEIPT.value},
                 PresentationEventKind.SUBSEQUENT_RESPONSE: {
+                    PresentationEventKind.PRESENTATION_PROPOSED.value,
+                    PresentationEventKind.PRESENTATION_REJECTED.value,
                     PresentationEventKind.SCANOUT_RECEIPT.value,
                     PresentationEventKind.OPTICAL_MEASUREMENT.value,
                     PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT.value,
