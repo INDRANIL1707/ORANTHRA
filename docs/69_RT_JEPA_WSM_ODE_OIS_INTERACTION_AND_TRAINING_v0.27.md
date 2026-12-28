@@ -931,35 +931,40 @@ Negative results are architectural information. An unhelpful model head or senso
 
 ## 15. Current implementation status
 
-The following implementation changes are committed to the active v0.27 branch at commit `cb55a781291b3cf8a5a1cf6c4734cf5fd4d1cb60b8903d433d50e8ee37c1f9e0`:
+The following implementation changes are committed to the active v0.27 branch. The current branch head at the time of this update is recorded by PR #40; check the live branch before relying on this snapshot.
 
 ### Streaming and session integrity
-- `src/oranthra/rt_jepa_wsm/streaming.py`: feature and action state is partitioned by episode/session, preventing a shared process-wide "latest per modality" map from joining different sessions.
-- `tests/test_rt_jepa_wsm_streaming.py`: freshness/skew test follows the production causal drain and ingest path.
-- `tests/test_rt_jepa_wsm_session_isolation.py`: separate episode state, ambiguous multi-session selection and episode-local reset tests.
+- src/oranthra/rt_jepa_wsm/streaming.py: feature and action state is partitioned by episode/session, preventing a shared process-wide latest-per-modality map from joining different sessions.
+- tests/test_rt_jepa_wsm_streaming.py: freshness/skew test follows the production causal drain and ingest path.
+- tests/test_rt_jepa_wsm_session_isolation.py: separate episode state, ambiguous multi-session selection and episode-local reset tests.
 
-### Model and training revision 0.2
-- `src/oranthra/rt_jepa_wsm/model.py`: target-side modality, quality, time and attention modules plus fusion query and missing token are now a complete EMA target copy.
+### Model and training revision 0.3
+- src/oranthra/rt_jepa_wsm/model.py: target-side modality, quality, time and attention modules plus fusion query and missing token are a complete EMA target copy.
 - The latent scale head is trained with a validity-masked diagonal Gaussian negative log-likelihood, including the Gaussian normalization constant.
 - Future target windows with no valid modality are excluded from latent, scale and joint-outcome losses.
-- `WSMTrainingOutput` reports scale NLL and valid target count.
-- `src/oranthra/rt_jepa_wsm/diagnostics.py`: active latent-dimension fraction, covariance effective rank, normalized effective rank and insufficient-sample/collapse status.
-- `training/rt_jepa_wsm/train.py`: records scale NLL, valid target count and train/validation/test representation diagnostics; checkpoint manifest model version is 0.2.0.
-- `training/rt_jepa_wsm/README.md`: updated claim boundary and next training gates.
-- `tests/test_rt_jepa_wsm_model.py` and `tests/test_rt_jepa_wsm_diagnostics.py`: target EMA, trained scale, missing-target masking, and representation-geometry tests.
+- WSMTrainingOutput reports scale NLL and valid target count.
+- src/oranthra/rt_jepa_wsm/diagnostics.py: active latent-dimension fraction, covariance effective rank, normalized effective rank and insufficient-sample/collapse status.
+- The context/history path accepts realized-effect vectors; the training transition-action GRU consumes the realized effect sequence; the prospective candidate-action GRU consumes semantic candidate requests. The future-action encoders have separate input widths and map to the shared prediction memory space.
+- RTJEPAWSMConfig preserves legacy action_dim compatibility and accepts explicit executed_action_dim and candidate_action_dim.
+- The model contract version is 0.3.0. The latent-scale output is learned latent-space dispersion, **not yet calibrated physical uncertainty** for eye pose, gaze, optical image error, user intent or world state.
+- training/rt_jepa_wsm/README.md describes target fusion, uncertainty limits, representation diagnostics and typed action semantics.
 
-The latent-scale output is a learned latent-space dispersion estimate. It is **not yet calibrated physical uncertainty** for eye pose, gaze, optical image error, user intent or world-state variables. The representation report is diagnostic, not an anti-collapse loss and not proof of semantic sufficiency.
+### Typed ODE presentation actions and event lineage
+- src/oranthra/rt_jepa_wsm/presentation_actions.py defines distinct 32-dimensional candidate semantic requests and 61-dimensional realized presentation effects. The candidate vector contains no future admission, scanout or metrology fields.
+- schemas/presentation_event_v1.schema.json defines the lifecycle from proposal through outcome assessment.
+- src/oranthra/rt_jepa_wsm/presentation_events.py implements an append-only ledger with idempotency, producer/clock sequence, parent and episode/trace/plan consistency, stage-specific producer identity, event-time semantics, recursive exclusion of raw optical controls and evidence requirements.
+- tests/test_presentation_event_contract.py, tests/test_presentation_event_ledger.py and tests/test_rt_jepa_presentation_actions.py cover schema, event lifecycle and action feature invariants.
 
-### Optical interaction event chain
-- `schemas/presentation_event_v1.schema.json`: versioned lifecycle schema for proposal, admission/rejection, compositor commit, scanout, optical measurement, subsequent response and task outcome.
-- `src/oranthra/rt_jepa_wsm/presentation_events.py`: append-only ledger with idempotency, producer/clock sequence, parent and episode/trace/plan consistency, stage-specific producer identity, event-time semantics, recursively forbidden raw optical control fields and evidence requirements.
-- `tests/test_presentation_event_contract.py` and `tests/test_presentation_event_ledger.py`: schema and lifecycle invariant tests.
-- `docs/69_RT_JEPA_WSM_ODE_OIS_INTERACTION_AND_TRAINING_v0.27.md`: integrated model, training, optical interaction, compute and proof programme.
+### Synthetic presentation-interaction training workbench
+- training/rt_jepa_wsm/synthetic_presentation.py generates simulator-only OIS/world/gaze/IMU/gesture/optical proxy streams, semantic candidate requests and simulated admission/scanout outcomes. Its user/gaze/task transition is explicitly a toy synthetic response process.
+- training/rt_jepa_wsm/train_presentation.py trains RT-JEPA–WSM v0.3 with d_e=61 and d_c=32, uses disjoint synthetic episode/optical-configuration splits, reports validation/test metrics, action ablations, candidate-rollout sensitivity and a checkpoint hash.
+- tests/test_rt_jepa_wsm_presentation_training.py covers data reproducibility, hidden evaluator-truth separation, feature dimensions and model compatibility.
+- This workbench is labelled SYNTHETIC_MODEL_ONLY. It does not contain real OIS images, human response recordings, neural data, calibrated waveguide outputs or physical scanout/metrology.
 
 ### Verification status
-The new focused tests have been authored, but have **not yet been executed locally in this update**. The latest GitHub Actions workflow for commit `cb55a781...` was observed queued on 28 December 2026; no result is claimed. An earlier run on an older commit failed with no job steps exposed and no retrievable logs; its cause remains unresolved and must not be attributed to these changes.
+The new focused tests and training runner have been authored but have **not been executed locally in this update**. The latest GitHub Actions run for the v0.27 branch reports four Python conformance jobs as failed; the connector exposes no job steps and the logs are unavailable. A previous attempt also exposed no executed steps. Therefore the cause is unresolved and no code-test pass/fail conclusion is drawn from those runs.
 
-PR #40 remains a draft and has not been merged. PR #34 remains a separate draft eyewear/ODE-OIS workstream and has not been merged. No real optical measurements, trained real-data weights, participant results, or device timing results are asserted here.
+PR #40 remains a draft and has not been merged. PR #34 remains a separate draft eyewear/ODE-OIS workstream and has not been merged. No trained real-data weights, real optical measurements, participant results, device timing results or safety qualification are asserted here.
 
 ---
 
