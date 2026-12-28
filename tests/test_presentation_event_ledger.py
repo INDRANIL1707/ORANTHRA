@@ -278,6 +278,8 @@ def test_nonvisual_provider_output_has_own_receipt_and_response_path():
         "INTERACTION_OUTPUT_PROVIDER", "DECISION_TIME",
         parent_ids=("audio-proposal",),
     )
+    admission.pop("optical_configuration_sha256")
+    admission.pop("calibration_refs")
     admission["provider_configuration_sha256"] = "c" * 64
     admission["provider_calibration_refs"] = ["cal:audio-output:1"]
     output = event(
