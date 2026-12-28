@@ -41,6 +41,37 @@ _FORBIDDEN = {
     "source_enable", "laser_current_ma", "driver_register_writes",
     "scanout_control_registers", "raw_phase_command", "raw_scan_waveform",
 }
+_COMPONENTS = {
+    "IIPE", "INTERACTION_COMPILER", "ODE_ADMISSION", "COMPOSITOR",
+    "DISPLAY_CONTROLLER", "OPTICAL_METROLOGY", "OIS",
+    "TASK_OUTCOME_ASSESSOR",
+}
+_EVIDENCE_CLASSES = {
+    "SYSTEM_RECORDED", "SIMULATED", "MEASURED_BENCH", "MEASURED_USER",
+    "DERIVED", "INDEPENDENTLY_REPRODUCED",
+}
+_PRIVACY_CLASSES = {"PUBLIC", "PERSONAL", "SENSITIVE", "BIOMETRIC", "SAFETY_CRITICAL"}
+_STAGE_PRODUCERS = {
+    PresentationEventKind.PRESENTATION_PROPOSED: {"IIPE", "INTERACTION_COMPILER"},
+    PresentationEventKind.PRESENTATION_ADMITTED: {"ODE_ADMISSION"},
+    PresentationEventKind.PRESENTATION_REJECTED: {"ODE_ADMISSION"},
+    PresentationEventKind.COMPOSITOR_COMMITTED: {"COMPOSITOR"},
+    PresentationEventKind.SCANOUT_RECEIPT: {"DISPLAY_CONTROLLER"},
+    PresentationEventKind.OPTICAL_MEASUREMENT: {"OPTICAL_METROLOGY"},
+    PresentationEventKind.SUBSEQUENT_RESPONSE: {"OIS"},
+    PresentationEventKind.OUTCOME_ASSESSMENT: {"TASK_OUTCOME_ASSESSOR"},
+}
+
+
+def _contains_forbidden(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        return any(
+            key in _FORBIDDEN or _contains_forbidden(nested)
+            for key, nested in value.items()
+        )
+    if isinstance(value, (list, tuple)):
+        return any(_contains_forbidden(item) for item in value)
+    return False
 
 
 @dataclass(frozen=True)
@@ -82,7 +113,7 @@ class PresentationLifecycleLedger:
     def _validate_shape(cls, event: Mapping[str, Any]) -> tuple[PresentationEventKind, str]:
         if not isinstance(event, Mapping):
             raise ValueError("event must be a mapping")
-        if _FORBIDDEN.intersection(event):
+        if _contains_forbidden(event):
             raise ValueError("presentation event cannot contain low-level optical controls")
         required = (
             "schema_version", "event_id", "episode_id", "trace_id", "plan_id",
@@ -106,8 +137,14 @@ class PresentationLifecycleLedger:
         if not isinstance(producer, Mapping):
             raise ValueError("producer must be an object")
         cls._nonempty(producer.get("producer_id"), "producer_id")
-        cls._nonempty(producer.get("component"), "producer.component")
+        component = cls._nonempty(producer.get("component"), "producer.component")
+        if component not in _COMPONENTS or component not in _STAGE_PRODUCERS[kind]:
+            raise ValueError(f"producer component {component} is invalid for {kind.value}")
         sequence = cls._uint(event["producer_sequence"], "producer_sequence")
+        if event["evidence_class"] not in _EVIDENCE_CLASSES:
+            raise ValueError("unknown evidence_class")
+        if event["privacy_class"] not in _PRIVACY_CLASSES:
+            raise ValueError("unknown privacy_class")
 
         for time_name in ("event_time", "ingest_time"):
             timing = event[time_name]
@@ -140,6 +177,28 @@ class PresentationLifecycleLedger:
         }
         if effect not in expected_effects[kind]:
             raise ValueError(f"effect_state {effect} is invalid for {kind.value}")
+
+        if kind is PresentationEventKind.PRESENTATION_PROPOSED:
+            action = event.get("semantic_action")
+            required_action = (
+                "modality", "content_ref", "anchor_mode", "target_frame_id",
+                "region", "detail_class", "focus_class", "priority",
+                "expires_at_ns", "explicit_fallback_refs",
+            )
+            if not isinstance(action, Mapping):
+                raise ValueError("presentation proposal requires semantic_action")
+            missing_action = [name for name in required_action if name not in action]
+            if missing_action:
+                raise ValueError(f"semantic_action missing fields: {missing_action}")
+            if isinstance(action["priority"], bool) or not isinstance(action["priority"], int) or not 0 <= action["priority"] <= 10:
+                raise ValueError("semantic action priority must be an integer in [0,10]")
+            cls._uint(action["expires_at_ns"], "semantic_action.expires_at_ns")
+            cls._nonempty(action["content_ref"], "semantic_action.content_ref")
+            fallback_refs = action["explicit_fallback_refs"]
+            if not isinstance(fallback_refs, (list, tuple)) or any(not isinstance(x, str) or not x.strip() for x in fallback_refs):
+                raise ValueError("explicit_fallback_refs must contain non-empty references")
+            if len(fallback_refs) != len(set(fallback_refs)):
+                raise ValueError("explicit_fallback_refs must be unique")
 
         if kind is PresentationEventKind.OPTICAL_MEASUREMENT:
             if event.get("evidence_class") not in {
