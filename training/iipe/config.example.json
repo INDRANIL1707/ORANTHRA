@@ -1,0 +1,21 @@
+{
+  "feature_dim": 64,
+  "source_count": 8,
+  "event_type_count": 32,
+  "role_count": 8,
+  "intent_count": 12,
+  "target_count": 32,
+  "state_count": 16,
+  "quality_dim": 5,
+  "time_dim": 3,
+  "hidden_dim": 128,
+  "dropout": 0.1,
+  "vocabularies": {
+    "intent": ["NO_INTENT", "REPLACE_WITH_PROTOCOL_VOCABULARY"],
+    "target": ["NO_TARGET", "REPLACE_WITH_PROTOCOL_VOCABULARY"],
+    "interaction_state": ["IDLE", "REPLACE_WITH_PROTOCOL_VOCABULARY"],
+    "source": ["UNKNOWN", "REPLACE_WITH_REGISTERED_SOURCES"],
+    "event_type": ["UNKNOWN", "REPLACE_WITH_REGISTERED_EVENT_TYPES"],
+    "evidence_role": ["UNKNOWN", "REPLACE_WITH_REGISTERED_ROLES"]
+  }
+}
