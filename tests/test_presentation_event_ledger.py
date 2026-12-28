@@ -230,3 +230,37 @@ def test_outcome_assessment_requires_observed_response_or_optical_measurement_pa
     outcome = event("outcome", "OUTCOME_ASSESSMENT", "OUTCOME_ASSESSED", "TASK_OUTCOME_ASSESSOR", "ASSESSMENT_TIME", parent_ids=("proposal",))
     with pytest.raises(ValueError, match="missing required causal presentation parent"):
         ledger.append(outcome)
+
+
+def test_plan_cannot_be_both_admitted_and_rejected():
+    ledger = PresentationLifecycleLedger()
+    proposal = event("proposal", "PRESENTATION_PROPOSED", "PROPOSED", "INTERACTION_COMPILER", "DECISION_TIME")
+    admission = event("admission", "PRESENTATION_ADMITTED", "ADMITTED", "ODE_ADMISSION", "DECISION_TIME", parent_ids=("proposal",))
+    rejected = event("rejected", "PRESENTATION_REJECTED", "DENIED", "ODE_ADMISSION", "DECISION_TIME", parent_ids=("proposal",))
+    ledger.append(proposal)
+    ledger.append(admission)
+    with pytest.raises(ValueError, match="terminal admission decision"):
+        ledger.append(rejected)
+
+
+def test_low_level_optical_controls_are_rejected_recursively():
+    ledger = PresentationLifecycleLedger()
+    record = event("proposal", "PRESENTATION_PROPOSED", "PROPOSED", "INTERACTION_COMPILER", "DECISION_TIME")
+    record["semantic_action"]["raw_scan_waveform"] = [0.1, 0.2]
+    with pytest.raises(ValueError, match="low-level optical controls"):
+        ledger.append(record)
+
+
+def test_wrong_producer_component_for_lifecycle_stage_is_rejected():
+    ledger = PresentationLifecycleLedger()
+    record = event("proposal", "PRESENTATION_PROPOSED", "PROPOSED", "DISPLAY_CONTROLLER", "DECISION_TIME")
+    with pytest.raises(ValueError, match="producer component"):
+        ledger.append(record)
+
+
+def test_unknown_privacy_or_evidence_class_is_rejected():
+    ledger = PresentationLifecycleLedger()
+    record = event("proposal", "PRESENTATION_PROPOSED", "PROPOSED", "INTERACTION_COMPILER", "DECISION_TIME")
+    record["privacy_class"] = "UNDECLARED"
+    with pytest.raises(ValueError, match="privacy_class"):
+        ledger.append(record)
