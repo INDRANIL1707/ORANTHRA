@@ -55,7 +55,7 @@ def test_candidate_and_executed_effect_have_distinct_feature_spaces():
     candidate_vector = encode_candidate_action(candidate())
     effect_vector = encode_executed_effect(effect())
     assert len(candidate_vector) == CANDIDATE_ACTION_DIM == 32
-    assert len(effect_vector) == EXECUTED_EFFECT_DIM == 61
+    assert len(effect_vector) == EXECUTED_EFFECT_DIM == 62
     assert effect_vector[:CANDIDATE_ACTION_DIM] == candidate_vector
 
 
