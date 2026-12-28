@@ -86,7 +86,14 @@ class NIRAIIPEFeatureAdapter:
                 raise ValueError(f"projected feature {index} must be finite")
             numeric_values.append(numeric if mask[index] else 0.0)
         quality = tuple(assessment.quality_features)
-        if len(quality) != 5 or any(
+        quality_names = tuple(assessment.quality_feature_names)
+        if (
+            len(quality_names) != 5
+            or any(not isinstance(name, str) or not name.strip() for name in quality_names)
+            or len(set(quality_names)) != len(quality_names)
+        ):
+            raise ValueError("NIRA assessment must provide five unique ordered quality-feature names")
+        if len(quality) != len(quality_names) or len(quality) != 5 or any(
             isinstance(value, bool) or not isinstance(value, (int, float))
             or not math.isfinite(float(value)) or float(value) < 0
             for value in quality
