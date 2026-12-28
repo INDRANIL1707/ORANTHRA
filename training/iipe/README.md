@@ -115,3 +115,23 @@ A NIRA class prediction is not an OS intent. The separate OS interaction evidenc
 This inbox is separate from \`MultimodalInteractionCoordinator\`, \`IntentArbiter\` and \`IntentCommandBridge\`. An accepted inbox item is not an evidence event and does not populate the evidence registry. The OS interaction assessment therefore remains incomplete/abstained until independently sourced command, target and direct activation evidence arrive. The command bridge continues to re-read and validate that evidence under its own policy.
 
 The OS inbox stores only the semantic proposal and references. It does not grant a capability, create a permit, invoke a provider or mutate canonical world state.
+
+
+## Compute-puck composition root
+
+The canonical composition path is \`src/oranthra/iipe/pipeline.py\`, exported as \`ORANTHRAInteractionPipeline\`.
+
+At session creation, the pipeline binds each NIRA modality to its own calibration reference and initializes IIPE's persistent state. On each NIRA window it:
+1. validates the window through the resident modality-specific NIRA service;
+2. obtains the NIRA embedding and acquisition provenance;
+3. applies the configured modality-specific projector;
+4. converts the result to a typed \`neural_evidence\` event;
+5. ingests the event into IIPE;
+6. advances the IIPE event-time watermark;
+7. maps resulting assessments to the canonical OS \`IntentHypothesis\` and optionally submits them to the OS hypothesis inbox.
+
+The default \`IdentityNIRAEmbeddingProjector\` is permitted only when the NIRA embedding dimension exactly equals IIPE's input feature dimension. A learned projector must implement the same explicit feature-dimension, feature-schema and projection-reference contract. No class-label probabilities are silently reinterpreted as intent.
+
+Projection failures are held in a bounded retry queue. IIPE backpressure also retains the already accepted NIRA assessment. A watermark cannot advance past a pending NIRA assessment whose uncertainty interval is closed; earlier events can be drained first, then the projection retried. This prevents a backpressured event from being silently skipped as late evidence.
+
+\`ORANTHRAInteractionPipeline\` has no execution method. Its OS sink contract is only \`submit_intent_hypothesis\`; command/target/activation evidence and the separate OS authority path remain mandatory.
