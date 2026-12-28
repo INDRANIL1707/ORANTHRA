@@ -931,15 +931,35 @@ Negative results are architectural information. An unhelpful model head or senso
 
 ## 15. Current implementation status
 
-The following changes are committed to the active v0.27 branch during this development continuation:
+The following implementation changes are committed to the active v0.27 branch at commit `cb55a781291b3cf8a5a1cf6c4734cf5fd4d1cb60b8903d433d50e8ee37c1f9e0`:
 
-- src/oranthra/rt_jepa_wsm/streaming.py: latest feature and action state is now partitioned by episode/session rather than shared across the entire streaming service.
-- tests/test_rt_jepa_wsm_streaming.py: the direct assembler freshness test now follows the production causal drain/ingest ordering.
-- tests/test_rt_jepa_wsm_session_isolation.py: added tests for distinct episode feature state, ambiguous implicit episode selection and episode-local reset.
+### Streaming and session integrity
+- `src/oranthra/rt_jepa_wsm/streaming.py`: feature and action state is partitioned by episode/session, preventing a shared process-wide "latest per modality" map from joining different sessions.
+- `tests/test_rt_jepa_wsm_streaming.py`: freshness/skew test follows the production causal drain and ingest path.
+- `tests/test_rt_jepa_wsm_session_isolation.py`: separate episode state, ambiguous multi-session selection and episode-local reset tests.
 
-These changes are in the v0.27 PR branch and have not been merged. They have not been executed by a test runner in this update. The GitHub Actions matrix for the current head reports failed jobs with no job steps exposed; the cause is unresolved and must not be attributed to this patch without logs.
+### Model and training revision 0.2
+- `src/oranthra/rt_jepa_wsm/model.py`: target-side modality, quality, time and attention modules plus fusion query and missing token are now a complete EMA target copy.
+- The latent scale head is trained with a validity-masked diagonal Gaussian negative log-likelihood, including the Gaussian normalization constant.
+- Future target windows with no valid modality are excluded from latent, scale and joint-outcome losses.
+- `WSMTrainingOutput` reports scale NLL and valid target count.
+- `src/oranthra/rt_jepa_wsm/diagnostics.py`: active latent-dimension fraction, covariance effective rank, normalized effective rank and insufficient-sample/collapse status.
+- `training/rt_jepa_wsm/train.py`: records scale NLL, valid target count and train/validation/test representation diagnostics; checkpoint manifest model version is 0.2.0.
+- `training/rt_jepa_wsm/README.md`: updated claim boundary and next training gates.
+- `tests/test_rt_jepa_wsm_model.py` and `tests/test_rt_jepa_wsm_diagnostics.py`: target EMA, trained scale, missing-target masking, and representation-geometry tests.
 
-No real optical measurements, trained real-data weights, participant results, or device timing results are asserted here.
+The latent-scale output is a learned latent-space dispersion estimate. It is **not yet calibrated physical uncertainty** for eye pose, gaze, optical image error, user intent or world-state variables. The representation report is diagnostic, not an anti-collapse loss and not proof of semantic sufficiency.
+
+### Optical interaction event chain
+- `schemas/presentation_event_v1.schema.json`: versioned lifecycle schema for proposal, admission/rejection, compositor commit, scanout, optical measurement, subsequent response and task outcome.
+- `src/oranthra/rt_jepa_wsm/presentation_events.py`: append-only ledger with idempotency, producer/clock sequence, parent and episode/trace/plan consistency, stage-specific producer identity, event-time semantics, recursively forbidden raw optical control fields and evidence requirements.
+- `tests/test_presentation_event_contract.py` and `tests/test_presentation_event_ledger.py`: schema and lifecycle invariant tests.
+- `docs/69_RT_JEPA_WSM_ODE_OIS_INTERACTION_AND_TRAINING_v0.27.md`: integrated model, training, optical interaction, compute and proof programme.
+
+### Verification status
+The new focused tests have been authored, but have **not yet been executed locally in this update**. The latest GitHub Actions workflow for commit `cb55a781...` was observed queued on 28 December 2026; no result is claimed. An earlier run on an older commit failed with no job steps exposed and no retrievable logs; its cause remains unresolved and must not be attributed to these changes.
+
+PR #40 remains a draft and has not been merged. PR #34 remains a separate draft eyewear/ODE-OIS workstream and has not been merged. No real optical measurements, trained real-data weights, participant results, or device timing results are asserted here.
 
 ---
 
