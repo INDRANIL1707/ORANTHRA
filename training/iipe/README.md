@@ -25,7 +25,7 @@ Required keys:
 - features: float32 [N,T,F];
 - feature_mask: bool [N,T,F], preserving feature-level missingness independently of event validity;
 - source_ids, event_type_ids, role_ids: int64 [N,T];
-- event_ids, clock_domains, clock_epochs, calibration_refs, provenance_refs, feature_schema_ids, annotation_refs, privacy_classes: Unicode [N,T];
+- clock_domains, clock_epochs, calibration_refs, provenance_refs, feature_schema_ids, annotation_refs, privacy_classes: Unicode [N,T];
 - event_time_ns, timestamp_uncertainty_ns, valid_until_ns: int64 [N,T]; (valid_until=-1 means no declared expiry)
 - quality: float32 [N,T,5];
 - time_features: float32 [N,T,3];
@@ -60,7 +60,7 @@ Add --stimulus-disjoint only for an experiment whose declared claim requires hel
 
 ## Training
 
-The model implementation is training/iipe/model.py. Training is permitted only after:
+The canonical model implementation is src/oranthra/iipe/model.py; training/iipe/model.py is an import shim. Training is permitted only after:
 1. exact dataset version, source, licence and purpose permission are pinned;
 2. raw/event/feature provenance and annotation integrity are audited;
 3. sequence splits are created and the split audit passes;
