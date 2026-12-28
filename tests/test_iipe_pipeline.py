@@ -17,7 +17,7 @@ from oranthra.iipe.pipeline import (
     IdentityNIRAEmbeddingProjector,
     ORANTHRAInteractionPipeline,
 )
-from oranthra.iipe.streaming import IIPEStreamingService
+from oranthra.iipe.streaming import IIPEInputEvent, IIPEStreamingService
 from oranthra.nira.model import NIRAConfig, NIRAWindowModel
 from oranthra.nira.runtime import NIRAInferenceService, NIRAResultStatus, NIRAWindowInput
 
