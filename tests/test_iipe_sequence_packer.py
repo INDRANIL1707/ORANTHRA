@@ -28,6 +28,7 @@ def event(sequence, index, time_ns, *, label=None):
         "schema_version": "oranthra.iipe-training-event.v1",
         "event_id": f"{sequence}-event-{index}",
         "sequence_id": sequence,
+        "candidate_id": f"candidate-{sequence}",
         "participant_id": "participant-1" if sequence == "seq-1" else "participant-2",
         "session_id": "session-1" if sequence == "seq-1" else "session-2",
         "task_id": "task-window",
@@ -92,6 +93,7 @@ def test_pack_sequences_builds_fixed_shape_causal_npz_arrays():
     assert arrays["annotation_refs"][0, 1] == "annotation-1"
     assert arrays["provenance_refs"][0, 1] == "prov-seq-1-1"
     assert arrays["event_time_ns"][0, 1] == 200
+    assert arrays["candidate_ids"][0, 1] == "candidate-seq-1"
     assert arrays["time_features"][0, 1, 0] > 0
     assert report["sequence_count"] == 2
     assert report["raw_sensor_samples_included"] is False
