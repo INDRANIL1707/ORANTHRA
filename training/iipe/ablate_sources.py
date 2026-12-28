@@ -16,6 +16,8 @@ from typing import Any
 
 import numpy as np
 
+from training.iipe.split_audit import audit_sequence_records, read_tsv
+
 
 SEQUENCE_FIELDS = (
     "sequence_id", "participant_id", "session_id", "task_id",
@@ -242,11 +244,82 @@ def create_non_neural_pack(
     return result, report
 
 
+
+def audit_paired_split_manifest(
+    data: dict[str, np.ndarray],
+    split_path: Path,
+    *,
+    mode: str = "participant_disjoint",
+    stimulus_disjoint: bool = False,
+) -> dict[str, Any]:
+    records = read_tsv(split_path)
+    required = {
+        "sequence_id", "split", "participant_id", "session_id",
+        "task_id", "candidate_id", "stimulus_id",
+    }
+    if not records or not required.issubset(records[0]):
+        raise ValueError("split manifest must include sequence, candidate and grouping fields")
+    audit = audit_sequence_records(
+        records,
+        mode=mode,
+        stimulus_disjoint=stimulus_disjoint,
+    )
+    index_by_id = {
+        str(value): index for index, value in enumerate(data["sequence_id"])
+    }
+    if len(records) != len(index_by_id):
+        raise ValueError("paired ablation sequence count differs from split manifest")
+    split_counts = {name: 0 for name in ("train", "validation", "test")}
+    label_counts = {name: 0 for name in split_counts}
+    zero_label_sequences = {name: 0 for name in split_counts}
+    metadata_fields = (
+        "participant_id", "session_id", "task_id", "candidate_id", "stimulus_id"
+    )
+    for record in records:
+        sequence_id = str(record["sequence_id"])
+        if sequence_id not in index_by_id:
+            raise ValueError(f"split manifest contains unknown sequence {sequence_id}")
+        index = index_by_id[sequence_id]
+        for field in metadata_fields:
+            if str(record[field]) != str(data[field][index]):
+                raise ValueError(f"paired split {field} mismatch for {sequence_id}")
+        split = str(record["split"]).lower()
+        if split not in split_counts:
+            raise ValueError(f"unsupported split {split!r}")
+        split_counts[split] += 1
+        active_labels = (
+            data["valid_mask"][index]
+            & (data["intent_labels"][index] >= 0)
+            & (data["event_ids"][index] != "")
+        )
+        count = int(np.sum(active_labels))
+        label_counts[split] += count
+        if count == 0:
+            zero_label_sequences[split] += 1
+    if any(value == 0 for value in split_counts.values()):
+        raise ValueError("paired split manifest must include train, validation and test")
+    if any(label_counts[name] == 0 for name in split_counts):
+        raise ValueError("non-neural ablation has no usable intent labels in one or more splits")
+    return {
+        "split_audit": audit,
+        "split_counts": split_counts,
+        "usable_intent_label_count_by_split": label_counts,
+        "sequences_without_usable_intent_labels_by_split": zero_label_sequences,
+        "split_manifest_sha256": sha256_file(split_path),
+    }
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--drop-source", action="append", required=True)
+    parser.add_argument("--splits", type=Path, required=True)
+    parser.add_argument(
+        "--split-mode",
+        choices=("participant_disjoint", "session_forward"),
+        default="participant_disjoint",
+    )
+    parser.add_argument("--stimulus-disjoint", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
@@ -261,6 +334,13 @@ def main() -> None:
         source_vocabulary,
         drop_sources=tuple(args.drop_source),
     )
+    paired_audit = audit_paired_split_manifest(
+        result,
+        args.splits,
+        mode=args.split_mode,
+        stimulus_disjoint=args.stimulus_disjoint,
+    )
+    report.update(paired_audit)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.output, **result)
     report["input_data_sha256"] = sha256_file(args.dataset)
