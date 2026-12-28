@@ -225,6 +225,17 @@ def audit_bids_root(
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"dataset root does not exist: {root}")
+    if isinstance(label_columns, str):
+        raise ValueError("label_columns must be a sequence of explicit column names")
+    normalized_label_columns = tuple(dict.fromkeys(label_columns))
+    if any(
+        not isinstance(field, str) or not field.strip()
+        or field in {"onset", "duration", "sample"}
+        for field in normalized_label_columns
+    ):
+        raise ValueError(
+            "label_columns must contain non-empty non-core annotation column names"
+        )
     description_path = root / "dataset_description.json"
     description = _read_json(description_path)
     if description is None:
@@ -252,7 +263,7 @@ def audit_bids_root(
             sidecar = _read_json(sidecar_path) if sidecar_path else None
             events_path = _matching_events(recording, modality)
             event_report = (
-                _read_events(events_path, label_columns=label_columns)
+                _read_events(events_path, label_columns=normalized_label_columns)
                 if events_path else None
             )
             channels_path = _matching_channels(recording, modality)
@@ -377,7 +388,7 @@ def audit_bids_root(
         "channels_required": require_channels,
         "supervised_labels_required": require_supervised_labels,
         "timed_labels_required": require_timed_labels,
-        "selected_label_columns": list(dict.fromkeys(label_columns)),
+        "selected_label_columns": list(normalized_label_columns),
         "recordings_missing_selected_label_columns": missing_label_column_records,
         "recordings_without_supervised_labels": recordings_without_labels,
         "recordings_without_timed_labels": recordings_without_timed_labels,
