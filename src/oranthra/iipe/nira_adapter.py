@@ -1,0 +1,109 @@
+"""Typed NIRA-to-IIPE evidence bridge.
+
+This bridge publishes NIRA output only as neural_evidence. It never converts
+neural predictions into command, target, activation, consent or authorization.
+A versioned adapter projection must provide the common IIPE feature vector;
+this module deliberately does not pad, truncate or silently project embeddings.
+"""
+from __future__ import annotations
+
+import math
+from typing import Sequence
+
+from oranthra.nira.runtime import NIRAWindowAssessment
+
+from .streaming import IIPEInputEvent
+
+
+class NIRAIIPEFeatureAdapter:
+    """Wrap a reviewed NIRA embedding projector as a typed IIPE evidence source.
+
+    projected_features must be produced by the registered projection identified
+    by feature_schema_id. The projector may be an identity map only when the
+    NIRA embedding dimension exactly equals the IIPE feature dimension.
+    """
+
+    def __init__(
+        self,
+        *,
+        source_label: str,
+        event_type_label: str,
+        feature_schema_id: str,
+        feature_dim: int,
+    ) -> None:
+        for name, value in (
+            ("source_label", source_label),
+            ("event_type_label", event_type_label),
+            ("feature_schema_id", feature_schema_id),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be non-empty")
+        if isinstance(feature_dim, bool) or not isinstance(feature_dim, int) or feature_dim < 1:
+            raise ValueError("feature_dim must be a positive integer")
+        self.source_label = source_label
+        self.event_type_label = event_type_label
+        self.feature_schema_id = feature_schema_id
+        self.feature_dim = feature_dim
+
+    def adapt(
+        self,
+        assessment: NIRAWindowAssessment,
+        *,
+        projected_features: Sequence[float],
+        feature_mask: Sequence[bool],
+    ) -> IIPEInputEvent:
+        if not isinstance(assessment, NIRAWindowAssessment):
+            raise ValueError("assessment must be NIRAWindowAssessment")
+        values = tuple(projected_features)
+        mask = tuple(feature_mask)
+        if len(values) != self.feature_dim or len(mask) != self.feature_dim:
+            raise ValueError("projected feature and mask dimensions must equal configured feature_dim")
+        if any(not isinstance(flag, bool) for flag in mask):
+            raise ValueError("feature_mask must contain booleans")
+        if not any(mask):
+            raise ValueError("at least one projected feature dimension must be valid")
+        numeric_values: list[float] = []
+        for index, value in enumerate(values):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"projected feature {index} must be numeric")
+            numeric = float(value)
+            if not math.isfinite(numeric):
+                raise ValueError(f"projected feature {index} must be finite")
+            numeric_values.append(numeric if mask[index] else 0.0)
+        quality = tuple(assessment.quality_features)
+        if len(quality) != 5 or any(
+            not math.isfinite(float(value)) or float(value) < 0
+            for value in quality
+        ):
+            raise ValueError("NIRA assessment must carry five finite non-negative quality features")
+        if assessment.expires_at_ns <= (
+            assessment.event_time_ns + assessment.timestamp_uncertainty_ns
+        ):
+            raise ValueError("NIRA evidence expiry does not cover its event-time interval")
+
+        return IIPEInputEvent(
+            event_id=assessment.window_id,
+            session_id=assessment.session_id,
+            candidate_id=assessment.candidate_id,
+            stream_id=assessment.stream_id,
+            sequence=assessment.sequence,
+            source_id=self.source_label,
+            event_type=self.event_type_label,
+            evidence_role="neural_evidence",
+            event_time_ns=assessment.event_time_ns,
+            source_clock_domain=assessment.source_clock_domain,
+            source_clock_epoch=assessment.source_clock_epoch,
+            clock_mapping_ref=assessment.clock_mapping_ref,
+            timestamp_uncertainty_ns=assessment.timestamp_uncertainty_ns,
+            feature_schema_id=self.feature_schema_id,
+            features=tuple(numeric_values),
+            feature_mask=mask,
+            quality=tuple(float(value) for value in quality),
+            quality_state=assessment.quality_state,
+            calibration_ref=assessment.calibration_ref,
+            provenance_ref=assessment.evidence_refs[1],
+            expires_at_ns=assessment.expires_at_ns,
+        )
+
+
+__all__ = ["NIRAIIPEFeatureAdapter"]
