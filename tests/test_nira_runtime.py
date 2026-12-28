@@ -173,12 +173,12 @@ def test_nira_service_rejects_future_and_pre_session_windows():
 def test_nira_service_rejects_expired_stale_and_out_of_order_windows():
     service = make_service()
     expired = service.process_window(
-        window(expires_at_ns=101), now_ns=101
+        window(expires_at_ns=101, uncertainty_ns=0), now_ns=101
     )
     assert expired.reason == "window_expired"
 
     stale = service.process_window(
-        window(event_time_ns=100, uncertainty_ns=2), now_ns=2_000_000
+        window(event_time_ns=100, uncertainty_ns=2, expires_at_ns=10_000_000), now_ns=2_000_000
     )
     assert stale.reason == "window_exceeds_maximum_age"
 
