@@ -558,8 +558,17 @@ def run(args) -> dict[str, object]:
     report_path = output_dir / "metrics_report.json"
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
 
-    model_source = Path(__file__).with_name("model.py")
-    code_digest = sha256_bytes(Path(__file__).read_bytes() + model_source.read_bytes())
+    model_source = Path(__file__).resolve().parents[2] / "src" / "oranthra" / "iipe" / "model.py"
+    model_import_shim = Path(__file__).with_name("model.py")
+    packer_source = Path(__file__).with_name("pack_sequences.py")
+    split_source = Path(__file__).with_name("split_audit.py")
+    code_digest = sha256_bytes(
+        Path(__file__).read_bytes()
+        + model_source.read_bytes()
+        + model_import_shim.read_bytes()
+        + packer_source.read_bytes()
+        + split_source.read_bytes()
+    )
     config_digest = sha256_bytes(args.config.read_bytes())
     split_digest = sha256_file(args.splits)
     report_digest = sha256_file(report_path)
