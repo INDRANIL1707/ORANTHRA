@@ -343,10 +343,10 @@ def evaluate(
     batch_size: int,
 ) -> dict[str, object]:
     model.eval()
-    loss_total = 0.0
-    loss_class = 0.0
-    loss_abstain = 0.0
-    weighted = 0
+    class_loss_sum = 0.0
+    abstain_loss_sum = 0.0
+    class_loss_count = 0
+    abstain_loss_count = 0
     labels_all, predictions_all = [], []
     abstain_labels_all, abstain_predictions_all = [], []
     with torch.inference_mode():
@@ -355,21 +355,40 @@ def evaluate(
             inputs, labels = to_batch(data, batch_indices, device)
             output = model(**inputs)
             losses = compute_nira_loss(output, labels["class"], labels["abstain"])
-            n = len(batch_indices)
-            loss_total += float(losses["total"].cpu()) * n
-            loss_class += float(losses["class"].cpu()) * n
-            loss_abstain += float(losses["abstain"].cpu()) * n
-            weighted += n
-            active = output.valid_window & (labels["class"] >= 0)
-            if torch.any(active):
-                labels_all.extend(labels["class"][active].cpu().tolist())
-                predictions_all.extend(output.class_logits.argmax(-1)[active].cpu().tolist())
+            active_class = output.valid_window & (labels["class"] >= 0)
             active_abstain = output.valid_window & (labels["abstain"] >= 0)
-            if torch.any(active_abstain):
-                abstain_labels_all.extend(labels["abstain"][active_abstain].cpu().tolist())
-                abstain_predictions_all.extend(
-                    (output.abstain_logits[active_abstain] >= 0).long().cpu().tolist()
+            n_class = int(active_class.sum().item())
+            n_abstain = int(active_abstain.sum().item())
+            if n_class:
+                class_loss_sum += float(losses["class"].detach().cpu()) * n_class
+                class_loss_count += n_class
+                labels_all.extend(labels["class"][active_class].cpu().tolist())
+                predictions_all.extend(
+                    output.class_logits.argmax(-1)[active_class].cpu().tolist()
                 )
+            if n_abstain:
+                abstain_loss_sum += float(losses["abstain"].detach().cpu()) * n_abstain
+                abstain_loss_count += n_abstain
+                abstain_labels_all.extend(
+                    labels["abstain"][active_abstain].cpu().tolist()
+                )
+                abstain_predictions_all.extend(
+                    (output.abstain_logits[active_abstain] >= 0)
+                    .long().cpu().tolist()
+                )
+
+    class_loss_mean = (
+        class_loss_sum / class_loss_count if class_loss_count else None
+    )
+    abstain_loss_mean = (
+        abstain_loss_sum / abstain_loss_count if abstain_loss_count else None
+    )
+    active_loss_components = []
+    if class_loss_mean is not None:
+        active_loss_components.append(class_loss_mean)
+    if abstain_loss_mean is not None:
+        active_loss_components.append(0.5 * abstain_loss_mean)
+    total_loss = sum(active_loss_components) if active_loss_components else None
 
     if labels_all:
         y = np.asarray(labels_all, dtype=np.int64)
@@ -398,17 +417,19 @@ def evaluate(
         if abstain_labels_all else None
     )
     return {
-        "loss_total": loss_total / max(1, weighted),
-        "loss_class": loss_class / max(1, weighted),
-        "loss_abstain": loss_abstain / max(1, weighted),
+        "loss_total": total_loss,
+        "loss_class": class_loss_mean,
+        "loss_abstain": abstain_loss_mean,
+        "class_loss_label_count": class_loss_count,
+        "abstain_loss_label_count": abstain_loss_count,
         "class_label_count": len(labels_all),
         "class_accuracy": accuracy,
         "class_macro_f1": macro_f1,
         "class_confusion_matrix": confusion.tolist(),
         "abstain_label_count": len(abstain_labels_all),
         "abstain_accuracy": abstain_accuracy,
+        "loss_aggregation": "per-head valid labelled-window weighted; total=class_mean+0.5*abstain_mean",
     }
-
 
 def run(args) -> dict[str, object]:
     random.seed(args.seed)
@@ -514,8 +535,10 @@ def run(args) -> dict[str, object]:
     for epoch in range(args.epochs):
         model.train()
         order = rng.permutation(indices["train"])
-        train_total = 0.0
-        seen = 0
+        train_class_loss_sum = 0.0
+        train_abstain_loss_sum = 0.0
+        train_class_loss_count = 0
+        train_abstain_loss_count = 0
         for start in range(0, len(order), args.batch_size):
             selected = order[start:start + args.batch_size]
             inputs, labels = to_batch(data, selected, device)
@@ -527,18 +550,56 @@ def run(args) -> dict[str, object]:
             losses["total"].backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
-            train_total += float(losses["total"].detach().cpu()) * len(selected)
-            seen += len(selected)
+            active_class_count = int(
+                (output.valid_window & (labels["class"] >= 0)).sum().item()
+            )
+            active_abstain_count = int(
+                (output.valid_window & (labels["abstain"] >= 0)).sum().item()
+            )
+            if active_class_count:
+                train_class_loss_sum += (
+                    float(losses["class"].detach().cpu()) * active_class_count
+                )
+                train_class_loss_count += active_class_count
+            if active_abstain_count:
+                train_abstain_loss_sum += (
+                    float(losses["abstain"].detach().cpu()) * active_abstain_count
+                )
+                train_abstain_loss_count += active_abstain_count
 
         validation = evaluate(
             model, data, indices["validation"],
             device=device, batch_size=args.batch_size,
         )
+        train_class_mean = (
+            train_class_loss_sum / train_class_loss_count
+            if train_class_loss_count else None
+        )
+        train_abstain_mean = (
+            train_abstain_loss_sum / train_abstain_loss_count
+            if train_abstain_loss_count else None
+        )
+        train_loss_components = []
+        if train_class_mean is not None:
+            train_loss_components.append(train_class_mean)
+        if train_abstain_mean is not None:
+            train_loss_components.append(0.5 * train_abstain_mean)
+        train_total = (
+            sum(train_loss_components) if train_loss_components else None
+        )
+        if train_total is None:
+            raise RuntimeError("training epoch contained no valid labelled targets")
         history.append({
             "epoch": epoch + 1,
-            "train_loss": train_total / max(1, seen),
+            "train_loss": train_total,
+            "train_class_loss": train_class_mean,
+            "train_abstain_loss": train_abstain_mean,
+            "train_class_loss_label_count": train_class_loss_count,
+            "train_abstain_loss_label_count": train_abstain_loss_count,
             "validation": validation,
         })
+        if validation["loss_total"] is None:
+            raise RuntimeError("validation split contains no valid labelled loss targets")
         if validation["loss_total"] < best_validation:
             best_validation = validation["loss_total"]
             best_state = {
