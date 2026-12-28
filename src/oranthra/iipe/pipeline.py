@@ -323,6 +323,18 @@ class ORANTHRAInteractionPipeline:
                     assessment,
                     modality=window.modality,
                 )
+                if ingest_status == "backpressure":
+                    key = (window.session_id, assessment.window_id)
+                    with self._lock:
+                        self._pending_projections[key] = (window.modality, assessment)
+                    return NIRAIngressResult(
+                        nira_result=nira_result,
+                        iipe_ingest_status=ingest_status,
+                        input_event=event,
+                        projection_ref=projection_ref,
+                        projection_error="IIPE ingress queue is at capacity",
+                        projection_pending=True,
+                    )
                 return NIRAIngressResult(
                     nira_result=nira_result,
                     iipe_ingest_status=ingest_status,
@@ -357,6 +369,8 @@ class ORANTHRAInteractionPipeline:
             raise ValueError("now_ns must be non-negative")
         key = (session_id, window_id)
         with self._lock:
+            if session_id not in self._sessions:
+                raise KeyError(f"unknown pipeline session: {session_id}")
             pending = self._pending_projections.get(key)
         if pending is None:
             raise KeyError(f"no pending projection for {session_id}/{window_id}")
@@ -411,6 +425,35 @@ class ORANTHRAInteractionPipeline:
         with self._lock:
             if session_id not in self._sessions:
                 raise KeyError(f"unknown pipeline session: {session_id}")
+        # No event whose uncertainty interval is closed by this watermark may
+        # be silently skipped because a prior NIRA->IIPE projection was queued.
+        with self._lock:
+            due_pending = [
+                (key[1], value[0], value[1])
+                for key, value in self._pending_projections.items()
+                if key[0] == session_id
+                and value[1].event_time_ns + value[1].timestamp_uncertainty_ns <= watermark_ns
+            ]
+        for window_id, _modality, _assessment in due_pending:
+            retry = self.retry_projection(
+                session_id, window_id, now_ns=watermark_ns
+            )
+            if retry.projection_pending:
+                raise RuntimeError(
+                    f"cannot commit watermark {watermark_ns}: NIRA window {window_id} "
+                    "is still awaiting IIPE ingress; drain earlier events or resolve the projector"
+                )
+        with self._lock:
+            unresolved_due = [
+                key[1] for key, value in self._pending_projections.items()
+                if key[0] == session_id
+                and value[1].event_time_ns + value[1].timestamp_uncertainty_ns <= watermark_ns
+            ]
+        if unresolved_due:
+            raise RuntimeError(
+                "cannot advance IIPE watermark while NIRA evidence remains pending: "
+                + ", ".join(unresolved_due)
+            )
         result = self.iipe_service.advance(
             session_id,
             watermark_ns=watermark_ns,
