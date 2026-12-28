@@ -89,12 +89,12 @@ class NIRAIIPEFeatureAdapter:
         quality = tuple(assessment.quality_features)
         quality_names = tuple(assessment.quality_feature_names)
         if (
-            len(quality_names) != 5
+            len(quality_names) != 4
             or any(not isinstance(name, str) or not name.strip() for name in quality_names)
             or len(set(quality_names)) != len(quality_names)
         ):
-            raise ValueError("NIRA assessment must provide five unique ordered quality-feature names")
-        if len(quality) != len(quality_names) or len(quality) != 5 or any(
+            raise ValueError("NIRA assessment must provide four unique ordered acquisition-quality names")
+        if len(quality) != 5 or any(
             isinstance(value, bool) or not isinstance(value, (int, float))
             or not math.isfinite(float(value)) or float(value) < 0
             for value in quality
