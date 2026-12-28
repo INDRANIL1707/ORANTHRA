@@ -252,6 +252,10 @@ def run(args) -> dict[str, object]:
     }
     if any(len(values) == 0 for values in split_indices.values()):
         raise ValueError("train, validation and test must all contain sequences")
+    for split, indices in split_indices.items():
+        labelled = data["valid_mask"][indices] & (data["intent_labels"][indices] >= 0)
+        if not np.any(labelled):
+            raise ValueError(f"{split} split has no annotated intent labels")
 
     config_data = json.loads(args.config.read_text(encoding="utf-8"))
     if not isinstance(config_data, dict):
@@ -264,6 +268,14 @@ def run(args) -> dict[str, object]:
         raise ValueError("model quality_dim does not match NPZ quality dimension")
     if config.time_dim != data["time_features"].shape[-1]:
         raise ValueError("model time_dim does not match NPZ time feature dimension")
+    label_limits = {
+        "intent_labels": config.intent_count,
+        "target_labels": config.target_count,
+        "state_labels": config.state_count,
+    }
+    for name, limit in label_limits.items():
+        if np.any(data[name] >= limit):
+            raise ValueError(f"{name} contains a class outside the configured vocabulary")
 
     source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
     required_source = ("dataset_id", "version", "license_ref", "permission_ref")
