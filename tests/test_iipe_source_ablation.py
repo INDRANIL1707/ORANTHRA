@@ -3,7 +3,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from training.iipe.ablate_sources import create_non_neural_pack, load_npz
+from training.iipe.ablate_sources import (
+    audit_paired_split_manifest,
+    create_non_neural_pack,
+    load_npz,
+)
 
 
 VOCAB = ["UNKNOWN", "gaze", "voice", "nira_eeg"]
@@ -97,4 +101,93 @@ def test_non_neural_ablation_rejects_unknown_source_or_absent_modality():
     with pytest.raises(ValueError, match="none of the declared"):
         create_non_neural_pack(
             archive(), VOCAB, drop_sources=("voice",)
+        )
+
+
+def three_sequence_result():
+    data = archive()
+    one = {}
+    for key, value in data.items():
+        if value.ndim == 1:
+            one[key] = np.concatenate((value, np.asarray(["seq-c" if key == "sequence_id" else
+                "p-c" if key == "participant_id" else
+                "s-c" if key == "session_id" else
+                "cand-c" if key == "candidate_id" else
+                "task" if key == "task_id" else
+                "z" if key == "stimulus_id" else "",], dtype=value.dtype)))
+        else:
+            row = np.array(value[0:1], copy=True)
+            if key == "event_ids":
+                row[0] = ["gaze-c", "nira-c", "voice-c", ""]
+            elif key == "candidate_ids":
+                row[0] = ["cand-c", "cand-c", "cand-c", ""]
+            elif key == "source_ids":
+                row[0] = [1, 3, 2, 0]
+            elif key == "event_time_ns":
+                row[0] = [300, 310, 330, 0]
+            elif key == "timestamp_uncertainty_ns":
+                row[0] = [1, 1, 1, 0]
+            elif key == "valid_until_ns":
+                row[0] = [1_000_000] * 4
+            row = np.concatenate((value, row), axis=0)
+            one[key] = row
+    return one
+
+
+def test_paired_non_neural_audit_binds_exact_same_candidate_split_manifest(tmp_path):
+    data = three_sequence_result()
+    result, _ = create_non_neural_pack(
+        data, VOCAB, drop_sources=("nira_eeg",)
+    )
+    path = tmp_path / "splits.tsv"
+    rows = [
+        ("seq-a", "train", "p-a", "s-a", "task", "cand-a", "x"),
+        ("seq-b", "validation", "p-b", "s-b", "task", "cand-b", "y"),
+        ("seq-c", "test", "p-c", "s-c", "task", "cand-c", "z"),
+    ]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        import csv
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow([
+            "sequence_id", "split", "participant_id", "session_id",
+            "task_id", "candidate_id", "stimulus_id",
+        ])
+        writer.writerows(rows)
+    report = audit_paired_split_manifest(
+        result,
+        path,
+        mode="participant_disjoint",
+        stimulus_disjoint=False,
+    )
+    assert report["split_counts"] == {
+        "train": 1, "validation": 1, "test": 1
+    }
+    assert all(value > 0 for value in report["usable_intent_label_count_by_split"].values())
+
+
+def test_paired_non_neural_audit_rejects_split_manifest_candidate_mismatch(tmp_path):
+    data = three_sequence_result()
+    result, _ = create_non_neural_pack(
+        data, VOCAB, drop_sources=("nira_eeg",)
+    )
+    path = tmp_path / "splits.tsv"
+    rows = [
+        ("seq-a", "train", "p-a", "s-a", "task", "cand-a", "x"),
+        ("seq-b", "validation", "p-b", "s-b", "task", "wrong-candidate", "y"),
+        ("seq-c", "test", "p-c", "s-c", "task", "cand-c", "z"),
+    ]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        import csv
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow([
+            "sequence_id", "split", "participant_id", "session_id",
+            "task_id", "candidate_id", "stimulus_id",
+        ])
+        writer.writerows(rows)
+    with pytest.raises(ValueError, match="candidate_id mismatch"):
+        audit_paired_split_manifest(
+            result,
+            path,
+            mode="participant_disjoint",
+            stimulus_disjoint=False,
         )
