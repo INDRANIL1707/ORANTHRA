@@ -488,6 +488,21 @@ class IIPEStreamingService:
             watermark_ns=watermark_ns,
         )
 
+    def close_session(self, session_id: str) -> None:
+        """Remove session state and bounded replay records after caller teardown."""
+        with self._lock:
+            session = self._sessions.get(session_id)
+        if session is None:
+            raise KeyError(f"unknown IIPE session: {session_id}")
+        with session.lock:
+            with self._lock:
+                if self._sessions.get(session_id) is not session:
+                    raise RuntimeError("IIPE session changed during close")
+                del self._sessions[session_id]
+                self._pending.pop(session_id, None)
+                self._seen_event_ids.pop(session_id, None)
+                self._seen_sequences.pop(session_id, None)
+
     def reset_session(self, session_id: str, *, reason: str, now_ns: int) -> None:
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("reset reason is required")
