@@ -220,6 +220,7 @@ class ORANTHRAInteractionPipeline:
         self.run_id = run_id
         self.max_pending_projections = max_pending_projections
         self._sessions: dict[str, int] = {}
+        self._session_locks: dict[str, threading.RLock] = {}
         self._pending_projections: dict[tuple[str, str], tuple[str, NIRAWindowAssessment]] = {}
         self._projection_reservations = 0
         self._lock = threading.RLock()
@@ -259,6 +260,7 @@ class ORANTHRAInteractionPipeline:
                 self.iipe_service.close_session(session_id)
                 raise
             self._sessions[session_id] = started_at_ns
+            self._session_locks[session_id] = threading.RLock()
 
     def ingest_interaction_event(self, event: IIPEInputEvent) -> str:
         """Ingest non-neural voice/gaze/gesture/context evidence into IIPE."""
@@ -291,6 +293,19 @@ class ORANTHRAInteractionPipeline:
         return event, ingest_status, projection.projection_ref
 
     def process_nira_window(
+        self,
+        window: NIRAWindowInput,
+        *,
+        now_ns: int,
+    ) -> NIRAIngressResult:
+        with self._lock:
+            session_lock = self._session_locks.get(window.session_id)
+        if session_lock is None:
+            raise KeyError(f"unknown pipeline session: {window.session_id}")
+        with session_lock:
+            return self._process_nira_window_locked(window, now_ns=now_ns)
+
+    def _process_nira_window_locked(
         self,
         window: NIRAWindowInput,
         *,
@@ -365,6 +380,22 @@ class ORANTHRAInteractionPipeline:
         *,
         now_ns: int,
     ) -> NIRAIngressResult:
+        with self._lock:
+            session_lock = self._session_locks.get(session_id)
+        if session_lock is None:
+            raise KeyError(f"unknown pipeline session: {session_id}")
+        with session_lock:
+            return self._retry_projection_locked(
+                session_id, window_id, now_ns=now_ns
+            )
+
+    def _retry_projection_locked(
+        self,
+        session_id: str,
+        window_id: str,
+        *,
+        now_ns: int,
+    ) -> NIRAIngressResult:
         """Retry an accepted NIRA assessment whose IIPE projection previously failed."""
         if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
             raise ValueError("now_ns must be non-negative")
@@ -417,6 +448,24 @@ class ORANTHRAInteractionPipeline:
             return len(self._pending_projections)
 
     def advance(
+        self,
+        session_id: str,
+        *,
+        watermark_ns: int,
+        max_events: int = 256,
+    ) -> InteractionPipelineTick:
+        with self._lock:
+            session_lock = self._session_locks.get(session_id)
+        if session_lock is None:
+            raise KeyError(f"unknown pipeline session: {session_id}")
+        with session_lock:
+            return self._advance_session_locked(
+                session_id,
+                watermark_ns=watermark_ns,
+                max_events=max_events,
+            )
+
+    def _advance_session_locked(
         self,
         session_id: str,
         *,
@@ -494,6 +543,26 @@ class ORANTHRAInteractionPipeline:
         now_ns: int,
         reason: str,
     ) -> None:
+        with self._lock:
+            session_lock = self._session_locks.get(session_id)
+        if session_lock is None:
+            raise KeyError(f"unknown pipeline session: {session_id}")
+        with session_lock:
+            self._reset_session_locked(
+                session_id,
+                calibration_refs=calibration_refs,
+                now_ns=now_ns,
+                reason=reason,
+            )
+
+    def _reset_session_locked(
+        self,
+        session_id: str,
+        *,
+        calibration_refs: Mapping[str, str],
+        now_ns: int,
+        reason: str,
+    ) -> None:
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("reason is required")
         if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
@@ -524,6 +593,14 @@ class ORANTHRAInteractionPipeline:
 
     def close_session(self, session_id: str) -> None:
         with self._lock:
+            session_lock = self._session_locks.get(session_id)
+        if session_lock is None:
+            raise KeyError(f"unknown pipeline session: {session_id}")
+        with session_lock:
+            self._close_session_locked(session_id)
+
+    def _close_session_locked(self, session_id: str) -> None:
+        with self._lock:
             if session_id not in self._sessions:
                 raise KeyError(f"unknown pipeline session: {session_id}")
             for service in self.nira_services.values():
@@ -534,6 +611,7 @@ class ORANTHRAInteractionPipeline:
                 if key[0] != session_id
             }
             del self._sessions[session_id]
+            self._session_locks.pop(session_id, None)
 
 
 __all__ = [
