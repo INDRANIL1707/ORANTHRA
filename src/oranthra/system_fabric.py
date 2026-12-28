@@ -116,6 +116,7 @@ class LinkDescriptor:
     confidentiality_verified: bool
     integrity_verified: bool
     available: bool = True
+    transport_id: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("link_id", "source_node_id", "target_node_id"):
@@ -142,6 +143,8 @@ class LinkDescriptor:
             raise ValueError("link security properties must be boolean")
         if not isinstance(self.available, bool):
             raise ValueError("available must be boolean")
+        if self.transport_id is not None:
+            _required_text(self.transport_id, "transport_id")
 
     def is_live_at(self, now_ns: int) -> bool:
         _non_negative_int(now_ns, "now_ns")
@@ -224,6 +227,12 @@ class SystemFabric:
 
     def get_node(self, node_id: str) -> NodeDescriptor | None:
         return self._nodes.get(node_id)
+
+    def get_link(self, link_id: str) -> LinkDescriptor | None:
+        return self._links.get(link_id)
+
+    def links(self) -> tuple[LinkDescriptor, ...]:
+        return tuple(self._links[key] for key in sorted(self._links))
 
     def nodes(self) -> tuple[NodeDescriptor, ...]:
         return tuple(self._nodes[key] for key in sorted(self._nodes))

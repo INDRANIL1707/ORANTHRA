@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:buffer-access-request:v1",
+  "title": "ORANTHRA Buffer Access Request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "buffer_id",
+    "destination_node_id",
+    "access_mode",
+    "expected_schema_id",
+    "maximum_privacy_class",
+    "require_secure_memory",
+    "allow_sensitive_export"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "buffer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "destination_node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "access_mode": {
+      "enum": [
+        "read",
+        "write",
+        "read_write"
+      ]
+    },
+    "expected_schema_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maximum_privacy_class": {
+      "enum": [
+        "public",
+        "personal",
+        "sensitive",
+        "biometric",
+        "safety_critical"
+      ]
+    },
+    "required_memory_domain": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "system_unified",
+        "host_dram",
+        "device_local",
+        "pinned_shared",
+        "secure",
+        "optical_buffer",
+        null
+      ]
+    },
+    "required_capability": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "max_transfer_p95_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "require_secure_memory": {
+      "type": "boolean"
+    },
+    "allow_sensitive_export": {
+      "type": "boolean"
+    },
+    "export_consent_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    }
+  }
+}

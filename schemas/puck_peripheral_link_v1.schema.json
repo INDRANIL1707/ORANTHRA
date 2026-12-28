@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:puck-peripheral-link:v1",
+  "title": "ORANTHRA Main Compute Puck Peripheral Link Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "binding_id",
+    "puck_node_id",
+    "peripheral_node_id",
+    "plane_transports",
+    "budget",
+    "clock_sync",
+    "power_mode"
+  ],
+  "properties": {
+    "binding_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "puck_node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "peripheral_node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plane_transports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control",
+        "data",
+        "event_time"
+      ],
+      "properties": {
+        "control": {
+          "enum": [
+            "ble",
+            "usb_c",
+            "wifi_direct",
+            "wifi",
+            "ethernet",
+            "pcie_tunnel",
+            "proprietary_local"
+          ]
+        },
+        "data": {
+          "enum": [
+            "ble",
+            "usb_c",
+            "wifi_direct",
+            "wifi",
+            "ethernet",
+            "pcie_tunnel",
+            "proprietary_local"
+          ]
+        },
+        "event_time": {
+          "enum": [
+            "ble",
+            "usb_c",
+            "wifi_direct",
+            "wifi",
+            "ethernet",
+            "pcie_tunnel",
+            "proprietary_local"
+          ]
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_max_p95_ns",
+        "data_max_p95_ns",
+        "event_time_max_p95_ns",
+        "minimum_data_bandwidth_bytes_per_s",
+        "require_direct_data_link",
+        "maximum_event_time_uncertainty_ns",
+        "minimum_clock_sync_samples",
+        "maximum_loss_ppm",
+        "healthy_samples_to_recover"
+      ],
+      "properties": {
+        "control_max_p95_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "data_max_p95_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "event_time_max_p95_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minimum_data_bandwidth_bytes_per_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "require_direct_data_link": {
+          "type": "boolean"
+        },
+        "maximum_event_time_uncertainty_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minimum_clock_sync_samples": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_loss_ppm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "healthy_samples_to_recover": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "clock_sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint_a",
+        "endpoint_b",
+        "reference_clock_id",
+        "offset_ns",
+        "drift_ppb",
+        "uncertainty_ns",
+        "observed_at_ns",
+        "valid_until_ns",
+        "sample_count",
+        "method_ref"
+      ],
+      "properties": {
+        "endpoint_a": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint_b": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference_clock_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offset_ns": {
+          "type": "integer"
+        },
+        "drift_ppb": {
+          "type": "number"
+        },
+        "uncertainty_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_at_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_until_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "method_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "power_mode": {
+      "enum": [
+        "battery",
+        "usb_powered",
+        "usb_pd_sink",
+        "external_supply"
+      ]
+    }
+  }
+}

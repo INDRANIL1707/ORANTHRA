@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import threading
-from typing import Sequence
+from typing import Mapping, Sequence
 
 from .coupling import Channel, Request, TaskCapsule, Plan, compile_interaction
 from .intent_command_bridge import (
@@ -52,7 +52,29 @@ from .spatial_runtime import (
     SpatialTargetBinding,
 )
 from .spatial_sdk import LocalizationEstimate
-from .system_fabric import SystemFabric
+from .system_fabric import SystemFabric, NodeDescriptor, LinkDescriptor
+from .interlink import (
+    PeerDirectory, PeerAdvertisement, PeerAttestation, CapabilityNegotiation,
+    FederationStatus, InterLinkPlanner, PlaneRequirement, InterLinkBundleDecision,
+)
+from .handoff import (
+    HandoffCoordinator, HandoffReadiness, SessionCommitProof,
+    SessionContinuitySnapshot, SessionLease, HandoffTransaction,
+)
+from .interaction_activation import (
+    ActivationDecision, ActivationEvidence, InteractionActivationGate,
+    InteractionCandidate, OperationRiskPolicy, TargetEvidence,
+)
+from .compute_fabric import (
+    ComputeFabricCoordinator, ComputeNodeProfile, ProviderExecutionReceipt,
+    ModelResidency, ComputeStageContract, PuckTransport, PuckLinkBudget,
+    PowerMode, PuckClockSyncEvidence, PuckLinkHealthSnapshot,
+    PuckConnectionRecord, PuckLinkState,
+)
+from .buffer_fabric import (
+    BufferAccessRequest, BufferTransferPlanner, ComputeBufferDescriptor,
+    ComputeBufferRegistry,
+)
 from .rt_jepa_wsm.contracts import (
     ActionRecord as PredictiveActionRecord,
     CanonicalWorldUpdate,
@@ -226,6 +248,12 @@ class ORANTHRAOSRuntime:
         predictive_runtime: RTJEPAWSMRuntime | None = None,
         streaming_wsm_service: object | None = None,
         model_governance: ModelGovernance | None = None,
+        peer_directory: PeerDirectory | None = None,
+        handoff_coordinator: HandoffCoordinator | None = None,
+        interaction_activation_gate: InteractionActivationGate | None = None,
+        interaction_risk_policy: OperationRiskPolicy | None = None,
+        compute_fabric: ComputeFabricCoordinator | None = None,
+        compute_buffer_registry: ComputeBufferRegistry | None = None,
     ) -> None:
         if not isinstance(os_layer, OranthraOSLayer):
             raise ValueError("os_layer must be OranthraOSLayer")
@@ -240,6 +268,17 @@ class ORANTHRAOSRuntime:
         self.predictive_runtime = predictive_runtime or RTJEPAWSMRuntime()
         self.streaming_wsm_service = streaming_wsm_service
         self.model_governance = model_governance
+        self.peer_directory = peer_directory or PeerDirectory()
+        self.handoff_coordinator = handoff_coordinator
+        if interaction_activation_gate is not None and interaction_risk_policy is not None:
+            raise ValueError("provide either a configured activation gate or an operation-risk policy, not both")
+        self.interaction_activation_gate = interaction_activation_gate or InteractionActivationGate(
+            risk_policy=interaction_risk_policy or OperationRiskPolicy({})
+        )
+        if compute_fabric is not None and compute_fabric.fabric is not self.fabric:
+            raise ValueError("compute fabric coordinator must use this OS runtime's SystemFabric instance")
+        self.compute_fabric = compute_fabric
+        self.compute_buffer_registry = compute_buffer_registry
         if self.model_governance is not None and self.streaming_wsm_service is not None:
             self._validate_streaming_model_identity(self.streaming_wsm_service)
 
@@ -249,6 +288,599 @@ class ORANTHRAOSRuntime:
         _uint(now_ns, "now_ns")
         if self.journal is not None:
             self.journal.append(event_type, payload, timestamp_ns=now_ns)
+
+    # ---- Federated peer admission and multi-plane interlink ----
+
+    def discover_federated_peer(self, advertisement: PeerAdvertisement, *, now_ns: int):
+        record = self.peer_directory.discover(advertisement, now_ns=now_ns)
+        self._record("OS_PEER_DISCOVERED", {
+            "node_id": advertisement.node_id,
+            "mechanism": advertisement.mechanism.value,
+            "roles": sorted(x.value for x in advertisement.roles),
+            "identity_admitted": False,
+            "lifecycle": record.lifecycle.value,
+        }, now_ns=now_ns)
+        return record
+
+    def admit_federated_peer(
+        self,
+        node: NodeDescriptor,
+        attestation: PeerAttestation,
+        negotiation: CapabilityNegotiation,
+        *,
+        now_ns: int,
+    ):
+        decision = self.peer_directory.admit(node, attestation, negotiation, now_ns=now_ns)
+        if decision.status is FederationStatus.ADMITTED:
+            if self.fabric.get_node(node.node_id) is None:
+                self.fabric.register_node(node)
+            else:
+                self.fabric.replace_node(node)
+        self._record("OS_PEER_ADMISSION_DECISION", {
+            "node_id": node.node_id,
+            "status": decision.status.value,
+            "lifecycle": decision.peer.lifecycle.value if decision.peer else None,
+            "identity_ref": decision.peer.identity_ref if decision.peer else None,
+            "attestation_ref": decision.peer.attestation_ref if decision.peer else None,
+            "negotiated_capabilities": [
+                x.capability_id for x in decision.peer.negotiated_capabilities
+            ] if decision.peer else [],
+            "reason": decision.reason,
+        }, now_ns=now_ns)
+        return decision
+
+    def register_federated_link(self, link: LinkDescriptor, *, now_ns: int) -> None:
+        source = self.peer_directory.get(link.source_node_id)
+        target = self.peer_directory.get(link.target_node_id)
+        if source is None or target is None or source.lifecycle.value != "admitted" or target.lifecycle.value != "admitted":
+            raise PermissionError("both link endpoints must be identity- and capability-admitted peers")
+        if not self.fabric.node_is_eligible(link.source_node_id, now_ns=now_ns):
+            raise PermissionError("source peer identity/heartbeat is not live")
+        if not self.fabric.node_is_eligible(link.target_node_id, now_ns=now_ns):
+            raise PermissionError("target peer identity/heartbeat is not live")
+        self.fabric.register_link(link)
+        self._record("OS_FEDERATED_LINK_REGISTERED", {
+            "link_id": link.link_id,
+            "source_node_id": link.source_node_id,
+            "target_node_id": link.target_node_id,
+            "planes": sorted(x.value for x in link.planes),
+            "measured_at_ns": link.measured_at_ns,
+            "measurement_ttl_ns": link.measurement_ttl_ns,
+        }, now_ns=now_ns)
+
+    def plan_interlink_bundle(
+        self,
+        source_node_id: str,
+        target_node_id: str,
+        requirements: Sequence[PlaneRequirement],
+        *,
+        now_ns: int,
+    ) -> InterLinkBundleDecision:
+        for node_id in (source_node_id, target_node_id):
+            peer = self.peer_directory.get(node_id)
+            if peer is None or peer.lifecycle.value != "admitted":
+                raise PermissionError(f"peer is not admitted: {node_id}")
+        decision = InterLinkPlanner(self.fabric).plan(
+            source_node_id, target_node_id, requirements, now_ns=now_ns,
+        )
+        self._record("OS_INTERLINK_BUNDLE_PLANNED", {
+            "source_node_id": source_node_id,
+            "target_node_id": target_node_id,
+            "status": decision.status.value,
+            "routes": {
+                plane.value: {
+                    "link_path": list(route.link_path),
+                    "node_path": list(route.node_path),
+                    "latency_p95_ns": route.latency_p95_ns,
+                    "payload_bytes": route.payload_bytes,
+                } for plane, route in (decision.bundle.routes.items() if decision.bundle else [])
+            },
+            "missing_optional_planes": [
+                x.value for x in (decision.bundle.missing_optional_planes if decision.bundle else ())
+            ],
+            "reason": decision.reason,
+        }, now_ns=now_ns)
+        return decision
+
+    # ---- Session continuity and cross-device transition ----
+
+    def _require_handoff_coordinator(self) -> HandoffCoordinator:
+        if self.handoff_coordinator is None:
+            raise RuntimeError("trusted HandoffCoordinator is not configured")
+        return self.handoff_coordinator
+
+    def register_session_lease(self, lease: SessionLease, *, now_ns: int) -> None:
+        coordinator = self._require_handoff_coordinator()
+        peer = self.peer_directory.get(lease.owner_node_id)
+        if peer is None or peer.lifecycle.value != "admitted":
+            raise PermissionError("initial session owner must be an admitted peer")
+        if not self.fabric.node_is_eligible(lease.owner_node_id, now_ns=now_ns):
+            raise PermissionError("initial session owner is not live in the system fabric")
+        if now_ns >= lease.valid_until_ns:
+            raise ValueError("session lease has already expired")
+        coordinator.register_session(lease)
+        self._record("OS_SESSION_LEASE_REGISTERED", {
+            "session_id": lease.session_id,
+            "owner_node_id": lease.owner_node_id,
+            "epoch": lease.epoch,
+            "lease_ref": lease.lease_ref,
+            "valid_until_ns": lease.valid_until_ns,
+        }, now_ns=now_ns)
+
+    def prepare_session_handoff(
+        self,
+        handoff_id: str,
+        snapshot: SessionContinuitySnapshot,
+        destination_node_id: str,
+        *,
+        expected_epoch: int,
+        now_ns: int,
+    ) -> HandoffTransaction:
+        coordinator = self._require_handoff_coordinator()
+        destination = self.peer_directory.get(destination_node_id)
+        source = self.peer_directory.get(snapshot.source_node_id)
+        if source is None or source.lifecycle.value != "admitted":
+            raise PermissionError("handoff source must remain an admitted peer during preparation")
+        if not self.fabric.node_is_eligible(snapshot.source_node_id, now_ns=now_ns):
+            raise PermissionError("handoff source is no longer live in the system fabric")
+        if destination is None or destination.lifecycle.value != "admitted":
+            raise PermissionError("handoff destination must be an admitted peer")
+        if not self.fabric.node_is_eligible(destination_node_id, now_ns=now_ns):
+            raise PermissionError("handoff destination is not live in the system fabric")
+        transaction = coordinator.prepare(
+            handoff_id, snapshot, destination_node_id,
+            expected_epoch=expected_epoch, now_ns=now_ns,
+        )
+        self._record("OS_HANDOFF_PREPARED", {
+            "handoff_id": handoff_id,
+            "session_id": snapshot.session_id,
+            "source_node_id": snapshot.source_node_id,
+            "destination_node_id": destination_node_id,
+            "source_epoch": snapshot.source_epoch,
+            "snapshot_sha256": snapshot.snapshot_digest,
+            "task_count": len(snapshot.task_capsules),
+            "surface_count": len(snapshot.surfaces),
+            "raw_sensor_payload_transferred": False,
+        }, now_ns=now_ns)
+        return transaction
+
+    def mark_handoff_destination_ready(
+        self,
+        handoff_id: str,
+        readiness: HandoffReadiness,
+        *,
+        now_ns: int,
+        allow_2d_reflow: bool = True,
+    ) -> HandoffTransaction:
+        peer = self.peer_directory.get(readiness.destination_node_id)
+        if peer is None or peer.lifecycle.value != "admitted":
+            raise PermissionError("destination peer lost federation admission")
+        if not self.fabric.node_is_eligible(readiness.destination_node_id, now_ns=now_ns):
+            raise PermissionError("destination peer is not currently live")
+        transaction = self._require_handoff_coordinator().mark_destination_ready(
+            handoff_id, readiness, now_ns=now_ns, allow_2d_reflow=allow_2d_reflow,
+        )
+        self._record("OS_HANDOFF_DESTINATION_READY", {
+            "handoff_id": handoff_id,
+            "destination_node_id": readiness.destination_node_id,
+            "snapshot_sha256": readiness.snapshot_digest,
+            "surface_transitions": [
+                {"surface_id": x.surface_id, "strategy": x.strategy.value,
+                 "preserve_focus": x.preserve_focus, "reason": x.reason}
+                for x in transaction.transition_plan.surfaces
+            ],
+            "crossfade_duration_ms": transaction.transition_plan.crossfade_duration_ms,
+            "input_epoch_after": transaction.transition_plan.input_epoch_after,
+        }, now_ns=now_ns)
+        return transaction
+
+    def mark_handoff_commit_pending(self, handoff_id: str, *, now_ns: int):
+        transaction = self._require_handoff_coordinator().mark_commit_pending(
+            handoff_id, now_ns=now_ns,
+        )
+        self._record("OS_HANDOFF_COMMIT_PENDING", {
+            "handoff_id": handoff_id,
+            "source_retains_authority_until_commit_receipt": True,
+        }, now_ns=now_ns)
+        return transaction
+
+    def commit_session_handoff(
+        self,
+        handoff_id: str,
+        proof: SessionCommitProof,
+    ) -> SessionLease:
+        lease = self._require_handoff_coordinator().commit(handoff_id, proof)
+        self._record("OS_HANDOFF_COMMITTED", {
+            "handoff_id": handoff_id,
+            "session_id": lease.session_id,
+            "new_owner_node_id": lease.owner_node_id,
+            "new_epoch": lease.epoch,
+            "lease_ref": lease.lease_ref,
+            "commit_proof_ref": proof.authority_ref,
+            "old_epoch_fenced": True,
+        }, now_ns=proof.committed_at_ns)
+        return lease
+
+    def reconcile_session_handoff(
+        self,
+        handoff_id: str,
+        *,
+        verified_outcome_refs: Sequence[str],
+        unresolved_operation_refs: Sequence[str],
+        now_ns: int,
+    ):
+        transaction = self._require_handoff_coordinator().reconcile(
+            handoff_id, verified_outcome_refs=verified_outcome_refs,
+            unresolved_operation_refs=unresolved_operation_refs, now_ns=now_ns,
+        )
+        self._record("OS_HANDOFF_RECONCILED", {
+            "handoff_id": handoff_id,
+            "phase": transaction.phase.value,
+            "unresolved_operation_refs": list(unresolved_operation_refs),
+            "reason": transaction.reason,
+        }, now_ns=now_ns)
+        return transaction
+
+    def abort_session_handoff(self, handoff_id: str, *, reason: str, now_ns: int):
+        transaction = self._require_handoff_coordinator().abort(handoff_id, reason=reason)
+        self._record("OS_HANDOFF_ABORTED", {
+            "handoff_id": handoff_id,
+            "source_owner_unchanged": True,
+            "reason": reason,
+        }, now_ns=now_ns)
+        return transaction
+
+    # ---- Model-aware compute fabric and main compute puck ----
+
+    def _require_compute_fabric(self) -> ComputeFabricCoordinator:
+        if self.compute_fabric is None:
+            raise RuntimeError("model-aware compute fabric coordinator is not attached")
+        return self.compute_fabric
+
+    def attach_compute_fabric(self, coordinator: ComputeFabricCoordinator) -> None:
+        if not isinstance(coordinator, ComputeFabricCoordinator):
+            raise ValueError("coordinator must be ComputeFabricCoordinator")
+        if coordinator.fabric is not self.fabric:
+            raise ValueError("compute coordinator and OS runtime must share one SystemFabric")
+        if self.compute_fabric is not None and self.compute_fabric is not coordinator:
+            raise RuntimeError("a compute fabric coordinator is already attached")
+        self.compute_fabric = coordinator
+
+    def register_compute_endpoint(
+        self,
+        profile: ComputeNodeProfile,
+        resources: ProviderResources,
+        *,
+        now_ns: int,
+    ) -> None:
+        peer = self.peer_directory.get(profile.node_id)
+        if peer is None or peer.lifecycle.value != "admitted":
+            raise PermissionError("compute endpoint must be an identity-admitted federation peer")
+        if not self.fabric.node_is_eligible(profile.node_id, now_ns=now_ns):
+            raise PermissionError("compute endpoint identity/heartbeat is not live")
+        self._require_compute_fabric().register_endpoint(profile, resources)
+        self._record("OS_COMPUTE_ENDPOINT_REGISTERED", {
+            "node_id": profile.node_id,
+            "role": profile.role.value,
+            "profile_id": profile.profile_id,
+            "configuration_epoch": profile.configuration_epoch,
+            "accelerators": [
+                {"engine_id": x.engine_id, "kind": x.kind.value,
+                 "architecture": x.architecture,
+                 "kernel_ids": sorted(x.supported_kernel_ids)}
+                for x in profile.accelerators
+            ],
+            "memory_pools": [
+                {"pool_id": x.pool_id, "domain": x.domain.value,
+                 "capacity_bytes": x.capacity_bytes,
+                 "privacy_ceiling": x.privacy_ceiling.value,
+                 "secure": x.secure}
+                for x in profile.memory_pools
+            ],
+        }, now_ns=now_ns)
+
+    def update_compute_endpoint(
+        self,
+        profile: ComputeNodeProfile,
+        resources: ProviderResources,
+        *,
+        now_ns: int,
+    ) -> None:
+        peer = self.peer_directory.get(profile.node_id)
+        if peer is None or peer.lifecycle.value != "admitted" or not self.fabric.node_is_eligible(profile.node_id, now_ns=now_ns):
+            raise PermissionError("compute endpoint is not currently admitted and live")
+        self._require_compute_fabric().update_endpoint(profile, resources)
+        self._record("OS_COMPUTE_ENDPOINT_PROFILE_UPDATED", {
+            "node_id": profile.node_id,
+            "configuration_epoch": profile.configuration_epoch,
+            "profile_id": profile.profile_id,
+        }, now_ns=now_ns)
+
+    def register_resident_model(self, residency: ModelResidency, *, now_ns: int) -> None:
+        peer = self.peer_directory.get(residency.node_id)
+        if peer is None or peer.lifecycle.value != "admitted":
+            raise PermissionError("model residency must belong to an admitted compute peer")
+        if not self.fabric.node_is_eligible(residency.node_id, now_ns=now_ns):
+            raise PermissionError("model residency endpoint identity/heartbeat is not live")
+        self._require_compute_fabric().register_model_residency(residency)
+        self._record("OS_MODEL_RESIDENCY_REGISTERED", {
+            "node_id": residency.node_id,
+            "model_id": residency.model_id,
+            "model_version": residency.model_version,
+            "checkpoint_sha256": residency.checkpoint_sha256,
+            "engine_ids": sorted(residency.engine_ids),
+            "memory_bytes": residency.memory_bytes,
+            "privacy_class": residency.privacy_class.value,
+            "state": residency.state.value,
+            "runtime_id": residency.runtime_id,
+            "valid_until_ns": residency.valid_until_ns,
+        }, now_ns=now_ns)
+
+    def _require_compute_buffer_registry(self) -> ComputeBufferRegistry:
+        if self.compute_buffer_registry is None:
+            raise RuntimeError("trusted ComputeBufferRegistry/descriptor verifier is not configured")
+        return self.compute_buffer_registry
+
+    def attach_compute_buffer_registry(self, registry: ComputeBufferRegistry) -> None:
+        if not isinstance(registry, ComputeBufferRegistry):
+            raise ValueError("registry must be ComputeBufferRegistry")
+        if self.compute_buffer_registry is not None and self.compute_buffer_registry is not registry:
+            raise RuntimeError("a compute buffer registry is already attached")
+        self.compute_buffer_registry = registry
+
+    def observe_main_puck_link_health(
+        self,
+        snapshot: PuckLinkHealthSnapshot,
+        *,
+        now_ns: int,
+    ) -> PuckConnectionRecord:
+        record = self._require_compute_fabric().observe_puck_health(snapshot, now_ns=now_ns)
+        self._record("OS_MAIN_PUCK_LINK_HEALTH", {
+            "binding_id": snapshot.binding_id,
+            "state": record.state.value,
+            "healthy_consecutive_samples": record.healthy_consecutive_samples,
+            "source_measurement_ref": snapshot.source_measurement_ref,
+            "plane_health": {
+                plane.value: {
+                    "forward_p95_ns": health.forward_latency_p95_ns,
+                    "reverse_p95_ns": health.reverse_latency_p95_ns,
+                    "bandwidth_bytes_per_s": health.bandwidth_bytes_per_s,
+                    "loss_ppm": health.loss_ppm,
+                    "event_time_uncertainty_ns": health.event_time_uncertainty_ns,
+                    "sample_count": health.sample_count,
+                } for plane, health in snapshot.planes.items()
+            },
+            "reason": record.reason,
+        }, now_ns=now_ns)
+        return record
+
+    def main_puck_connection(self, binding_id: str) -> PuckConnectionRecord:
+        return self._require_compute_fabric().puck_connection(binding_id)
+
+    def revoke_main_puck_binding(
+        self,
+        binding_id: str,
+        *,
+        now_ns: int,
+        reason: str,
+    ) -> PuckConnectionRecord:
+        record = self._require_compute_fabric().revoke_puck_binding(
+            binding_id, now_ns=now_ns, reason=reason,
+        )
+        self._record("OS_MAIN_PUCK_LINK_REVOKED", {
+            "binding_id": binding_id,
+            "state": record.state.value,
+            "reason": reason,
+        }, now_ns=now_ns)
+        return record
+
+    def register_compute_buffer(self, descriptor: ComputeBufferDescriptor, *, now_ns: int) -> None:
+        peer = self.peer_directory.get(descriptor.producer_node_id)
+        if peer is None or peer.lifecycle.value != "admitted":
+            raise PermissionError("buffer producer must be an admitted federation peer")
+        if not self.fabric.node_is_eligible(descriptor.producer_node_id, now_ns=now_ns):
+            raise PermissionError("buffer producer identity/heartbeat is not live")
+        self._require_compute_buffer_registry().register(descriptor)
+        self._record("OS_COMPUTE_BUFFER_REGISTERED", {
+            "buffer_id": descriptor.buffer_id,
+            "producer_node_id": descriptor.producer_node_id,
+            "schema_id": descriptor.schema_id,
+            "format_id": descriptor.format_id,
+            "shape": list(descriptor.shape),
+            "size_bytes": descriptor.size_bytes,
+            "data_class": descriptor.data_class.value,
+            "privacy_class": descriptor.privacy_class.value,
+            "memory_domain": descriptor.memory_domain.value,
+            "memory_pool_id": descriptor.memory_pool_id,
+            "secure": descriptor.secure,
+            "content_sha256": descriptor.content_sha256,
+            "valid_until_ns": descriptor.valid_until_ns,
+        }, now_ns=now_ns)
+
+    def revoke_compute_buffer(self, buffer_id: str, *, now_ns: int) -> None:
+        self._require_compute_buffer_registry().revoke(buffer_id)
+        self._record("OS_COMPUTE_BUFFER_REVOKED", {
+            "buffer_id": buffer_id,
+            "transfer_admission_revoked": True,
+        }, now_ns=now_ns)
+
+    def plan_compute_buffer_transfer(
+        self,
+        request: BufferAccessRequest,
+        *,
+        now_ns: int,
+    ):
+        coordinator = self._require_compute_fabric()
+        registry = self._require_compute_buffer_registry()
+        for node_id in (registry.get(request.buffer_id).producer_node_id,
+                        request.destination_node_id):
+            peer = self.peer_directory.get(node_id)
+            if peer is None or peer.lifecycle.value != "admitted":
+                raise PermissionError(f"buffer transfer endpoint is not admitted: {node_id}")
+        planner = BufferTransferPlanner(
+            fabric=self.fabric,
+            profiles=coordinator.endpoint_profiles(),
+            registry=registry,
+        )
+        plan = planner.plan(request, now_ns=now_ns)
+        self._record("OS_COMPUTE_BUFFER_TRANSFER_PLANNED", {
+            "request_id": plan.request_id,
+            "buffer_id": plan.buffer_id,
+            "source_node_id": plan.source_node_id,
+            "destination_node_id": plan.destination_node_id,
+            "mode": plan.mode.value,
+            "transfer_bytes": plan.transfer_bytes,
+            "destination_memory_pool_id": plan.destination_memory_pool_id,
+            "route_link_path": list(plan.route.link_path) if plan.route else [],
+            "route_p95_ns": plan.route.latency_p95_ns if plan.route else None,
+            "privacy_class": plan.privacy_class.value,
+            "reason": plan.reason,
+            "transfer_executed": False,
+        }, now_ns=now_ns)
+        return plan
+
+    def plan_compute_stage(self, stage: ComputeStageContract, *, now_ns: int):
+        decision = self._require_compute_fabric().plan_stage(stage, now_ns=now_ns)
+        self._record("OS_COMPUTE_STAGE_PLANNED", {
+            "stage_id": stage.stage_id,
+            "workload_id": stage.workload.workload_id,
+            "placement_status": decision.decision.placement.status.value,
+            "selected_node_id": decision.decision.placement.selected_node_id,
+            "selected_engine_id": decision.decision.selected_engine_id,
+            "selected_memory_pool_id": decision.decision.selected_memory_pool_id,
+            "model_sha256": stage.required_model_sha256,
+            "proposal_only": True,
+            "reason": decision.decision.reason,
+        }, now_ns=now_ns)
+        return decision
+
+    def reserve_compute_stage(
+        self,
+        stage_id: str,
+        *,
+        reservation_id: str,
+        now_ns: int,
+        lease_duration_ns: int,
+    ):
+        reservation = self._require_compute_fabric().reserve(
+            stage_id, reservation_id=reservation_id,
+            now_ns=now_ns, lease_duration_ns=lease_duration_ns,
+        )
+        self._record("OS_COMPUTE_RESOURCE_RESERVED", {
+            "reservation_id": reservation.reservation_id,
+            "stage_id": reservation.stage_id,
+            "workload_id": reservation.workload_id,
+            "node_id": reservation.node_id,
+            "engine_id": reservation.engine_id,
+            "memory_pool_id": reservation.memory_pool_id,
+            "memory_bytes": reservation.memory_bytes,
+            "model_sha256": reservation.model_sha256,
+            "configuration_epoch": reservation.configuration_epoch,
+            "lease_epoch": reservation.lease_epoch,
+            "expires_at_ns": reservation.expires_at_ns,
+            "execution_state": reservation.state.value,
+        }, now_ns=now_ns)
+        return reservation
+
+    def accept_compute_execution_receipt(
+        self,
+        receipt: ProviderExecutionReceipt,
+        *,
+        now_ns: int,
+    ):
+        state = self._require_compute_fabric().accept_provider_receipt(receipt, now_ns=now_ns)
+        self._record("OS_COMPUTE_PROVIDER_RECEIPT", {
+            "receipt_id": receipt.receipt_id,
+            "reservation_id": receipt.reservation_id,
+            "workload_id": receipt.workload_id,
+            "node_id": receipt.node_id,
+            "execution_id": receipt.execution_id,
+            "engine_id": receipt.engine_id,
+            "receipt_kind": receipt.kind.value,
+            "execution_state": state.value,
+            "output_buffer_refs": list(receipt.output_buffer_refs),
+            "result_sha256": receipt.result_sha256,
+            "provider_identity_ref": receipt.provider_identity_ref,
+            "verifier_ref": receipt.verifier_ref,
+        }, now_ns=now_ns)
+        return state
+
+    def request_compute_cancellation(self, reservation_id: str, *, now_ns: int):
+        reservation = self._require_compute_fabric().request_cancel(reservation_id)
+        self._record("OS_COMPUTE_CANCELLATION_REQUESTED", {
+            "reservation_id": reservation_id,
+            "node_id": reservation.node_id,
+            "execution_state": reservation.state.value,
+            "provider_receipt_required": True,
+        }, now_ns=now_ns)
+        return reservation
+
+    def bind_main_compute_puck(
+        self,
+        binding_id: str,
+        puck_node_id: str,
+        peripheral_node_id: str,
+        *,
+        plane_transports: Mapping[ConnectivityPlane, PuckTransport],
+        budget: PuckLinkBudget,
+        power_mode: PowerMode,
+        clock_sync: PuckClockSyncEvidence,
+        now_ns: int,
+    ):
+        for node_id in (puck_node_id, peripheral_node_id):
+            peer = self.peer_directory.get(node_id)
+            if peer is None or peer.lifecycle.value != "admitted":
+                raise PermissionError(f"puck/peripheral endpoint is not admitted: {node_id}")
+        if not self.fabric.node_is_eligible(puck_node_id, now_ns=now_ns) or not self.fabric.node_is_eligible(peripheral_node_id, now_ns=now_ns):
+            raise PermissionError("puck/peripheral endpoint heartbeat or identity is stale")
+        binding = self._require_compute_fabric().bind_puck_peripheral(
+            binding_id, puck_node_id, peripheral_node_id,
+            plane_transports=plane_transports, budget=budget, power_mode=power_mode,
+            clock_sync=clock_sync, now_ns=now_ns,
+        )
+        self._record("OS_MAIN_COMPUTE_PUCK_BOUND", {
+            "binding_id": binding.binding_id,
+            "puck_node_id": binding.puck_node_id,
+            "peripheral_node_id": binding.peripheral_node_id,
+            "peripheral_role": binding.peripheral_role.value,
+            "plane_transports": {plane.value: transport.value for plane, transport in binding.plane_transports.items()},
+            "power_mode": binding.power_mode.value,
+            "event_time_uncertainty_ns": binding.event_time_uncertainty_ns,
+            "configuration_epoch": binding.configuration_epoch,
+            "plane_routes": {
+                plane.value: {
+                    "forward": list(pair.first_to_second.link_path),
+                    "reverse": list(pair.second_to_first.link_path),
+                    "forward_p95_ns": pair.first_to_second.latency_p95_ns,
+                    "reverse_p95_ns": pair.second_to_first.latency_p95_ns,
+                } for plane, pair in binding.routes.items()
+            },
+        }, now_ns=now_ns)
+        return binding
+
+    # ---- Intent activation is a proposal gate, never an authority grant ----
+
+    def evaluate_interaction_activation(
+        self,
+        candidate: InteractionCandidate,
+        activations: Sequence[ActivationEvidence],
+        *,
+        now_ns: int,
+        target: TargetEvidence | None = None,
+    ) -> ActivationDecision:
+        decision = self.interaction_activation_gate.evaluate(
+            candidate, activations, now_ns=now_ns, target=target,
+        )
+        self._record("OS_INTERACTION_ACTIVATION_ASSESSED", {
+            "candidate_id": candidate.candidate_id,
+            "intent_id": candidate.intent_id,
+            "status": decision.status.value,
+            "accepted_activation_ids": list(decision.accepted_activation_ids),
+            "requires_cfr_confirmation": decision.requires_cfr_confirmation,
+            "authority_granted": False,
+            "reason": decision.reason,
+        }, now_ns=now_ns)
+        return decision
 
     def receive_input(self, event: InputEvent, *, now_ns: int):
         if not isinstance(event, InputEvent):

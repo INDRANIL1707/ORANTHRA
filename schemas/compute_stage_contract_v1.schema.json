@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:compute-stage-contract:v1",
+  "title": "ORANTHRA Compute Stage Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "stage_id",
+    "workload",
+    "required_engine",
+    "precision",
+    "runtime_id",
+    "require_warm_model",
+    "require_secure_memory",
+    "stateful",
+    "input_buffer_refs",
+    "output_schema_id"
+  ],
+  "properties": {
+    "stage_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "workload": {
+      "$ref": "urn:oranthra:schema:compute-workload-contract:v1"
+    },
+    "required_engine": {
+      "enum": [
+        "cpu",
+        "gpu",
+        "npu",
+        "dsp",
+        "isp",
+        "fpga",
+        "optical_engine"
+      ]
+    },
+    "precision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "required_model_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "required_model_version": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "required_model_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "require_warm_model": {
+      "type": "boolean"
+    },
+    "require_secure_memory": {
+      "type": "boolean"
+    },
+    "required_memory_domain": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "system_unified",
+        "host_dram",
+        "device_local",
+        "pinned_shared",
+        "secure",
+        "optical_buffer",
+        null
+      ]
+    },
+    "stateful": {
+      "type": "boolean"
+    },
+    "state_schema_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "state_checkpoint_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "input_buffer_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "output_schema_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "require_warm_model": {
+            "const": true
+          }
+        },
+        "required": [
+          "require_warm_model"
+        ]
+      },
+      "then": {
+        "required": [
+          "required_model_id",
+          "required_model_version",
+          "required_model_sha256"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stateful": {
+            "const": true
+          }
+        },
+        "required": [
+          "stateful"
+        ]
+      },
+      "then": {
+        "required": [
+          "state_schema_id"
+        ]
+      }
+    }
+  ]
+}
