@@ -125,6 +125,7 @@ class InteractionPipelineTick:
     iipe_result: IIPEAdvanceResult
     hypotheses: tuple[IntentHypothesis, ...]
     admissions: tuple[HypothesisAdmission, ...]
+    projection_retries: tuple[NIRAIngressResult, ...] = ()
 
 
 class ORANTHRAInteractionPipeline:
@@ -434,10 +435,12 @@ class ORANTHRAInteractionPipeline:
                 if key[0] == session_id
                 and value[1].event_time_ns + value[1].timestamp_uncertainty_ns <= watermark_ns
             ]
+        projection_retries: list[NIRAIngressResult] = []
         for window_id, _modality, _assessment in due_pending:
             retry = self.retry_projection(
                 session_id, window_id, now_ns=watermark_ns
             )
+            projection_retries.append(retry)
             if retry.projection_pending:
                 raise RuntimeError(
                     f"cannot commit watermark {watermark_ns}: NIRA window {window_id} "
@@ -476,7 +479,12 @@ class ORANTHRAInteractionPipeline:
                 )
                 for hypothesis in hypotheses
             )
-        return InteractionPipelineTick(result, hypotheses, admissions)
+        return InteractionPipelineTick(
+            result,
+            hypotheses,
+            admissions,
+            tuple(projection_retries),
+        )
 
     def reset_session(
         self,
