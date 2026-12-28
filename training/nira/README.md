@@ -90,3 +90,14 @@ Example construction in an application adapter:
 The acquisition adapter remains responsible for validating the analog front end, sample counters, physical units, channel montage, anti-aliasing, clock mapping and signal preprocessing before it constructs a window. This service validates the declared software contract; it does not certify sensor hardware or clinical safety.
 
 Focused tests are in \`tests/test_nira_runtime.py\`. They are source-level regression definitions until the repository runner executes them.
+
+
+## NIRA runtime-to-IIPE integration
+
+The compute-puck resident service is implemented in \`src/oranthra/nira/runtime.py\` and exported from \`oranthra.nira\`. The training workbench's \`runtime.py\` is an import path, not a second implementation.
+
+Each accepted NIRA window yields an uncalibrated task assessment plus its embedding, quality vector, candidate/window/stream identity, source clock domain/epoch, clock mapping, calibration, preprocessing and provenance references. The event-time uncertainty interval must be closed before inference; session and stream order is enforced.
+
+The canonical NIRA-to-IIPE bridge is \`src/oranthra/iipe/nira_adapter.py\`. It requires a separately versioned projected feature vector and feature mask of the IIPE model's exact input dimension. It emits only \`neural_evidence\`; it cannot emit command, target or activation roles. The feature projector and its output dimension remain explicit research decisions and must be evaluated rather than hidden behind padding/truncation.
+
+Runtime tests are defined in \`tests/test_nira_runtime.py\` and \`tests/test_nira_iipe_adapter.py\`. Passing status is not claimed until a functioning CI runner executes them.
