@@ -5,7 +5,9 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from oranthra.hypothesis_runtime import (
+    HypothesisAdmission,
     HypothesisAdmissionStatus,
+    IntentHypothesis,
     IntentHypothesisStore,
 )
 from oranthra.iipe.hypothesis import (
@@ -20,6 +22,16 @@ from oranthra.iipe.pipeline import (
 from oranthra.iipe.streaming import IIPEInputEvent, IIPEStreamingService
 from oranthra.nira.model import NIRAConfig, NIRAWindowModel
 from oranthra.nira.runtime import NIRAInferenceService, NIRAResultStatus, NIRAWindowInput
+
+
+class StoreSink:
+    def __init__(self):
+        self.store = IntentHypothesisStore()
+
+    def submit_intent_hypothesis(
+        self, hypothesis: IntentHypothesis, *, now_ns: int
+    ) -> HypothesisAdmission:
+        return self.store.submit(hypothesis, now_ns=now_ns)
 
 
 def make_pipeline(*, sink=None, projector_dim=8, projector=None, iipe_queue_size=2048):
@@ -131,7 +143,7 @@ def nira_window(window_id="window-1", *, sequence=0, event_time_ns=100):
 
 
 def test_pipeline_routes_nira_to_iipe_and_os_proposal_inbox():
-    sink = IntentHypothesisStore()
+    sink = StoreSink()
     pipeline = make_pipeline(sink=sink)
     ingested = pipeline.process_nira_window(nira_window(), now_ns=102)
     assert ingested.nira_result.status is NIRAResultStatus.SHADOW_ASSESSMENT
@@ -145,7 +157,7 @@ def test_pipeline_routes_nira_to_iipe_and_os_proposal_inbox():
     assert len(tick.admissions) == 1
     assert tick.hypotheses[0].candidate_id == "candidate-1"
     assert tick.admissions[0].status is HypothesisAdmissionStatus.ACCEPTED
-    assert sink.active_for_candidate("candidate-1", now_ns=103)
+    assert sink.store.active_for_candidate("candidate-1", now_ns=103)
 
 
 def test_pipeline_rejects_projector_dimension_mismatch_before_session_creation():
