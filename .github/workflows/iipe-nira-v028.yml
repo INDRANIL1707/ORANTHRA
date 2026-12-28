@@ -40,6 +40,7 @@ jobs:
             tests/test_iipe_training_data.py \
             tests/test_iipe_source_ablation.py \
             tests/test_iipe_metrics.py \
+            tests/test_iipe_paired_comparison.py \
             tests/test_iipe_stream_model.py \
             tests/test_iipe_streaming.py \
             tests/test_iipe_hypothesis.py \
