@@ -5,131 +5,759 @@
   "description": "Append-only event describing a semantic presentation proposal and its measured or reported realization. It carries no low-level optical source controls.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version","event_id","episode_id","trace_id","plan_id","event_kind","producer","producer_sequence","event_time","ingest_time","causal_parent_ids","effect_state","evidence_class","privacy_class"],
+  "required": [
+    "schema_version",
+    "event_id",
+    "episode_id",
+    "trace_id",
+    "plan_id",
+    "event_kind",
+    "producer",
+    "producer_sequence",
+    "event_time",
+    "ingest_time",
+    "causal_parent_ids",
+    "effect_state",
+    "evidence_class",
+    "privacy_class"
+  ],
   "properties": {
-    "schema_version": {"const":"oranthra.presentation.event.v1"},
-    "event_id": {"type":"string","minLength":1},
-    "episode_id": {"type":"string","minLength":1},
-    "trace_id": {"type":"string","minLength":1},
-    "plan_id": {"type":"string","minLength":1},
-    "event_kind": {"enum":["PRESENTATION_PROPOSED","PRESENTATION_ADMITTED","PRESENTATION_REJECTED","COMPOSITOR_COMMITTED","SCANOUT_RECEIPT","OPTICAL_MEASUREMENT","SUBSEQUENT_RESPONSE","OUTCOME_ASSESSMENT"]},
+    "schema_version": {
+      "const": "oranthra.presentation.event.v1"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_kind": {
+      "enum": [
+        "PRESENTATION_PROPOSED",
+        "PRESENTATION_ADMITTED",
+        "PRESENTATION_REJECTED",
+        "COMPOSITOR_COMMITTED",
+        "SCANOUT_RECEIPT",
+        "OPTICAL_MEASUREMENT",
+        "SUBSEQUENT_RESPONSE",
+        "OUTCOME_ASSESSMENT",
+        "NONVISUAL_OUTPUT_RECEIPT"
+      ]
+    },
     "producer": {
-      "type":"object","additionalProperties":false,"required":["producer_id","component"],
-      "properties":{
-        "producer_id":{"type":"string","minLength":1},
-        "component":{"enum":["IIPE","INTERACTION_COMPILER","ODE_ADMISSION","COMPOSITOR","DISPLAY_CONTROLLER","OPTICAL_METROLOGY","OIS","TASK_OUTCOME_ASSESSOR"]},
-        "software_revision":{"type":"string","minLength":1},
-        "device_id":{"type":"string","minLength":1}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "producer_id",
+        "component"
+      ],
+      "properties": {
+        "producer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "component": {
+          "enum": [
+            "IIPE",
+            "INTERACTION_COMPILER",
+            "ODE_ADMISSION",
+            "COMPOSITOR",
+            "DISPLAY_CONTROLLER",
+            "OPTICAL_METROLOGY",
+            "OIS",
+            "TASK_OUTCOME_ASSESSOR",
+            "INTERACTION_OUTPUT_PROVIDER"
+          ]
+        },
+        "software_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device_id": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
-    "producer_sequence":{"type":"integer","minimum":0},
-    "event_time":{
-      "type":"object","additionalProperties":false,
-      "required":["time_ns","clock_id","clock_epoch","uncertainty_ns","semantics"],
-      "properties":{
-        "time_ns":{"type":"integer","minimum":0},
-        "clock_id":{"type":"string","minLength":1},
-        "clock_epoch":{"type":"string","minLength":1},
-        "uncertainty_ns":{"type":"integer","minimum":0},
-        "semantics":{"enum":["DECISION_TIME","COMMIT_TIME","SCANOUT_TIME","MEASUREMENT_TIME","CAPTURE_TIME","ASSESSMENT_TIME"]},
-        "clock_mapping_ref":{"type":["string","null"]}
+    "producer_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time_ns",
+        "clock_id",
+        "clock_epoch",
+        "uncertainty_ns",
+        "semantics"
+      ],
+      "properties": {
+        "time_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clock_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clock_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uncertainty_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "semantics": {
+          "enum": [
+            "DECISION_TIME",
+            "COMMIT_TIME",
+            "SCANOUT_TIME",
+            "MEASUREMENT_TIME",
+            "CAPTURE_TIME",
+            "ASSESSMENT_TIME",
+            "OUTPUT_TIME"
+          ]
+        },
+        "clock_mapping_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
-    "ingest_time":{
-      "type":"object","additionalProperties":false,
-      "required":["time_ns","clock_id","clock_epoch","uncertainty_ns"],
-      "properties":{
-        "time_ns":{"type":"integer","minimum":0},
-        "clock_id":{"type":"string","minLength":1},
-        "clock_epoch":{"type":"string","minLength":1},
-        "uncertainty_ns":{"type":"integer","minimum":0}
+    "ingest_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time_ns",
+        "clock_id",
+        "clock_epoch",
+        "uncertainty_ns"
+      ],
+      "properties": {
+        "time_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clock_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clock_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uncertainty_ns": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
-    "causal_parent_ids":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
-    "effect_state":{"enum":["PROPOSED","ADMITTED","DENIED","DEFERRED","COMMITTED","SCANNED_OUT","MEASURED","RESPONSE_OBSERVED","OUTCOME_ASSESSED","UNKNOWN"]},
-    "semantic_action":{
-      "type":"object","additionalProperties":false,
-      "properties":{
-        "modality":{"enum":["VISUAL","AUDIO","HAPTIC","CONVENTIONAL","NONE"]},
-        "content_ref":{"type":"string","minLength":1},
-        "anchor_mode":{"enum":["WORLD_LOCKED","HEAD_LOCKED","EYE_RELATIVE","SCREEN_FIXED","NOT_APPLICABLE"]},
-        "target_frame_id":{"type":"string","minLength":1},
-        "region":{"enum":["FOVEAL","PERIPHERAL","FULL_FIELD","SYSTEM_OVERLAY","NOT_APPLICABLE"]},
-        "detail_class":{"enum":["LOW","NORMAL","HIGH","NOT_APPLICABLE"]},
-        "focus_class":{"enum":["FIXED_FOCUS","MULTI_PLANE","VARIFOCAL","HOLOGRAPHIC","NOT_APPLICABLE"]},
-        "priority":{"type":"integer","minimum":0,"maximum":10},
-        "expires_at_ns":{"type":"integer","minimum":1},
-        "explicit_fallback_refs":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}}
+    "causal_parent_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
-    "admission":{
-      "type":"object","additionalProperties":false,
-      "properties":{
-        "decision":{"enum":["ADMITTED","REJECTED","DEFERRED","FALLBACK"]},
-        "reason_codes":{"type":"array","items":{"type":"string","minLength":1}},
-        "fallback_action_ref":{"type":["string","null"]},
-        "optical_state_report_ref":{"type":["string","null"]}
+    "effect_state": {
+      "enum": [
+        "PROPOSED",
+        "ADMITTED",
+        "DENIED",
+        "DEFERRED",
+        "COMMITTED",
+        "SCANNED_OUT",
+        "MEASURED",
+        "RESPONSE_OBSERVED",
+        "OUTCOME_ASSESSED",
+        "UNKNOWN",
+        "OUTPUT_REPORTED"
+      ]
+    },
+    "semantic_action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modality": {
+          "enum": [
+            "VISUAL",
+            "AUDIO",
+            "HAPTIC",
+            "CONVENTIONAL",
+            "NONE"
+          ]
+        },
+        "content_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "anchor_mode": {
+          "enum": [
+            "WORLD_LOCKED",
+            "HEAD_LOCKED",
+            "EYE_RELATIVE",
+            "SCREEN_FIXED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "target_frame_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "region": {
+          "enum": [
+            "FOVEAL",
+            "PERIPHERAL",
+            "FULL_FIELD",
+            "SYSTEM_OVERLAY",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "detail_class": {
+          "enum": [
+            "LOW",
+            "NORMAL",
+            "HIGH",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "focus_class": {
+          "enum": [
+            "FIXED_FOCUS",
+            "MULTI_PLANE",
+            "VARIFOCAL",
+            "HOLOGRAPHIC",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "expires_at_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "explicit_fallback_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     },
-    "physical_effect":{
-      "type":"object","additionalProperties":false,
-      "properties":{
-        "compositor_frame_id":{"type":"string","minLength":1},
-        "scanout_sequence":{"type":"integer","minimum":0},
-        "provider_receipt_ref":{"type":"string","minLength":1},
-        "output_status":{"enum":["REPORTED","NOT_PRESENTED","PARTIAL","UNKNOWN"]},
-        "measurement_refs":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}}
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "ADMITTED",
+            "REJECTED",
+            "DEFERRED",
+            "FALLBACK"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "fallback_action_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "optical_state_report_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
-    "optical_configuration_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
-    "calibration_refs":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
-    "response_refs":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
-    "task_outcome":{
-      "type":"object","additionalProperties":false,
-      "properties":{
-        "status":{"enum":["SUCCESS","PARTIAL","FAILED","UNKNOWN"]},
-        "criterion_ref":{"type":"string","minLength":1},
-        "evidence_refs":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
-        "assessor_revision":{"type":"string","minLength":1}
+    "physical_effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "compositor_frame_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scanout_sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "provider_receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output_status": {
+          "enum": [
+            "REPORTED",
+            "NOT_PRESENTED",
+            "PARTIAL",
+            "UNKNOWN"
+          ]
+        },
+        "measurement_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "modality": {
+          "enum": [
+            "VISUAL",
+            "AUDIO",
+            "HAPTIC",
+            "CONVENTIONAL"
+          ]
+        }
       }
     },
-    "evidence_class":{"enum":["SYSTEM_RECORDED","SIMULATED","MEASURED_BENCH","MEASURED_USER","DERIVED","INDEPENDENTLY_REPRODUCED"]},
-    "raw_artifact_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
-    "privacy_class":{"enum":["PUBLIC","PERSONAL","SENSITIVE","BIOMETRIC","SAFETY_CRITICAL"]}
+    "optical_configuration_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "calibration_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "response_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "task_outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "SUCCESS",
+            "PARTIAL",
+            "FAILED",
+            "UNKNOWN"
+          ]
+        },
+        "criterion_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "assessor_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "evidence_class": {
+      "enum": [
+        "SYSTEM_RECORDED",
+        "SIMULATED",
+        "MEASURED_BENCH",
+        "MEASURED_USER",
+        "DERIVED",
+        "INDEPENDENTLY_REPRODUCED"
+      ]
+    },
+    "raw_artifact_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "privacy_class": {
+      "enum": [
+        "PUBLIC",
+        "PERSONAL",
+        "SENSITIVE",
+        "BIOMETRIC",
+        "SAFETY_CRITICAL"
+      ]
+    }
   },
-  "allOf":[
+  "allOf": [
     {
-      "if":{"properties":{"event_kind":{"const":"PRESENTATION_PROPOSED"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"const":"PROPOSED"},"event_time":{"properties":{"semantics":{"const":"DECISION_TIME"}}}},"required":["semantic_action"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "PRESENTATION_PROPOSED"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "const": "PROPOSED"
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "DECISION_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "semantic_action"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"PRESENTATION_ADMITTED"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"const":"ADMITTED"},"event_time":{"properties":{"semantics":{"const":"DECISION_TIME"}}}},"required":["admission","optical_configuration_sha256","calibration_refs"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "PRESENTATION_ADMITTED"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "const": "ADMITTED"
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "DECISION_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "admission",
+          "optical_configuration_sha256",
+          "calibration_refs"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"PRESENTATION_REJECTED"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"enum":["DENIED","DEFERRED"]},"event_time":{"properties":{"semantics":{"const":"DECISION_TIME"}}}},"required":["admission"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "PRESENTATION_REJECTED"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "enum": [
+              "DENIED",
+              "DEFERRED"
+            ]
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "DECISION_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "admission"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"COMPOSITOR_COMMITTED"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"const":"COMMITTED"},"event_time":{"properties":{"semantics":{"const":"COMMIT_TIME"}}}},"required":["physical_effect","optical_configuration_sha256","calibration_refs"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "COMPOSITOR_COMMITTED"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "const": "COMMITTED"
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "COMMIT_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "physical_effect",
+          "optical_configuration_sha256",
+          "calibration_refs"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"SCANOUT_RECEIPT"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"enum":["SCANNED_OUT","UNKNOWN"]},"event_time":{"properties":{"semantics":{"const":"SCANOUT_TIME"}}}},"required":["physical_effect"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "SCANOUT_RECEIPT"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "enum": [
+              "SCANNED_OUT",
+              "UNKNOWN"
+            ]
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "SCANOUT_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "physical_effect"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"OPTICAL_MEASUREMENT"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"enum":["MEASURED","UNKNOWN"]},"event_time":{"properties":{"semantics":{"const":"MEASUREMENT_TIME"}}},"evidence_class":{"enum":["MEASURED_BENCH","MEASURED_USER","INDEPENDENTLY_REPRODUCED"]}},"required":["physical_effect","raw_artifact_sha256","optical_configuration_sha256","calibration_refs"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "OPTICAL_MEASUREMENT"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "enum": [
+              "MEASURED",
+              "UNKNOWN"
+            ]
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "MEASUREMENT_TIME"
+              }
+            }
+          },
+          "evidence_class": {
+            "enum": [
+              "MEASURED_BENCH",
+              "MEASURED_USER",
+              "INDEPENDENTLY_REPRODUCED"
+            ]
+          }
+        },
+        "required": [
+          "physical_effect",
+          "raw_artifact_sha256",
+          "optical_configuration_sha256",
+          "calibration_refs"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"SUBSEQUENT_RESPONSE"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"enum":["RESPONSE_OBSERVED","UNKNOWN"]},"event_time":{"properties":{"semantics":{"const":"CAPTURE_TIME"}}}},"required":["response_refs"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "SUBSEQUENT_RESPONSE"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "enum": [
+              "RESPONSE_OBSERVED",
+              "UNKNOWN"
+            ]
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "CAPTURE_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "response_refs"
+        ]
+      }
     },
     {
-      "if":{"properties":{"event_kind":{"const":"OUTCOME_ASSESSMENT"}},"required":["event_kind"]},
-      "then":{"properties":{"effect_state":{"const":"OUTCOME_ASSESSED"},"event_time":{"properties":{"semantics":{"const":"ASSESSMENT_TIME"}}}},"required":["task_outcome"]}
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "OUTCOME_ASSESSMENT"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "const": "OUTCOME_ASSESSED"
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "ASSESSMENT_TIME"
+              }
+            }
+          }
+        },
+        "required": [
+          "task_outcome"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_kind": {
+            "const": "NONVISUAL_OUTPUT_RECEIPT"
+          }
+        },
+        "required": [
+          "event_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect_state": {
+            "enum": [
+              "OUTPUT_REPORTED",
+              "UNKNOWN"
+            ]
+          },
+          "event_time": {
+            "properties": {
+              "semantics": {
+                "const": "OUTPUT_TIME"
+              }
+            }
+          },
+          "producer": {
+            "properties": {
+              "component": {
+                "const": "INTERACTION_OUTPUT_PROVIDER"
+              }
+            }
+          },
+          "physical_effect": {
+            "required": [
+              "modality",
+              "provider_receipt_ref",
+              "output_status"
+            ],
+            "properties": {
+              "modality": {
+                "enum": [
+                  "AUDIO",
+                  "HAPTIC",
+                  "CONVENTIONAL"
+                ]
+              },
+              "output_status": {
+                "enum": [
+                  "REPORTED",
+                  "PARTIAL",
+                  "UNKNOWN"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "physical_effect"
+        ]
+      }
     }
   ],
-  "not":{"anyOf":[{"required":["source_enable"]},{"required":["laser_current_ma"]},{"required":["driver_register_writes"]},{"required":["scanout_control_registers"]}]}
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "source_enable"
+        ]
+      },
+      {
+        "required": [
+          "laser_current_ma"
+        ]
+      },
+      {
+        "required": [
+          "driver_register_writes"
+        ]
+      },
+      {
+        "required": [
+          "scanout_control_registers"
+        ]
+      }
+    ]
+  }
 }
