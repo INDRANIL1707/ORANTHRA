@@ -95,7 +95,7 @@ class IIPEStreamModel(nn.Module):
             nn.Tanh(),
         )
         self.fusion = nn.Sequential(
-            nn.Linear(width * 5, width),
+            nn.Linear(width * 6, width),
             nn.LayerNorm(width),
             nn.GELU(),
             nn.Dropout(config.dropout),
