@@ -24,7 +24,8 @@ from training.iipe.split_audit import audit_sequence_records, read_tsv
 
 
 ARRAY_KEYS = (
-    "sequence_id", "participant_id", "session_id", "task_id", "stimulus_id", "candidate_ids",
+    "sequence_id", "participant_id", "session_id", "task_id", "candidate_id",
+    "stimulus_id", "candidate_ids",
     "features", "feature_mask", "source_ids", "event_type_ids", "role_ids",
     "quality", "time_features", "valid_mask",
     "intent_labels", "target_labels", "state_labels", "abstain_labels",
@@ -70,11 +71,17 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     sequence_count = len(data["sequence_id"])
     if sequence_count < 3:
         raise ValueError("at least three sequences are required")
-    for key in ("participant_id", "session_id", "task_id", "stimulus_id"):
+    for key in ("participant_id", "session_id", "task_id", "candidate_id", "stimulus_id"):
         if data[key].shape != (sequence_count,):
             raise ValueError(f"{key} must have shape [N]")
     if data["candidate_ids"].shape != data["valid_mask"].shape:
         raise ValueError("candidate_ids must have shape [N,T]")
+    if np.any(data["candidate_ids"][data["valid_mask"]] != np.repeat(
+        data["candidate_id"][:, None], data["valid_mask"].shape[1], axis=1
+    )[data["valid_mask"]]):
+        raise ValueError("one IIPE sequence cannot contain multiple candidate IDs")
+    if np.any(data["candidate_ids"][~data["valid_mask"]] != ""):
+        raise ValueError("candidate IDs must be empty for padded or invalid event slots")
     features = data["features"]
     if features.ndim != 3 or features.shape[0] != sequence_count:
         raise ValueError("features must have shape [N,T,F]")
@@ -124,8 +131,9 @@ def validate_split_manifest(
     stimulus_disjoint: bool,
 ) -> dict[str, object]:
     records = read_tsv(manifest_path)
-    if not records or "stimulus_id" not in records[0]:
-        raise ValueError("split TSV must include a stimulus_id column; use an empty value when not applicable")
+    required_manifest_fields = {"candidate_id", "stimulus_id"}
+    if not records or not required_manifest_fields.issubset(records[0]):
+        raise ValueError("split TSV must include candidate_id and stimulus_id columns")
     report = audit_sequence_records(
         records,
         mode=mode,
@@ -136,6 +144,7 @@ def validate_split_manifest(
             "participant_id": str(data["participant_id"][i]),
             "session_id": str(data["session_id"][i]),
             "task_id": str(data["task_id"][i]),
+            "candidate_id": str(data["candidate_id"][i]),
             "stimulus_id": str(data["stimulus_id"][i]),
         }
         for i in range(len(data["sequence_id"]))
@@ -147,7 +156,7 @@ def validate_split_manifest(
         if sequence_id not in metadata:
             raise ValueError(f"split manifest contains unknown sequence: {sequence_id}")
         expected = metadata[sequence_id]
-        for field in ("participant_id", "session_id", "task_id", "stimulus_id"):
+        for field in ("participant_id", "session_id", "task_id", "candidate_id", "stimulus_id"):
             actual = str(record.get(field, ""))
             if actual != expected[field]:
                 raise ValueError(f"split manifest {field} mismatch for {sequence_id}")
