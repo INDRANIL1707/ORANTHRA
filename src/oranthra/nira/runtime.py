@@ -7,11 +7,11 @@ IntentEvidence with COMMAND/ACTIVATION roles or an OS command request.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from enum import Enum
 import math
 import threading
-from typing import Sequence
 
 try:
     import torch
@@ -105,6 +105,8 @@ class NIRAWindowInput:
             raise ValueError("signal must be a Torch tensor shaped [C,T] or [1,C,T]")
         if self.signal.ndim == 3 and self.signal.shape[0] != 1:
             raise ValueError("one input window must contain exactly one batch item")
+        if self.signal.dtype == torch.bool or self.signal.is_complex():
+            raise ValueError("signal must use a real numeric tensor dtype")
         expected_channels = self.signal.shape[-2]
         expected_samples = self.signal.shape[-1]
         if expected_channels != len(self.channel_names):
@@ -161,7 +163,7 @@ class NIRAInferenceSession:
     started_at_ns: int
     last_event_time_ns: int = -1
     last_sequence_by_stream: dict[tuple[str, str], int] = field(default_factory=dict)
-    recent_window_ids: set[str] = field(default_factory=set)
+    recent_window_ids: OrderedDict[str, None] = field(default_factory=OrderedDict)
     assessment_sequence: int = 0
     lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
 
@@ -297,7 +299,22 @@ class NIRAInferenceService:
             if window.expires_at_ns <= now_ns:
                 self.expired_count += 1
                 return NIRAProcessResult(NIRAResultStatus.REJECTED, "window_expired")
-            if now_ns - window.event_time_ns > self.max_window_age_ns:
+            interval_start_ns = max(
+                0, window.event_time_ns - window.timestamp_uncertainty_ns
+            )
+            interval_end_ns = (
+                window.event_time_ns + window.timestamp_uncertainty_ns
+            )
+            if interval_end_ns > now_ns:
+                return NIRAProcessResult(
+                    NIRAResultStatus.REJECTED, "event_time_interval_not_final"
+                )
+            if interval_start_ns < session.started_at_ns:
+                self.stale_count += 1
+                return NIRAProcessResult(
+                    NIRAResultStatus.REJECTED, "window_predates_session"
+                )
+            if now_ns - interval_start_ns > self.max_window_age_ns:
                 self.stale_count += 1
                 return NIRAProcessResult(NIRAResultStatus.REJECTED, "window_exceeds_maximum_age")
             if window.event_time_ns < session.last_event_time_ns:
@@ -315,7 +332,13 @@ class NIRAInferenceService:
             signal = window.signal
             if signal.ndim == 2:
                 signal = signal.unsqueeze(0)
+            if not torch.isfinite(signal).all():
+                self.invalid_window_count += 1
+                return NIRAProcessResult(NIRAResultStatus.REJECTED, "non_finite_signal")
             signal = signal.to(device=self.device, dtype=torch.float32)
+            if not torch.isfinite(signal).all():
+                self.invalid_window_count += 1
+                return NIRAProcessResult(NIRAResultStatus.REJECTED, "signal_not_representable_as_float32")
             channel_mask = torch.tensor(
                 [window.channel_mask], dtype=torch.bool, device=self.device
             )
@@ -325,10 +348,6 @@ class NIRAInferenceService:
             quality = torch.tensor(
                 [window.quality], dtype=torch.float32, device=self.device
             )
-            if not torch.isfinite(signal).all():
-                self.invalid_window_count += 1
-                return NIRAProcessResult(NIRAResultStatus.REJECTED, "non_finite_signal")
-
             with torch.inference_mode():
                 output = self.model(
                     signal=signal,
@@ -374,9 +393,10 @@ class NIRAInferenceService:
             )
             session.last_event_time_ns = window.event_time_ns
             session.last_sequence_by_stream[stream_key] = window.sequence
-            session.recent_window_ids.add(window.window_id)
+            session.recent_window_ids[window.window_id] = None
+            session.recent_window_ids.move_to_end(window.window_id)
             if len(session.recent_window_ids) > self.max_recent_window_ids:
-                session.recent_window_ids.pop()
+                session.recent_window_ids.popitem(last=False)
             self.accepted_count += 1
             return NIRAProcessResult(
                 NIRAResultStatus.SHADOW_ASSESSMENT,
