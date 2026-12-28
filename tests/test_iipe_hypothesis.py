@@ -117,3 +117,24 @@ def test_no_intent_and_no_target_labels_cannot_be_bound():
             {"NO_INTENT": IIPEIntentBinding("NO_INTENT", "none", "none")},
             target_refs={},
         )
+
+
+def test_adapter_rejects_non_shadow_or_future_assessments():
+    item = assessment()
+    non_shadow = IIPEEventAssessment(
+        **{
+            **item.__dict__,
+            "decision_status": "committed",
+        }
+    )
+    with pytest.raises(ValueError, match="shadow-only"):
+        adapter().adapt(non_shadow, run_id="run-42", now_ns=120)
+
+    future = IIPEEventAssessment(
+        **{
+            **item.__dict__,
+            "created_at_ns": 121,
+        }
+    )
+    with pytest.raises(ValueError, match="future"):
+        adapter().adapt(future, run_id="run-42", now_ns=120)
