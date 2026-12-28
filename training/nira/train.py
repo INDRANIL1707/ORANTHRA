@@ -395,8 +395,15 @@ def run(args) -> dict[str, object]:
     report_path = args.output_dir / "metrics_report.json"
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
 
-    model_source = Path(__file__).with_name("model.py")
-    code_hash = hashlib.sha256(Path(__file__).read_bytes() + model_source.read_bytes()).hexdigest()
+    model_source = Path(__file__).resolve().parents[2] / "src" / "oranthra" / "nira" / "model.py"
+    model_import_shim = Path(__file__).with_name("model.py")
+    bids_audit_source = Path(__file__).with_name("bids_audit.py")
+    code_hash = hashlib.sha256(
+        Path(__file__).read_bytes()
+        + model_source.read_bytes()
+        + model_import_shim.read_bytes()
+        + bids_audit_source.read_bytes()
+    ).hexdigest()
     config_hash = hashlib.sha256(args.config.read_bytes()).hexdigest()
     dataset_manifest_hash = sha256_file(args.dataset_manifest)
     split_hash = sha256_file(args.splits)
