@@ -25,7 +25,7 @@ from training.iipe.split_audit import audit_sequence_records, read_tsv
 
 ARRAY_KEYS = (
     "sequence_id", "participant_id", "session_id", "task_id", "candidate_id",
-    "stimulus_id", "candidate_ids",
+    "stimulus_id", "candidate_ids", "event_ids",
     "features", "feature_mask", "source_ids", "event_type_ids", "role_ids",
     "quality", "time_features", "valid_mask",
     "intent_labels", "target_labels", "state_labels", "abstain_labels",
@@ -76,12 +76,16 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
             raise ValueError(f"{key} must have shape [N]")
     if data["candidate_ids"].shape != data["valid_mask"].shape:
         raise ValueError("candidate_ids must have shape [N,T]")
-    if np.any(data["candidate_ids"][data["valid_mask"]] != np.repeat(
+    if data["event_ids"].shape != data["valid_mask"].shape:
+        raise ValueError("event_ids must have shape [N,T]")
+    candidate_grid = np.repeat(
         data["candidate_id"][:, None], data["valid_mask"].shape[1], axis=1
-    )[data["valid_mask"]]):
+    )
+    event_present = data["event_ids"] != ""
+    if np.any(data["candidate_ids"][event_present] != candidate_grid[event_present]):
         raise ValueError("one IIPE sequence cannot contain multiple candidate IDs")
-    if np.any(data["candidate_ids"][~data["valid_mask"]] != ""):
-        raise ValueError("candidate IDs must be empty for padded or invalid event slots")
+    if np.any(data["candidate_ids"][~event_present] != ""):
+        raise ValueError("padded event slots must have empty candidate IDs")
     features = data["features"]
     if features.ndim != 3 or features.shape[0] != sequence_count:
         raise ValueError("features must have shape [N,T,F]")
