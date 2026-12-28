@@ -425,6 +425,18 @@ class NIRAInferenceService:
                 assessment,
             )
 
+    def close_session(self, session_id: str) -> None:
+        """Remove a resident NIRA session and its replay window IDs."""
+        with self._lock:
+            session = self._sessions.get(session_id)
+        if session is None:
+            raise KeyError(f"unknown NIRA session: {session_id}")
+        with session.lock:
+            with self._lock:
+                if self._sessions.get(session_id) is not session:
+                    raise RuntimeError("NIRA session changed during close")
+                del self._sessions[session_id]
+
     def reset_session(
         self,
         session_id: str,
