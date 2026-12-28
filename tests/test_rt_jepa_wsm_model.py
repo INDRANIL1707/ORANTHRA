@@ -151,7 +151,7 @@ def test_candidate_and_executed_action_dimensions_can_differ():
     cfg = RTJEPAWSMConfig(
         modality_dims={"vision":4,"gaze":2,"imu":2,"gesture":2,"optical":2},
         action_dim=2,
-        executed_action_dim=61,
+        executed_action_dim=62,
         candidate_action_dim=32,
         quality_dim=4,
         time_feature_dim=2,
@@ -164,7 +164,7 @@ def test_candidate_and_executed_action_dimensions_can_differ():
         ema_tau=0.2,
     )
     model = RTJEPAWSM(cfg)
-    past_effects = torch.zeros(3, 6, 61)
+    past_effects = torch.zeros(3, 6, 62)
     candidate_requests = torch.zeros(3, 2, 32)
     forecasts = model.predict(
         batch.modalities,
@@ -175,7 +175,7 @@ def test_candidate_and_executed_action_dimensions_can_differ():
         candidate_requests,
     )
     assert len(forecasts) == 2
-    assert model.model_contract["executed_action_dim"] == 61
+    assert model.model_contract["executed_action_dim"] == 62
     assert model.model_contract["candidate_action_dim"] == 32
     candidate_probe = sum(f.predicted_latent.square().mean() for f in forecasts)
     candidate_probe.backward()
@@ -188,7 +188,7 @@ def test_candidate_and_executed_action_dimensions_can_differ():
 
     training_inputs = batch.agent_inputs()
     training_inputs["past_actions"] = past_effects
-    training_inputs["executed_actions"] = torch.zeros(3, 5, 61)
+    training_inputs["executed_actions"] = torch.zeros(3, 5, 62)
     result = model.training_loss(**training_inputs)
     assert torch.isfinite(result.total_loss)
     result.total_loss.backward()
