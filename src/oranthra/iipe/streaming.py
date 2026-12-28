@@ -280,6 +280,9 @@ class IIPEStreamingService:
         # Session lock then service lock is the consistent lock order used by
         # advance/reset; a capture event behind the committed watermark is late.
         with session.lock:
+            if event.event_time_ns - event.timestamp_uncertainty_ns < session.started_at_ns:
+                self.stale_count += 1
+                return "pre_session_event"
             if event.event_time_ns + event.timestamp_uncertainty_ns <= session.last_watermark_ns:
                 self.stale_count += 1
                 return "late_after_watermark"
