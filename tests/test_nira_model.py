@@ -87,3 +87,23 @@ def test_nira_config_requires_exact_modality_and_null_class():
             preprocessing_ref="test",
             class_names=("left", "right"),
         )
+
+
+def test_missing_sample_value_cannot_leak_into_nira_temporal_features():
+    model = NIRAWindowModel(make_config()).eval()
+    inputs = make_inputs(batch=1, steps=48)
+    inputs["sample_mask"][:, 10] = False
+    first, _ = model.encode_temporal(**inputs)
+    inputs["signal"][:, :, 10] = 1_000_000.0
+    second, _ = model.encode_temporal(**inputs)
+    assert torch.allclose(first, second, atol=1e-6)
+
+
+def test_sample_mask_is_an_explicit_temporal_signal_not_just_zero_fill():
+    model = NIRAWindowModel(make_config()).eval()
+    inputs = make_inputs(batch=1, steps=48)
+    inputs["signal"][:, :, 10] = 0.0
+    valid, _ = model.encode_temporal(**inputs)
+    inputs["sample_mask"][:, 10] = False
+    missing, _ = model.encode_temporal(**inputs)
+    assert not torch.allclose(valid[:, :, 10:], missing[:, :, 10:])
