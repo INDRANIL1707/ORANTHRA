@@ -132,6 +132,7 @@ class NIRAWindowAssessment:
     quality_features: tuple[float, ...]
     timestamp_uncertainty_ns: int
     quality_state: str
+    provenance_ref: str
     class_scores_uncalibrated: tuple[float, ...]
     abstain_score_uncalibrated: float
     top_class_label: str
@@ -388,6 +389,7 @@ class NIRAInferenceService:
                 )),
                 timestamp_uncertainty_ns=window.timestamp_uncertainty_ns,
                 quality_state=window.quality_state,
+                provenance_ref=window.provenance_ref,
                 class_scores_uncalibrated=tuple(float(x) for x in class_scores),
                 abstain_score_uncalibrated=abstain_score,
                 top_class_label=self.model.config.class_names[
