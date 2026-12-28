@@ -80,18 +80,18 @@ def test_target_ema_updates_the_complete_fusion_stack():
     online = model.quality_encoders["vision"].weight
     target = model.target_quality_encoders["vision"].weight
     before = target.detach().clone()
+    before_query = model.target_fusion_query.detach().clone()
     with torch.no_grad():
         online.add_(1.0)
         model.fusion_query.add_(0.5)
     expected = before * (1.0 - model.config.ema_tau) + online * model.config.ema_tau
+    expected_query = (
+        before_query * (1.0 - model.config.ema_tau)
+        + model.fusion_query * model.config.ema_tau
+    )
     model.update_target_encoders()
     assert torch.allclose(target, expected)
-    assert torch.allclose(
-        model.target_fusion_query,
-        model.fusion_query,
-        atol=1.0,
-        rtol=0.0,
-    ) is False
+    assert torch.allclose(model.target_fusion_query, expected_query)
 
 
 def test_invalid_future_target_samples_are_excluded_from_loss():
