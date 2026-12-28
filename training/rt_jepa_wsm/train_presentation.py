@@ -17,6 +17,7 @@ import torch.nn.functional as F
 
 from oranthra.rt_jepa_wsm.diagnostics import latent_geometry_report
 from oranthra.rt_jepa_wsm.model import RTJEPAWSM, RTJEPAWSMConfig
+from presentation_event_dataset import build_presentation_lifecycle_records
 from synthetic_presentation import make_synthetic_presentation_batch
 
 
@@ -291,8 +292,30 @@ def run(args) -> dict[str, object]:
     shifted_action_ablation = _action_ablation(model, shifted_test)
     elapsed_s = time.perf_counter() - started
 
+    # Build and validate the same causal event lifecycle used by runtime. These
+    # are sidecar evidence records, never model input tensors.
+    event_splits = {
+        "train": build_presentation_lifecycle_records(train),
+        "validation": build_presentation_lifecycle_records(validation),
+        "test": build_presentation_lifecycle_records(test),
+        "shifted_test": build_presentation_lifecycle_records(shifted_test),
+    }
+
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
+    event_artifacts = {}
+    for split_name, events in event_splits.items():
+        event_path = output / f"{split_name}_presentation_events.jsonl"
+        event_path.write_text(
+            "".join(json.dumps(event, sort_keys=True, allow_nan=False) + "\\n" for event in events),
+            encoding="utf-8",
+        )
+        event_artifacts[split_name] = {
+            "file": event_path.name,
+            "event_count": len(events),
+            "sha256": __import__("hashlib").sha256(event_path.read_bytes()).hexdigest(),
+            "evidence_class": "SIMULATED",
+        }
     checkpoint_path = output / "rt_jepa_wsm_presentation_v0.3.pt"
     torch.save({
         "model_state_dict": model.state_dict(),
@@ -329,6 +352,7 @@ def run(args) -> dict[str, object]:
         "action_ablation": action_ablation,
         "shifted_action_ablation": shifted_action_ablation,
         "candidate_rollout_sensitivity": candidate_sensitivity,
+        "presentation_event_sidecars": event_artifacts,
         "elapsed_training_s": elapsed_s,
         "checkpoint_file": checkpoint_path.name,
         "checkpoint_sha256": __import__("hashlib").sha256(checkpoint_path.read_bytes()).hexdigest(),
