@@ -1,0 +1,16 @@
+flowchart LR
+    S["Physical sensor<br/>native samples and tick"] --> ACQ["Acquisition boundary<br/>sample counter and source epoch"]
+    ACQ --> TS["Timestamp mapping<br/>clock-map ID, offset, drift and uncertainty"]
+    TS --> CAL["Calibration and quality<br/>units, frame, covariance, signal health"]
+    CAL --> ENV["Evidence envelope<br/>source ID, sequence, event time, provenance, expiry"]
+    ENV --> ASSOC["Temporal association<br/>watermark, late-data and reorder policy"]
+    ASSOC --> STATE["Runtime evidence/state"]
+
+    ARR["Receive/arrival timestamp"] -. "diagnostic only; does not overwrite event time" .-> ASSOC
+    RESET["Clock reset / epoch change"] -->|invalidate prior map| TS
+    LOSS["Dropped or duplicated samples"] -->|sequence and gap report| ENV
+
+    classDef core fill:#e8f0ff,stroke:#315b9a,color:#13243a;
+    classDef fault fill:#fff0d9,stroke:#9a6420,color:#3b2608;
+    class TS,CAL,ENV,ASSOC core;
+    class RESET,LOSS fault;
