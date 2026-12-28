@@ -101,7 +101,7 @@ Use system context/deployment diagrams, block diagrams with physical/logical bou
 
 ### 5.3 Visual semantics
 
-Use consistent colours and meanings throughout. Solid arrows should denote implemented paths only when evidence supports that status; dashed arrows denote proposed/optional paths. Define the convention in each legend. Label direction, units, clocks and reference frames. Separate physical hardware, firmware, runtime software, external services and user authority. Show the local safety path independently of remote compute. Never rely on colour alone.
+Use consistent colours and meanings throughout. Arrow style must have one declared meaning: it may encode data/control semantics or implementation maturity, but must not ambiguously encode both. In architecture diagrams, a solid arrow normally denotes a logical relationship or flow in the proposed design; it does not establish that the path is implemented. State implementation maturity in the caption/legend and distinguish implemented, proposed, optional and unverified paths explicitly. Label direction, units, clocks and reference frames. Separate physical hardware, firmware, runtime software, external services and user authority. Show the local safety path independently of remote compute. Never rely on colour alone.
 
 ### 5.4 Editable source
 
