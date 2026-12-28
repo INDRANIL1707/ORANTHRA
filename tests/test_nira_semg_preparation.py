@@ -34,11 +34,14 @@ def synthetic_events():
     ]
 
 
-def prepare(signal=None, events=None, *, rate=512.0, names=EXPECTED_CHANNELS):
+def prepare(
+    signal=None, events=None, *, rate=512.0, names=EXPECTED_CHANNELS,
+    statuses=("good",) * 6,
+):
     return prepare_session_windows(
         synthetic_volts() if signal is None else signal,
         channel_names=names,
-        channel_status=("good",) * 6,
+        channel_status=statuses,
         channel_units=("uV",) * 6,
         sampling_rate_hz=rate,
         event_rows=synthetic_events() if events is None else events,
@@ -117,3 +120,9 @@ def test_semg_quality_features_are_finite_normalized_heuristics():
     assert np.all(quality >= 0)
     assert np.all(quality <= 1)
     assert np.allclose(quality[:, 0], 1.0)
+
+
+def test_semg_quality_schema_reports_good_channel_fraction():
+    statuses = ("good", "good", "good", "good", "good", "bad")
+    result = prepare(statuses=statuses)
+    assert result["quality"][:, 0] == pytest.approx(5.0 / 6.0)
