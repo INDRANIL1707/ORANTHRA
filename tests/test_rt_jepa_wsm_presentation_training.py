@@ -85,6 +85,7 @@ def test_calibration_rejection_and_visual_scanout_have_distinct_effect_codes():
     output_indices = output_codes.argmax(dim=-1)
     assert (output_indices == 0).any()  # NOT_PRESENTED
     assert (output_indices == 2).any()  # SCANNED_OUT
+    assert (output_indices == 5).any()  # NONVISUAL_OUTPUT_REPORTED
     # Synthetic outputs never claim independent optical measurement.
     measurement_flag = batch.executed_actions[:, :, -1]
     assert torch.all(measurement_flag == 0)
