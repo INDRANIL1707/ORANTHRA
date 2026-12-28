@@ -97,7 +97,7 @@ The executed-effect vector has 62 values:
 |---|---:|---|
 | Candidate semantic request | 32 | exact semantic request that led to this effect |
 | Admission state | 4 | admitted, rejected, deferred, not-checked |
-| Output stage | 5 | not-presented, committed, scanned-out, measured, unknown |
+| Output stage | 6 | not-presented, committed, scanned-out, measured, unknown, nonvisual-output-reported |
 | Optical quality | 6 | qualified, degraded, stale, invalid, not-measured, not-applicable |
 | Pose validity | 4 | valid, degraded, invalid, not-applicable |
 | Calibration state | 5 | current, stale, invalid, unknown, not-applicable |
@@ -107,15 +107,15 @@ The executed-effect vector has 62 values:
 | Coverage-valid flag | 1 | whether the coverage value exists |
 | Optical-measurement-available flag | 1 | whether independent optical measurement is linked |
 
-The encoder returns EXECUTED_EFFECT_DIM = 62.
+The encoder returns EXECUTED_EFFECT_DIM = 62. The extra output category is `NONVISUAL_OUTPUT_REPORTED`, a provider receipt for audio, haptic or conventional output; it is not a scanout or optical measurement.
 
 The sidecar must retain the scanout receipt, measurement record, raw artifact hash, calibration and optical configuration references. The feature vector alone cannot represent a complete optical measurement map.
 
 ### 4.1 Validation invariants
 
 - An admitted/committed/scanned-out/measured output cannot originate from a rejected or deferred admission.
-- Scanned-out or measured output requires a provider receipt reference.
-- A measured output requires an optical measurement flag.
+- Scanned-out, measured or non-visual reported output requires a provider receipt reference.
+- A measured visual output requires an optical measurement flag. A nonvisual output must not carry eye-box or optical-metrology fields.
 - Optical measurement availability is not inferred from scanout acknowledgement.
 - Unknown/stale/invalid optical quality remains explicit.
 - Missing latency and coverage have separate validity flags; zero does not silently mean a measured zero.
