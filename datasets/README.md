@@ -2,9 +2,15 @@
 
 The machine-readable source is datasets/catalog_v0.20.json. It contains candidate dataset IDs, versions, modalities, cohorts, tasks, access and license caveats. It is a discovery register, not blanket permission.
 
+## v0.28 controlled collection and audit
+
+- [ORA-INTERACTION-01 protocol](ORA_INTERACTION_01_PROTOCOL_v0.1.md) defines task arms, labels, synchronization, annotation, consent and split policy.
+- [NIRA real-data audit](../docs/70_NIRA_REAL_DATA_PIPELINE_AND_DATASET_AUDIT_v0.28.md) records current release facts and exact file/event preflight requirements.
+- The executable BIDS preflight is [training/nira/bids_audit.py](../training/nira/bids_audit.py). It reports metadata/event availability; it does not establish legal permission or validate trigger timing.
+
 ## First P0 experiments
 
-1. NEMAR nm001812: overt-to-imagined fixed-command baseline. Recover event timing from upstream FIF because the current BIDS conversion lacks per-trial events.tsv.
+1. NEMAR nm001812 v1.0.2: overt-to-imagined fixed-command candidate. The current NEMAR release is published 22 December 2026. Inspect all subject/run directories for event files; the root listing does not establish per-run event availability. The existing catalogue caveat about recovering upstream FIF markers remains a supervised-training blocker until resolved.
 2. NEMAR nm001794: envisioned symbols, participant-held-out decoding.
 3. NEMAR nm000257: short-word imagery baseline; inspect other-open terms.
 4. NEMAR nm001437: facial/submental sEMG silent articulation and cross-session drift.
