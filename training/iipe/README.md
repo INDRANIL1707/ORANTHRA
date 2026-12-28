@@ -19,8 +19,8 @@ The reference model is a GRUCell event encoder with separate intent, target, int
 A single NumPy NPZ archive contains one complete interaction sequence per leading row. Use allow_pickle=False-compatible arrays only.
 
 Required keys:
-- sequence_id, participant_id, session_id, task_id, stimulus_id: Unicode string arrays of length N;
-- candidate_ids: Unicode [N,T], stable intent-candidate identity for each event; use an empty stimulus_id where not applicable;
+- sequence_id, participant_id, session_id, task_id, candidate_id, stimulus_id: Unicode string arrays of length N;
+- candidate_ids, event_ids: Unicode [N,T], retaining stable candidate and event identities for every actual event; padding slots use empty strings;
 - session_order is stored in the split TSV for the session-forward regime;
 - features: float32 [N,T,F];
 - feature_mask: bool [N,T,F], preserving feature-level missingness independently of event validity;
@@ -45,11 +45,11 @@ The event contract is defined by schemas/iipe_training_event_v1.schema.json. Con
 
     python -m training.iipe.pack_sequences --events /secure/data/adapter_events.jsonl --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --output /secure/data/iipe_features.npz --report /secure/manifests/iipe_pack_report.json --split-mode participant_disjoint
 
-The packer preserves event IDs, candidate IDs, source clock domains/epochs, capture timestamps and uncertainty, event expiry, feature-schema revisions, calibration/provenance references, privacy class and annotation references in the NPZ alongside model tensors. It reports sequence-index gaps explicitly; it never fabricates missing events. It fails on inconsistent metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
+The packer preserves event IDs, candidate IDs, source clock domains/epochs, capture timestamps and uncertainty, event expiry, feature-schema revisions, calibration/provenance references, privacy class and annotation references in the NPZ alongside model tensors. It reports sequence-index gaps explicitly; it never fabricates missing events. It fails on inconsistent participant/session/task/candidate/stimulus metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, event expiry that does not cover the event-time uncertainty interval, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
 
 Create a TSV with one row per sequence and columns:
-sequence_id, split, participant_id, session_id, task_id, stimulus_id.
-The sequence and participant/session/task/stimulus fields must exactly match the NPZ. For session_forward also include session_order.
+sequence_id, split, participant_id, session_id, task_id, candidate_id, stimulus_id.
+The sequence and participant/session/task/candidate/stimulus fields must exactly match the NPZ. One sequence may contain only one candidate; create a new sequence ID for each new candidate even when it belongs to the same participant/session. For session_forward also include session_order.
 
 Run before windowing:
 
