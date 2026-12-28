@@ -281,3 +281,26 @@ def test_nira_session_reset_requires_new_calibration_and_clears_replay_state():
     )
     assert accepted.status is NIRAResultStatus.SHADOW_ASSESSMENT
     assert accepted.assessment.assessment_id == "nira:session-1:1"
+
+
+def test_nira_resident_service_rejects_unregistered_quality_contract():
+    model = NIRAWindowModel(NIRAConfig(
+        modality="eeg",
+        channel_names=("C3", "Cz", "C4"),
+        sampling_rate_hz=250.0,
+        bandpass_hz=(0.5, 40.0),
+        preprocessing_ref="eeg-preprocess-v1",
+        class_names=("NO_CONTROL", "left"),
+        quality_dim=5,
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1, 2),
+        dropout=0.0,
+    ))
+    with pytest.raises(ValueError, match="quality_dim=4"):
+        NIRAInferenceService(
+            model=model,
+            model_id="oranthra.nira.eeg",
+            model_version="0.1.0",
+            checkpoint_sha256="e" * 64,
+        )
