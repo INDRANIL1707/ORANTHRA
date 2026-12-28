@@ -135,3 +135,32 @@ The default \`IdentityNIRAEmbeddingProjector\` is permitted only when the NIRA e
 Projection failures are held in a bounded retry queue. IIPE backpressure also retains the already accepted NIRA assessment. A watermark cannot advance past a pending NIRA assessment whose uncertainty interval is closed; earlier events can be drained first, then the projection retried. This prevents a backpressured event from being silently skipped as late evidence.
 
 \`ORANTHRAInteractionPipeline\` has no execution method. Its OS sink contract is only \`submit_intent_hypothesis\`; command/target/activation evidence and the separate OS authority path remain mandatory.
+
+
+## Paired non-neural multimodal baseline
+
+To measure whether EEG/sEMG adds value beyond the non-neural interaction fabric, prepare a paired non-neural dataset from the same event pack and the same split manifest:
+
+    python -m training.iipe.ablate_sources \
+      --dataset /secure/data/iipe_all_modalities.npz \
+      --config /secure/manifests/iipe_config.json \
+      --splits /secure/manifests/iipe_splits.tsv \
+      --drop-source nira_eeg \
+      --drop-source nira_semg \
+      --split-mode participant_disjoint \
+      --output /secure/data/iipe_non_neural.npz \
+      --report /secure/manifests/iipe_non_neural_ablation.json
+
+Only list neural sources that are present in the frozen vocabulary and the source pack. If the study uses EEG only, remove only \`nira_eeg\`; if the corpus also contains a separately trained sEMG track represented as an IIPE source, remove \`nira_semg\` as well.
+
+The ablation tool preserves the same sequence IDs, candidate IDs, participant/session/task/stimulus metadata and original TSV split assignment. It removes only registered source events, recomputes time deltas/elapsed time over the retained events, preserves invalid-but-present non-neural events and their validity masks, and reports label coverage per split. It fails if a sequence loses all non-neural events, if a candidate is duplicated across sequence IDs, if the split manifest differs, or if any train/validation/test split loses all usable intent labels.
+
+Train the full and ablated packs with the same model configuration, random seed, training budget, validation procedure and split manifest. Use distinct model IDs and preserve both training run manifests. The model architecture and vocabulary dimensions remain the same; removed NIRA source embeddings are simply unused in the baseline run.
+
+Example paired runs:
+
+    python -m training.iipe.train --dataset /secure/data/iipe_all_modalities.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --seed 41 --model-id oranthra.iipe.multimodal_with_neural --output-dir /secure/runs/iipe-with-neural
+
+    python -m training.iipe.train --dataset /secure/data/iipe_non_neural.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --seed 41 --model-id oranthra.iipe.non_neural_multimodal --output-dir /secure/runs/iipe-non-neural
+
+Compare participant-level and task-level outcomes, not just pooled event accuracy. Report the retained label counts and no-intent exposure in both arms. The current trainer does not estimate false activations/hour or calibrated risk-coverage; those require the protocol's timed no-intent intervals, a separate calibration partition and the evaluation gate described in the architecture paper.
