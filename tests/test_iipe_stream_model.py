@@ -116,3 +116,13 @@ def test_all_unlabelled_targets_produce_zero_target_loss():
     }
     losses = compute_iipe_loss(output, labels)
     assert losses["total"].item() == 0.0
+
+
+def test_masked_feature_values_do_not_influence_event_encoding():
+    model = make_model().eval()
+    inputs = make_inputs(batch=1, steps=1)
+    inputs["feature_mask"][:, :, 1] = False
+    first = model(**inputs).intent_logits
+    inputs["features"][:, :, 1] = 1_000_000.0
+    second = model(**inputs).intent_logits
+    assert torch.allclose(first, second, atol=1e-6)
