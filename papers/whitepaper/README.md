@@ -17,6 +17,7 @@ This directory is the canonical home for the ORANTHRA master technical white pap
 - authoring/: editorial and chapter instructions.
 - figures/source/: editable Mermaid architecture/interaction diagrams.
 - figures/FIGURE_MANIFEST_v0.1.csv: stable figure IDs, status, ownership and review state.
+- figures/FIGURE_PREVIEW.md: GitHub-rendered first-pass architecture diagrams.
 - evidence/: result manifests and experiment records will be referenced here or in the central evidence tree.
 - appendices/: detailed engineering appendices will be added as chapter drafts mature.
 - datasets/registry/: dataset manifests, datasheets, licenses and split audits.
