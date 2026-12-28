@@ -281,3 +281,47 @@ For nm001437, MNE returns the already released 512 Hz BDF data in Volts. Convert
 - EEG upstream FIF annotations: https://doi.org/10.5281/zenodo.15516012
 - sEMG upstream source: https://doi.org/10.6084/m9.figshare.33335820.v2
 - MNE internal SI-unit representation: https://mne.tools/stable/documentation/implementation.html#internal-representation-units
+
+
+## 18. sEMG conversion and interaction-eligibility gate
+
+The first executable conversion path is implemented in training/nira/prepare_nemar_semg.py. It consumes only the pinned nm001437 v1.0.0 derivative after release-profile validation and emits the exact 100 × 100 trial windows, sample-level source intervals, session/participant split manifest, ordered quality schema, model config and preprocessing provenance.
+
+The converter does not apply another filter or resample. It reads the six ordered BDF channels through MNE, which stores EEG/EMG in Volts, and explicitly scales to the BIDS microvolt unit. The conversion manifest records the scale factor, source file checksums, channel/event sidecar hashes, split hash, output hash, config hash and source-code hash.
+
+### Observed class support
+
+The model vocabulary reserves class 0 for NO_CONTROL, but nm001437 contains only 100 target-word trials. Consequently:
+- observed class IDs are 1–100;
+- class 0 is not observed and is masked out of NIRA inference;
+- every abstention label is -1 (unannotated);
+- interaction_evidence_eligible is false;
+- the source has zero no-control windows and zero no-control exposure.
+
+The class mask is part of the model and checkpoint. The trainer rejects labels that refer to an unobserved class. The IIPE adapter rejects any NIRA assessment whose checkpoint is not marked interaction-eligible, and the compute-puck composition root rejects such a model at construction time. The segmented sEMG word classifier therefore cannot become a live command sensor merely because its embedding shape matches IIPE.
+
+### Conditions for a future interaction-eligible NIRA model
+
+An interaction-eligible configuration must observe NO_CONTROL class 0 and provide:
+1. a reviewed task/annotation protocol reference;
+2. a positive count of sample-accurate NO_CONTROL signal samples;
+3. positive duration of null exposure in seconds;
+4. both abstain=0 and abstain=1 annotations;
+5. NO_CONTROL and both abstention outcomes represented in train, validation and test.
+
+The trainer verifies the no-control exposure using the **union of sample intervals by recording reference**, so overlapping windows do not inflate exposure. It reconciles the interval union with the preprocessing manifest's null sample count and seconds, and reconciles abstention label counts with the actual NPZ. A boolean flag by itself is not enough.
+
+This is still a minimum data-eligibility gate, not a false-activation qualification. A production HCI model additionally requires a pre-registered no-intent exposure protocol, held-out user/session evaluation, calibration, confidence intervals and a task-risk-specific false-activation budget.
+
+### sEMG dataset use
+
+Install the pinned NEMAR download client and MNE reader, then retrieve the exact public version:
+
+\`\`\`bash
+python -m pip install "nemar-py[datalad]" "mne==1.13.2"
+nemar-py download nm001437 --tag v1.0.0 -o /secure/data/nm001437
+\`\`\`
+
+The NEMAR client supports exact version tags and BIDS subject/session filters; for the full profile audit, retrieve the complete raw BIDS file set so the expected 100 BDF files and every event table can be verified. The download guide and version-tag workflow are documented by NEMAR at https://docs.nemar.org/cli/guides/downloading/ and https://github.com/nemarOrg/nemar-py.
+
+The source-profile audit and conversion commands are documented in training/nira/README.md. The current v0.28 branch contains these commands and tests, but no local NEMAR BDF download, sample-level signal QC or real-data training run has yet been performed.
