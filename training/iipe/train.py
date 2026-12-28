@@ -213,7 +213,7 @@ def evaluate(
     for key in counts:
         report[key + "_label_count"] = float(counts[key])
         report[key + "_accuracy"] = (
-            correct[key] / counts[key] if counts[key] else float("nan")
+            correct[key] / counts[key] if counts[key] else None
         )
     return report
 
@@ -233,13 +233,16 @@ def run(args) -> dict[str, object]:
         raise RuntimeError("CUDA requested but unavailable")
 
     data = load_archive(args.dataset)
+    supervised_intent = data["valid_mask"] & (data["intent_labels"] >= 0)
+    if not np.any(supervised_intent):
+        raise ValueError("training archive has no annotated intent labels")
     split_report = validate_split_manifest(
         data, args.splits, mode=args.split_mode,
         stimulus_disjoint=args.stimulus_disjoint,
     )
     records = read_tsv(args.splits)
     split_ids = {
-        split: [str(row["sequence_id"]) for row in records if row["split"] == split]
+        split: [str(row["sequence_id"]) for row in records if str(row["split"]).lower() == split]
         for split in ("train", "validation", "test")
     }
     index_by_id = {str(value): i for i, value in enumerate(data["sequence_id"])}
