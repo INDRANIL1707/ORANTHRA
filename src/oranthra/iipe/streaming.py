@@ -322,106 +322,133 @@ class IIPEStreamingService:
                 self._pending[session_id] = [
                     event for event in pending if event.event_id not in selected_ids
                 ]
-            for event in selected:
-                if event.expires_at_ns <= watermark_ns:
-                    self.expired_count += 1
-                    rejected.append(IIPERejectedEvent(event.event_id, "expired_before_inference"))
-                    continue
-                if watermark_ns - event.event_time_ns > self.max_event_age_ns:
-                    self.stale_count += 1
-                    rejected.append(IIPERejectedEvent(event.event_id, "event_exceeds_maximum_age"))
-                    continue
-                if event.event_time_ns < session.last_event_time_ns:
-                    self.stale_count += 1
-                    rejected.append(IIPERejectedEvent(event.event_id, "late_after_processed_watermark"))
-                    continue
-                sequence_key = (event.stream_id, event.source_clock_epoch)
-                last_sequence = session.last_processed_sequence.get(sequence_key, -1)
-                if event.sequence <= last_sequence:
-                    self.stale_count += 1
-                    rejected.append(IIPERejectedEvent(event.event_id, "sequence_not_monotonic"))
-                    continue
-                if event.quality_state == "invalid" or not any(event.feature_mask):
-                    self.invalid_count += 1
-                    rejected.append(IIPERejectedEvent(event.event_id, "invalid_or_empty_feature_window"))
-                    continue
 
-                delta_s = (
-                    0.0 if session.last_event_time_ns < 0
-                    else (event.event_time_ns - session.last_event_time_ns) / 1_000_000_000.0
-                )
-                elapsed_s = max(0.0, (event.event_time_ns - session.started_at_ns) / 1_000_000_000.0)
-                time_features = torch.tensor(
-                    [[
-                        math.log1p(delta_s),
-                        math.log1p(event.timestamp_uncertainty_ns / 1_000_000_000.0),
-                        math.log1p(elapsed_s),
-                    ]],
-                    dtype=torch.float32,
-                    device=self.device,
-                )
-                features = torch.tensor(
-                    [event.features], dtype=torch.float32, device=self.device
-                )
-                feature_mask = torch.tensor(
-                    [event.feature_mask], dtype=torch.bool, device=self.device
-                )
-                source_id = torch.tensor(
-                    [self.indices["source"][event.source_id]],
-                    dtype=torch.long, device=self.device,
-                )
-                event_type_id = torch.tensor(
-                    [self.indices["event_type"][event.event_type]],
-                    dtype=torch.long, device=self.device,
-                )
-                role_id = torch.tensor(
-                    [self.indices["evidence_role"][event.evidence_role]],
-                    dtype=torch.long, device=self.device,
-                )
-                quality = torch.tensor(
-                    [event.quality], dtype=torch.float32, device=self.device
-                )
-                valid_mask = torch.ones((1,), dtype=torch.bool, device=self.device)
-                outputs, hidden = self.model.forward_step(
-                    features, feature_mask, source_id, event_type_id, role_id,
-                    quality, time_features, valid_mask, state=session.hidden,
-                )
-                intent_scores = torch.softmax(outputs["intent_logits"][0], dim=-1).cpu().tolist()
-                target_scores = torch.softmax(outputs["target_logits"][0], dim=-1).cpu().tolist()
-                state_scores = torch.softmax(outputs["state_logits"][0], dim=-1).cpu().tolist()
-                abstain_score = float(torch.sigmoid(outputs["abstain_logits"][0]).cpu())
+            # Work on private copies. Commit recurrent state, watermarks and
+            # diagnostics only after the selected batch completes successfully.
+            working_hidden = session.hidden
+            working_last_event_time = session.last_event_time_ns
+            working_sequences = dict(session.last_processed_sequence)
+            working_assessment_sequence = session.assessment_sequence
+            expired_delta = stale_delta = invalid_delta = 0
+            try:
+                for event in selected:
+                    if event.expires_at_ns <= watermark_ns:
+                        self.expired_count += 1
+                        rejected.append(IIPERejectedEvent(event.event_id, "expired_before_inference"))
+                        continue
+                    if watermark_ns - event.event_time_ns > self.max_event_age_ns:
+                        self.stale_count += 1
+                        rejected.append(IIPERejectedEvent(event.event_id, "event_exceeds_maximum_age"))
+                        continue
+                    if event.event_time_ns < working_last_event_time:
+                        self.stale_count += 1
+                        rejected.append(IIPERejectedEvent(event.event_id, "late_after_processed_watermark"))
+                        continue
+                    sequence_key = (event.stream_id, event.source_clock_epoch)
+                    last_sequence = working_sequences.get(sequence_key, -1)
+                    if event.sequence <= last_sequence:
+                        self.stale_count += 1
+                        rejected.append(IIPERejectedEvent(event.event_id, "sequence_not_monotonic"))
+                        continue
+                    if event.quality_state == "invalid" or not any(event.feature_mask):
+                        self.invalid_count += 1
+                        rejected.append(IIPERejectedEvent(event.event_id, "invalid_or_empty_feature_window"))
+                        continue
 
-                session.assessment_sequence += 1
-                evidence_refs = tuple(dict.fromkeys((
-                    event.event_id,
-                    event.provenance_ref,
-                    event.calibration_ref,
-                    event.clock_mapping_ref,
-                )))
-                assessment = IIPEEventAssessment(
-                    assessment_id=f"iipe:{session_id}:{session.assessment_sequence}",
-                    event_id=event.event_id,
-                    session_id=session_id,
-                    model_id=self.model_id,
-                    model_version=self.model_version,
-                    checkpoint_sha256=self.checkpoint_sha256,
-                    intent_scores_uncalibrated=tuple(float(x) for x in intent_scores),
-                    target_scores_uncalibrated=tuple(float(x) for x in target_scores),
-                    state_scores_uncalibrated=tuple(float(x) for x in state_scores),
-                    abstain_score_uncalibrated=abstain_score,
-                    top_intent_label=self.vocabularies["intent"][int(torch.argmax(outputs["intent_logits"][0]).item())],
-                    top_target_label=self.vocabularies["target"][int(torch.argmax(outputs["target_logits"][0]).item())],
-                    top_state_label=self.vocabularies["interaction_state"][int(torch.argmax(outputs["state_logits"][0]).item())],
-                    evidence_refs=evidence_refs,
-                    calibration_ref=event.calibration_ref,
-                    created_at_ns=watermark_ns,
-                    expires_at_ns=min(event.expires_at_ns, watermark_ns + self.max_event_age_ns),
-                )
-                assessments.append(assessment)
-                session.hidden = hidden.detach()
-                session.last_event_time_ns = event.event_time_ns
-                session.last_processed_sequence[sequence_key] = event.sequence
+                    delta_s = (
+                        0.0 if working_last_event_time < 0
+                        else (event.event_time_ns - working_last_event_time) / 1_000_000_000.0
+                    )
+                    elapsed_s = max(0.0, (event.event_time_ns - session.started_at_ns) / 1_000_000_000.0)
+                    time_features = torch.tensor(
+                        [[
+                            math.log1p(delta_s),
+                            math.log1p(event.timestamp_uncertainty_ns / 1_000_000_000.0),
+                            math.log1p(elapsed_s),
+                        ]],
+                        dtype=torch.float32,
+                        device=self.device,
+                    )
+                    features = torch.tensor(
+                        [event.features], dtype=torch.float32, device=self.device
+                    )
+                    feature_mask = torch.tensor(
+                        [event.feature_mask], dtype=torch.bool, device=self.device
+                    )
+                    source_id = torch.tensor(
+                        [self.indices["source"][event.source_id]],
+                        dtype=torch.long, device=self.device,
+                    )
+                    event_type_id = torch.tensor(
+                        [self.indices["event_type"][event.event_type]],
+                        dtype=torch.long, device=self.device,
+                    )
+                    role_id = torch.tensor(
+                        [self.indices["evidence_role"][event.evidence_role]],
+                        dtype=torch.long, device=self.device,
+                    )
+                    quality = torch.tensor(
+                        [event.quality], dtype=torch.float32, device=self.device
+                    )
+                    valid_mask = torch.ones((1,), dtype=torch.bool, device=self.device)
+                    outputs, hidden = self.model.forward_step(
+                        features, feature_mask, source_id, event_type_id, role_id,
+                        quality, time_features, valid_mask, state=working_hidden,
+                    )
+                    intent_scores = torch.softmax(outputs["intent_logits"][0], dim=-1).cpu().tolist()
+                    target_scores = torch.softmax(outputs["target_logits"][0], dim=-1).cpu().tolist()
+                    state_scores = torch.softmax(outputs["state_logits"][0], dim=-1).cpu().tolist()
+                    abstain_score = float(torch.sigmoid(outputs["abstain_logits"][0]).cpu())
 
+                    working_assessment_sequence += 1
+                    evidence_refs = tuple(dict.fromkeys((
+                        event.event_id,
+                        event.provenance_ref,
+                        event.calibration_ref,
+                        event.clock_mapping_ref,
+                    )))
+                    assessment = IIPEEventAssessment(
+                        assessment_id=f"iipe:{session_id}:{working_assessment_sequence}",
+                        event_id=event.event_id,
+                        session_id=session_id,
+                        model_id=self.model_id,
+                        model_version=self.model_version,
+                        checkpoint_sha256=self.checkpoint_sha256,
+                        intent_scores_uncalibrated=tuple(float(x) for x in intent_scores),
+                        target_scores_uncalibrated=tuple(float(x) for x in target_scores),
+                        state_scores_uncalibrated=tuple(float(x) for x in state_scores),
+                        abstain_score_uncalibrated=abstain_score,
+                        top_intent_label=self.vocabularies["intent"][int(torch.argmax(outputs["intent_logits"][0]).item())],
+                        top_target_label=self.vocabularies["target"][int(torch.argmax(outputs["target_logits"][0]).item())],
+                        top_state_label=self.vocabularies["interaction_state"][int(torch.argmax(outputs["state_logits"][0]).item())],
+                        evidence_refs=evidence_refs,
+                        calibration_ref=event.calibration_ref,
+                        created_at_ns=watermark_ns,
+                        expires_at_ns=min(event.expires_at_ns, watermark_ns + self.max_event_age_ns),
+                    )
+                    assessments.append(assessment)
+                    working_hidden = hidden.detach()
+                    working_last_event_time = event.event_time_ns
+                    working_sequences[sequence_key] = event.sequence
+
+
+            except Exception:
+                # No model/session state is committed. Restore selected events
+                # so the caller can diagnose or retry without silent evidence loss.
+                with self._lock:
+                    self._pending[session_id].extend(selected)
+                    self._pending[session_id].sort(key=lambda event: (
+                        event.event_time_ns, event.stream_id, event.sequence, event.event_id
+                    ))
+                raise
+
+            session.hidden = working_hidden
+            session.last_event_time_ns = working_last_event_time
+            session.last_processed_sequence = working_sequences
+            session.assessment_sequence = working_assessment_sequence
+            self.expired_count += expired_delta
+            self.stale_count += stale_delta
+            self.invalid_count += invalid_delta
             session.last_watermark_ns = watermark_ns
         with self._lock:
             remaining = len(self._pending[session_id])
