@@ -31,7 +31,7 @@ def event(sequence, index, time_ns, *, label=None):
         "participant_id": "participant-1" if sequence == "seq-1" else "participant-2",
         "session_id": "session-1" if sequence == "seq-1" else "session-2",
         "task_id": "task-window",
-        "stimulus_id": "stimulus-a",
+        "stimulus_id": "stimulus-a" if sequence == "seq-1" else "stimulus-b",
         "sequence_index": index,
         "source_id": "gaze",
         "event_type": "gaze_fixation",
