@@ -47,7 +47,8 @@ def _matching_channels(recording: Path, modality: str) -> Path | None:
     match = re.search(pattern, name)
     if not match:
         return None
-    return recording.with_name(name[:match.start()] + "_channels.tsv")
+    candidate = recording.with_name(name[:match.start()] + "_channels.tsv")
+    return candidate if candidate.is_file() else None
 
 
 def _read_channels(path: Path) -> dict[str, Any]:
