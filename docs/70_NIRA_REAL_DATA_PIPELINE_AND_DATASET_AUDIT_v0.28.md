@@ -173,3 +173,18 @@ A dataset that cannot support the proposed label is still useful for descriptive
 This specification identifies candidate public releases and the file-level checks required. It does not assert that the datasets have been downloaded, that events have been fully audited, that NIRA weights exist, or that a human study has been conducted.
 
 First execution is the dataset file/event audit. For nm001812, resolve the per-run event-file question before supervised training. For nm001437, validate every session's BIDS event mapping and preprocessing lineage before sequence training.
+
+
+## 11. v0.28 executable NIRA model path
+
+The branch now includes:
+- \`training/nira/model.py\`: separate EEG or sEMG causal window encoder with a fixed ordered channel configuration, explicit channel/sample masks, quality conditioning, temporal dilations, task classification and a separate abstention head;
+- \`training/nira/train.py\`: permission-gated trainer for preprocessed NPZ windows, participant-disjoint or forward-session split audit, checkpoint and training-run provenance;
+- \`training/nira/bids_audit.py\`: metadata/event-file inventory;
+- \`tests/test_nira_model.py\` and \`tests/test_nira_training_data.py\`: proposed regression coverage.
+
+The model expects preprocessed fixed-duration windows with one modality per training run. It does not read BIDS raw recordings itself, establish event truth, fit preprocessing on the test split, or measure false activations per hour. A dataset-specific BIDS-to-window adapter remains an open implementation item until the exact channel sidecars, recording formats, event annotations and marker alignment have been verified.
+
+The first model is a compact causal temporal challenger. Conventional task-appropriate baselines (CSP/LDA, covariance/Riemannian, rectified/time-domain EMG features) remain mandatory comparators; the neural network is not assumed superior.
+
+No run of these new tests or trainer is claimed. This branch currently contains source and test definitions only.
