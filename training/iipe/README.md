@@ -12,7 +12,7 @@ This package contains the first trainable, causal interaction-event baseline. It
 - Input events must already be causally ordered and carry a registered source-type ID (not a raw device UUID), event-type, evidence role, quality, time, feature-schema revision and provenance. Every source adapter projects into the same configured feature dimension; source identity remains explicit.
 - Calibration is performed after training on a distinct calibration partition; this baseline does not claim calibrated probabilities.
 
-The reference model is a GRUCell event encoder with separate intent, target, interaction-state and abstention heads. A causal TCN and causal Transformer/state-space challenger should be evaluated on the same split and compute budget before the architecture is changed.
+The reference model is a GRUCell event encoder with separate intent, target, interaction-state and abstention heads. The model receives both feature values and their per-dimension boolean mask; an unobserved value is not equivalent to a measured zero. A causal TCN and causal Transformer/state-space challenger should be evaluated on the same split and compute budget before the architecture is changed.
 
 ## Model-ready NPZ contract
 
@@ -22,6 +22,7 @@ Required keys:
 - sequence_id, participant_id, session_id, task_id, stimulus_id: Unicode string arrays of length N; use an empty stimulus_id where not applicable;
 - session_order is stored in the split TSV for the session-forward regime;
 - features: float32 [N,T,F];
+- feature_mask: bool [N,T,F], preserving feature-level missingness independently of event validity;
 - source_ids, event_type_ids, role_ids: int64 [N,T];
 - event_ids, calibration_refs, provenance_refs: Unicode [N,T];
 - event_time_ns, timestamp_uncertainty_ns: int64 [N,T];
