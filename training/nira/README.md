@@ -101,3 +101,36 @@ Each accepted NIRA window yields an uncalibrated task assessment plus its embedd
 The canonical NIRA-to-IIPE bridge is \`src/oranthra/iipe/nira_adapter.py\`. It requires a separately versioned projected feature vector and feature mask of the IIPE model's exact input dimension. It emits only \`neural_evidence\`; it cannot emit command, target or activation roles. The feature projector and its output dimension remain explicit research decisions and must be evaluated rather than hidden behind padding/truncation.
 
 Runtime tests are defined in \`tests/test_nira_runtime.py\` and \`tests/test_nira_iipe_adapter.py\`. Passing status is not claimed until a functioning CI runner executes them.
+
+
+## Pinned NEMAR release profiles
+
+Two source-specific profiles are maintained in datasets/nemar_source_profiles_v0.28.json:
+
+### EEG — nm001812 v1.0.2
+
+The exact BIDS tree contains 15 continuous 500 Hz recordings, each with 64 EEG channels and 3 MISC channels. It has no per-trial events.tsv; the associated BrainVision .vmrk files contain zero MkN= entries. The source README says trial timing must be recovered from the upstream FIF annotation source, DOI 10.5281/zenodo.15516012. The EEG BIDS data files in GitHub are Git-annex objects; a local clone must materialize them.
+
+This release is blocked for supervised trial decoding until FIF event annotations are recovered and exactly aligned to the continuous recording sample clock. Do not generate labels from trial order.
+
+### sEMG — nm001437 v1.0.0
+
+The exact BIDS-EMG tree contains 100 session files (20 participants × 5 sessions), each at 512 Hz with six EMG channels, 400 seconds and 100 labelled 4-second trials. Trial labels appear in each session's events.tsv. The release is a preprocessed derivative: acquired at 2048 Hz, upstream notch and 20–210 Hz filtering, then downsampled to 512 Hz and segmented into 2048-sample trials. The NIRA adapter must not repeat those preprocessing operations.
+
+This supports a separate 100-word silent-articulation classification benchmark. It contains no continuous no-control exposure, so it does not train or validate free-running false activations/hour. Keep the NO_CONTROL class reserved but unobserved; never fabricate negative examples.
+
+Run the pinned-release audit after downloading the exact dataset version and materializing its Git-annex objects:
+
+    python -m training.nira.audit_nemar_release /secure/data/nm001812 --dataset-id nm001812 --output /secure/audit/nm001812-release-audit.json
+
+    python -m training.nira.audit_nemar_release /secure/data/nm001437 --dataset-id nm001437 --output /secure/audit/nm001437-release-audit.json
+
+The audit verifies source version/type/license hash, participant/session/recording counts, channel type counts and order, sampling rate, marker/event structure, trial timing, and Git-annex signal-object availability. It does not decode signal samples or establish physical-unit accuracy.
+
+## Physical-unit conversion
+
+MNE's internal representation for EEG/EMG is SI Volts. For the BIDS sidecars here, whose channel units are µV, convert explicitly after reading the correctly ordered modality channels:
+
+    signal_uV = raw.get_data(picks=ordered_channels) * 1e6
+
+Record the input unit, output unit, scale factor and the source channel table hash in the preprocessing report. For nm001437, this is a unit conversion only: do not apply the upstream filters or downsample a second time. For nm001812, do not create training windows until the FIF annotation alignment gate passes.
