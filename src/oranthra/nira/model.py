@@ -28,9 +28,7 @@ class NIRAConfig:
     preprocessing_ref: str
     class_names: tuple[str, ...]
     quality_dim: int = 4
-    quality_feature_names: tuple[str, ...] = (
-        "quality_0", "quality_1", "quality_2", "quality_3"
-    )
+    quality_feature_names: tuple[str, ...] = ()
     hidden_dim: int = 96
     kernel_size: int = 9
     dilations: tuple[int, ...] = (1, 2, 4, 8)
@@ -44,6 +42,10 @@ class NIRAConfig:
         band = tuple(self.bandpass_hz)
         dilations = tuple(self.dilations)
         quality_names = tuple(self.quality_feature_names)
+        if not quality_names:
+            quality_names = tuple(
+                f"quality_{index}" for index in range(self.quality_dim)
+            )
         if not names or any(not isinstance(x, str) or not x.strip() for x in names):
             raise ValueError("channel_names must contain non-empty names")
         if len(set(names)) != len(names):
