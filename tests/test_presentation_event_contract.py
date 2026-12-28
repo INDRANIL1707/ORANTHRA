@@ -131,3 +131,55 @@ def test_causal_parent_ids_are_unique():
     record = base_event()
     record["causal_parent_ids"] = ["event:1", "event:1"]
     assert errors(record)
+
+
+def test_nonvisual_output_receipt_uses_provider_output_time():
+    record = base_event("NONVISUAL_OUTPUT_RECEIPT", "OUTPUT_REPORTED", "OUTPUT_TIME")
+    record["producer"] = {
+        "producer_id": "audio-output:local",
+        "component": "INTERACTION_OUTPUT_PROVIDER",
+    }
+    record["physical_effect"] = {
+        "modality": "AUDIO",
+        "provider_receipt_ref": "audio-receipt:1",
+        "output_status": "REPORTED",
+    }
+    assert errors(record) == []
+
+
+def test_nonvisual_admission_uses_provider_config_not_optical_config():
+    record = base_event("PRESENTATION_ADMITTED", "ADMITTED")
+    record["producer"] = {
+        "producer_id": "haptic-output:local",
+        "component": "INTERACTION_OUTPUT_PROVIDER",
+    }
+    record["admission"] = {
+        "decision": "ADMITTED",
+        "reason_codes": [],
+        "fallback_action_ref": None,
+        "optical_state_report_ref": None,
+    }
+    record["provider_configuration_sha256"] = "d" * 64
+    record["provider_calibration_refs"] = ["cal:haptic-provider:1"]
+    assert errors(record) == []
+
+
+def test_nonvisual_output_receipt_requires_supported_nonvisual_modality():
+    record = base_event("NONVISUAL_OUTPUT_RECEIPT", "OUTPUT_REPORTED", "OUTPUT_TIME")
+    record["producer"]["component"] = "INTERACTION_OUTPUT_PROVIDER"
+    record["physical_effect"] = {
+        "modality": "VISUAL",
+        "provider_receipt_ref": "provider-receipt:1",
+        "output_status": "REPORTED",
+    }
+    assert errors(record)
+
+
+def test_nonvisual_output_receipt_requires_provider_receipt():
+    record = base_event("NONVISUAL_OUTPUT_RECEIPT", "OUTPUT_REPORTED", "OUTPUT_TIME")
+    record["producer"]["component"] = "INTERACTION_OUTPUT_PROVIDER"
+    record["physical_effect"] = {
+        "modality": "HAPTIC",
+        "output_status": "REPORTED",
+    }
+    assert errors(record)
