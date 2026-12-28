@@ -272,7 +272,7 @@ def run(args) -> dict[str, object]:
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     model_fields = {
         "modality", "channel_names", "sampling_rate_hz", "bandpass_hz",
-        "preprocessing_ref", "class_names", "quality_dim", "hidden_dim",
+        "preprocessing_ref", "class_names", "quality_dim", "quality_feature_names", "hidden_dim",
         "kernel_size", "dilations", "dropout",
     }
     model_config_data = {key: cfg[key] for key in model_fields if key in cfg}
@@ -391,6 +391,7 @@ def run(args) -> dict[str, object]:
             "class_names": list(model_config.class_names),
             "bandpass_hz": list(model_config.bandpass_hz),
             "dilations": list(model_config.dilations),
+            "quality_feature_names": list(model_config.quality_feature_names),
         },
         "state_dict": model.state_dict(),
         "authority": "none",
@@ -411,6 +412,7 @@ def run(args) -> dict[str, object]:
         "seed": args.seed,
         "channel_names": list(model_config.channel_names),
         "class_names": list(model_config.class_names),
+        "quality_feature_names": list(model_config.quality_feature_names),
         "split_audit": split_audit,
         "split_counts": {key: int(len(value)) for key, value in indices.items()},
         "history": history,
