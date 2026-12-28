@@ -7,6 +7,7 @@ this module deliberately does not pad, truncate or silently project embeddings.
 """
 from __future__ import annotations
 
+import hashlib
 import math
 from typing import Sequence
 
@@ -111,6 +112,12 @@ class NIRAIIPEFeatureAdapter:
         ):
             raise ValueError("NIRA evidence expiry does not cover its event-time interval")
 
+        quality_schema_digest = hashlib.sha256(
+            "\\x1f".join(quality_names).encode("utf-8")
+        ).hexdigest()[:16]
+        quality_schema_id = (
+            f"oranthra.nira.{assessment.modality}.quality.{quality_schema_digest}"
+        )
         return IIPEInputEvent(
             event_id=assessment.window_id,
             session_id=assessment.session_id,
@@ -133,6 +140,8 @@ class NIRAIIPEFeatureAdapter:
             calibration_ref=assessment.calibration_ref,
             provenance_ref=assessment.provenance_ref,
             expires_at_ns=assessment.expires_at_ns,
+            quality_schema_id=quality_schema_id,
+            quality_feature_names=quality_names[:4],
         )
 
 
