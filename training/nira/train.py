@@ -18,7 +18,7 @@ import time
 import numpy as np
 import torch
 
-from training.nira.model import NIRAConfig, NIRAWindowModel, compute_nira_loss
+from oranthra.nira.model import NIRAConfig, NIRAWindowModel, compute_nira_loss
 from training.iipe.split_audit import audit_sequence_records, read_tsv
 
 
