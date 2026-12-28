@@ -107,3 +107,83 @@ def test_sample_mask_is_an_explicit_temporal_signal_not_just_zero_fill():
     inputs["sample_mask"][:, 10] = False
     missing, _ = model.encode_temporal(**inputs)
     assert not torch.allclose(valid[:, :, 10:], missing[:, :, 10:])
+
+
+def test_nira_observed_class_mask_excludes_unobserved_no_control_class():
+    config = NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1", "EMG2"),
+        sampling_rate_hz=512.0,
+        bandpass_hz=(20.0, 210.0),
+        preprocessing_ref="segmented-sem-windows-v1",
+        class_names=("NO_CONTROL", "word-001", "word-002"),
+        observed_class_ids=(1, 2),
+        interaction_evidence_eligible=False,
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1,),
+        dropout=0.0,
+    )
+    model = NIRAWindowModel(config).eval()
+    inputs = {
+        "signal": torch.randn(1, 2, 128),
+        "channel_mask": torch.ones(1, 2, dtype=torch.bool),
+        "sample_mask": torch.ones(1, 128, dtype=torch.bool),
+        "quality": torch.rand(1, 4),
+    }
+    output = model(**inputs)
+    assert output.observed_class_mask.tolist() == [False, True, True]
+    assert output.class_logits[0, 0].item() == torch.finfo(output.class_logits.dtype).min
+    assert int(output.class_logits.argmax(-1).item()) in (1, 2)
+
+
+def test_nira_loss_rejects_label_for_class_without_observed_support():
+    config = NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1",),
+        sampling_rate_hz=512.0,
+        bandpass_hz=(20.0, 210.0),
+        preprocessing_ref="segmented-sem-windows-v1",
+        class_names=("NO_CONTROL", "word-001"),
+        observed_class_ids=(1,),
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1,),
+    )
+    model = NIRAWindowModel(config)
+    inputs = {
+        "signal": torch.randn(1, 1, 64),
+        "channel_mask": torch.ones(1, 1, dtype=torch.bool),
+        "sample_mask": torch.ones(1, 64, dtype=torch.bool),
+        "quality": torch.rand(1, 4),
+    }
+    output = model(**inputs)
+    with pytest.raises(ValueError, match="observed class support"):
+        compute_nira_loss(
+            output,
+            torch.tensor([0]),
+            torch.tensor([-1]),
+        )
+
+
+def test_nira_config_rejects_duplicate_or_invalid_observed_class_ids():
+    with pytest.raises(ValueError, match="observed_class_ids"):
+        NIRAConfig(
+            modality="eeg",
+            channel_names=("Cz",),
+            sampling_rate_hz=250,
+            bandpass_hz=(0.5, 40),
+            preprocessing_ref="test",
+            class_names=("NO_CONTROL", "left"),
+            observed_class_ids=(1, 1),
+        )
+    with pytest.raises(ValueError, match="observed_class_ids"):
+        NIRAConfig(
+            modality="eeg",
+            channel_names=("Cz",),
+            sampling_rate_hz=250,
+            bandpass_hz=(0.5, 40),
+            preprocessing_ref="test",
+            class_names=("NO_CONTROL", "left"),
+            observed_class_ids=(2,),
+        )
