@@ -585,7 +585,10 @@ class PuckConnectionSupervisor:
 
     REQUIRED = (ConnectivityPlane.CONTROL, ConnectivityPlane.DATA, ConnectivityPlane.EVENT_TIME)
 
-    def __init__(self):
+    def __init__(self, *, health_verifier: Callable[[PuckLinkHealthSnapshot], bool]):
+        if not callable(health_verifier):
+            raise ValueError("trusted puck health measurement verifier is required")
+        self.health_verifier = health_verifier
         self._records: dict[str, PuckConnectionRecord] = {}
         self._lock = threading.RLock()
 
@@ -611,6 +614,8 @@ class PuckConnectionSupervisor:
         if not isinstance(snapshot, PuckLinkHealthSnapshot):
             raise ValueError("snapshot must use PuckLinkHealthSnapshot")
         _uint(now_ns, "now_ns")
+        if not self.health_verifier(snapshot):
+            raise PermissionError("puck link health measurement verification failed")
         with self._lock:
             prior = self._records[snapshot.binding_id]
             if prior.state is PuckLinkState.REVOKED:
@@ -720,12 +725,20 @@ class PuckBindingManager:
         ComputeNodeRole.VISOR_EDGE, ComputeNodeRole.PHONE, ComputeNodeRole.TABLET,
     }
 
-    def __init__(self, fabric: SystemFabric,
-                 profiles: Mapping[str, ComputeNodeProfile]) -> None:
+    def __init__(
+        self,
+        fabric: SystemFabric,
+        profiles: Mapping[str, ComputeNodeProfile],
+        *,
+        clock_sync_verifier: Callable[[PuckClockSyncEvidence], bool],
+    ) -> None:
         if not isinstance(fabric, SystemFabric):
             raise ValueError("fabric must be SystemFabric")
+        if not callable(clock_sync_verifier):
+            raise ValueError("trusted puck clock-sync measurement verifier is required")
         self.fabric = fabric
         self.profiles = dict(profiles)
+        self.clock_sync_verifier = clock_sync_verifier
 
     def bind(
         self,
@@ -762,6 +775,8 @@ class PuckBindingManager:
             raise RuntimeError("clock-sync sample count is below the required measurement minimum")
         if not isinstance(clock_sync, PuckClockSyncEvidence):
             raise ValueError("measured PuckClockSyncEvidence is required")
+        if not self.clock_sync_verifier(clock_sync):
+            raise PermissionError("puck clock-sync measurement verification failed")
         if {clock_sync.endpoint_a, clock_sync.endpoint_b} != {puck_node_id, peripheral_node_id}:
             raise PermissionError("clock-sync evidence belongs to a different endpoint pair")
         if not clock_sync.observed_at_ns <= now_ns < clock_sync.valid_until_ns:
@@ -820,16 +835,22 @@ class ComputeFabricCoordinator:
         profile_verifier: Callable[[ComputeNodeProfile, ProviderResources], bool],
         residency_verifier: Callable[[ModelResidency], bool],
         receipt_verifier: Callable[[ProviderExecutionReceipt], bool],
+        clock_sync_verifier: Callable[[PuckClockSyncEvidence], bool],
+        health_verifier: Callable[[PuckLinkHealthSnapshot], bool],
         broker: ComputePlacementBroker | None = None,
     ) -> None:
         if not isinstance(fabric, SystemFabric):
             raise ValueError("fabric must be SystemFabric")
-        if not callable(profile_verifier) or not callable(residency_verifier) or not callable(receipt_verifier):
-            raise ValueError("compute profile, model residency and provider receipt verifiers are mandatory")
+        if (not callable(profile_verifier) or not callable(residency_verifier)
+                or not callable(receipt_verifier) or not callable(clock_sync_verifier)
+                or not callable(health_verifier)):
+            raise ValueError("compute profile, model residency, provider receipt, clock-sync and link-health verifiers are mandatory")
         self.fabric = fabric
         self.profile_verifier = profile_verifier
         self.residency_verifier = residency_verifier
         self.receipt_verifier = receipt_verifier
+        self.clock_sync_verifier = clock_sync_verifier
+        self.health_verifier = health_verifier
         self.broker = broker or ComputePlacementBroker()
         self._profiles: dict[str, ComputeNodeProfile] = {}
         self._resources: dict[str, ProviderResources] = {}
@@ -843,7 +864,7 @@ class ComputeFabricCoordinator:
         self._engine_load: dict[tuple[str, str], int] = {}
         self._memory_reserved: dict[tuple[str, str], int] = {}
         self._puck_bindings: dict[str, PuckPeripheralBinding] = {}
-        self.puck_supervisor = PuckConnectionSupervisor()
+        self.puck_supervisor = PuckConnectionSupervisor(health_verifier=health_verifier)
         self._puck_budgets: dict[str, PuckLinkBudget] = {}
         self._lock = threading.RLock()
 
@@ -863,7 +884,10 @@ class ComputeFabricCoordinator:
         clock_sync: PuckClockSyncEvidence,
         now_ns: int,
     ) -> PuckPeripheralBinding:
-        manager = PuckBindingManager(self.fabric, self.endpoint_profiles())
+        manager = PuckBindingManager(
+            self.fabric, self.endpoint_profiles(),
+            clock_sync_verifier=self.clock_sync_verifier,
+        )
         binding = manager.bind(
             binding_id, puck_node_id, peripheral_node_id,
             plane_transports=plane_transports, budget=budget, power_mode=power_mode,

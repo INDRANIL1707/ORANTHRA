@@ -198,7 +198,7 @@ BOUND -> RECOVERING -> READY
        +-> REVOKED
 ```
 
-Any required plane outside its budget degrades the binding immediately. Recovery requires a configured number of consecutive healthy snapshots. A one-packet improvement cannot restore a session to READY. Revocation is terminal for that binding identity; reconnect requires a newly admitted/revalidated binding. The link supervisor reports connectivity health; it does not transfer session ownership or claim the task has migrated.
+Any required plane outside its budget degrades the binding immediately. Recovery requires a configured number of consecutive healthy snapshots. A one-packet improvement cannot restore a session to READY. Revocation is terminal for that binding identity; reconnect requires a newly admitted/revalidated binding. The link supervisor reports connectivity health; it does not transfer session ownership or claim the task has migrated. Clock-sync and link-health evidence is accepted only through injected platform verifiers. A degraded puck link should trigger a declared local fallback or session-handoff policy; it must not silently change the session owner.
 
 ## 11. Power and thermal control
 
@@ -239,7 +239,7 @@ Power delivery telemetry is independent from compute health. A USB-C link can re
 - `schemas/compute_node_profile_v1.schema.json`, `compute_stage_contract_v1.schema.json`, `model_residency_v1.schema.json`, `puck_peripheral_link_v1.schema.json`, `puck_link_health_v1.schema.json`, `compute_buffer_descriptor_v1.schema.json` and `buffer_access_request_v1.schema.json`: versioned hardware, model, stage, buffer and local-link contracts.
 - `schemas/system_fabric_link_v1.schema.json`: optional transport identity on measured physical links.
 - `src/oranthra/os_runtime.py`: OS composition-root APIs for compute endpoint registration, model residency, planning, reservation, provider receipts, cancellation and puck binding.
-- `tests/test_compute_fabric.py` and `tests/test_buffer_fabric.py`: model/engine compatibility, reservation and receipt state transitions, UNKNOWN retention, bidirectional puck routes, measured clock uncertainty, local zero-copy/copy and sensitive-data export gates.
+- `tests/test_compute_fabric.py`, `tests/test_buffer_fabric.py` and `tests/test_os_runtime_compute_fabric.py`: model/engine compatibility, reservation and receipt state transitions, UNKNOWN retention, bidirectional puck routes, measured clock uncertainty, link health/recovery hysteresis, local zero-copy/copy and sensitive-data export gates.
 
 All hardware/provider functions remain injected adapters. The code is not a board driver, accelerator runtime, USB-PD controller or cryptographic implementation.
 

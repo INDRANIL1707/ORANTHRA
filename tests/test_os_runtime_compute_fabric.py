@@ -21,7 +21,9 @@ from oranthra.os_runtime import ORANTHRAOSRuntime
 from oranthra.placement import (
     ComputeWorkload,LocalityPolicy,ProfileEvidence,ProviderResources,RuntimeProfile,
 )
-from oranthra.system_fabric import ComputeTier,ConnectivityPlane,SystemFabric,NodeDescriptor
+from oranthra.system_fabric import (
+    ComputeTier,ConnectivityPlane,SystemFabric,NodeDescriptor,LinkDescriptor,
+)
 
 
 MiB=1024*1024
@@ -65,9 +67,9 @@ def admit(runtime,node_id):
     assert decision.status.value=="admitted"
 
 
-def compute_profile(node_id):
+def compute_profile(node_id,role=ComputeNodeRole.MAIN_COMPUTE_PUCK):
     return ComputeNodeProfile(
-        node_id=node_id,role=ComputeNodeRole.MAIN_COMPUTE_PUCK,
+        node_id=node_id,role=role,
         profile_id="profile:"+node_id,configuration_epoch=1,
         accelerators=(AcceleratorProfile(
             engine_id="npu0",kind=AcceleratorKind.NPU,vendor="adapter",
@@ -90,6 +92,7 @@ def compute_profile(node_id):
         secure_boot_verified=True,secure_execution_available=True,
         power_headroom_mw=10000,thermal_headroom_millic=10000,
         profiled_at_ns=100,valid_for_ns=10000,
+        supported_puck_transports=frozenset({PuckTransport.BLE,PuckTransport.WIFI_DIRECT}),
     )
 
 
@@ -109,7 +112,7 @@ def resources(node_id):
 
 def test_os_exposes_model_aware_compute_reservation_and_provider_receipts():
     fabric=SystemFabric()
-    coordinator=ComputeFabricCoordinator(fabric=fabric,profile_verifier=lambda profile,resources:True,residency_verifier=lambda residency:True,receipt_verifier=lambda receipt:True)
+    coordinator=ComputeFabricCoordinator(fabric=fabric,profile_verifier=lambda profile,resources:True,residency_verifier=lambda residency:True,receipt_verifier=lambda receipt:True,clock_sync_verifier=lambda evidence:True,health_verifier=lambda snapshot:True)
     devices=type("DeviceRegistryStub",(),{"resolve":lambda *args,**kwargs:None})()
     layer=OranthraOSLayer(EventIngress(capacity=32),devices,CommandAuthority(audit_journal=None))
     runtime=ORANTHRAOSRuntime(os_layer=layer,fabric=fabric,compute_fabric=coordinator)
@@ -179,3 +182,85 @@ def test_os_exposes_model_aware_compute_reservation_and_provider_receipts():
     )
     state=runtime.accept_compute_execution_receipt(receipt,now_ns=151)
     assert state.value=="accepted"
+
+
+def test_os_binds_main_puck_to_visor_over_per_plane_transports_and_tracks_health():
+    fabric=SystemFabric()
+    coordinator=ComputeFabricCoordinator(
+        fabric=fabric,
+        profile_verifier=lambda profile,resources:True,
+        residency_verifier=lambda residency:True,
+        receipt_verifier=lambda receipt:True,
+        clock_sync_verifier=lambda evidence:True,
+        health_verifier=lambda snapshot:True,
+    )
+    devices=type("DeviceRegistryStub",(),{"resolve":lambda *args,**kwargs:None})()
+    layer=OranthraOSLayer(EventIngress(capacity=32),devices,CommandAuthority(audit_journal=None))
+    runtime=ORANTHRAOSRuntime(os_layer=layer,fabric=fabric,compute_fabric=coordinator)
+    admit(runtime,"puck")
+    admit(runtime,"visor")
+    runtime.register_compute_endpoint(compute_profile("puck"),resources("puck"),now_ns=125)
+    runtime.register_compute_endpoint(
+        compute_profile("visor",ComputeNodeRole.VISOR_EDGE),resources("visor"),now_ns=125,
+    )
+    transports={
+        ConnectivityPlane.CONTROL:PuckTransport.BLE,
+        ConnectivityPlane.DATA:PuckTransport.WIFI_DIRECT,
+        ConnectivityPlane.EVENT_TIME:PuckTransport.WIFI_DIRECT,
+    }
+    for plane,transport in transports.items():
+        for source,target in (("puck","visor"),("visor","puck")):
+            runtime.register_federated_link(LinkDescriptor(
+                link_id=f"{source}-{target}-{plane.value}",
+                source_node_id=source,target_node_id=target,
+                planes=frozenset({plane}),bandwidth_bytes_per_s=100*MiB,
+                latency_p95_ns=500_000,energy_uj_per_mib=1.0,
+                max_payload_bytes=4*MiB,measured_at_ns=100,
+                measurement_ttl_ns=10_000,
+                confidentiality_verified=True,integrity_verified=True,
+                transport_id=transport.value,
+            ),now_ns=130)
+    binding=runtime.bind_main_compute_puck(
+        "puck-visor-binding","puck","visor",
+        plane_transports=transports,
+        budget=PuckLinkBudget(
+            control_max_p95_ns=2_000_000,data_max_p95_ns=2_000_000,
+            event_time_max_p95_ns=2_000_000,
+            minimum_data_bandwidth_bytes_per_s=20*MiB,
+            maximum_event_time_uncertainty_ns=1000,
+            maximum_loss_ppm=1000,healthy_samples_to_recover=2,
+        ),
+        power_mode=PowerMode.BATTERY,
+        clock_sync=PuckClockSyncEvidence(
+            endpoint_a="puck",endpoint_b="visor",reference_clock_id="visor-puck-clock",
+            offset_ns=15,drift_ppb=10.0,uncertainty_ns=200,
+            observed_at_ns=130,valid_until_ns=1000,sample_count=100,
+            method_ref="hardware-timestamp-sync:v1",
+        ),
+        now_ns=140,
+    )
+    assert binding.plane_transports[ConnectivityPlane.CONTROL] is PuckTransport.BLE
+    assert binding.plane_transports[ConnectivityPlane.DATA] is PuckTransport.WIFI_DIRECT
+
+    def health(time_ns,loss=10):
+        planes={
+            plane:PuckPlaneHealth(
+                plane=plane,forward_latency_p95_ns=500_000,
+                reverse_latency_p95_ns=600_000,bandwidth_bytes_per_s=50*MiB,
+                loss_ppm=loss if plane is ConnectivityPlane.DATA else 10,
+                event_time_uncertainty_ns=200 if plane is ConnectivityPlane.EVENT_TIME else 0,
+                observed_at_ns=time_ns,valid_for_ns=100,sample_count=100,
+            ) for plane in transports
+        }
+        return PuckLinkHealthSnapshot(
+            binding_id=binding.binding_id,observed_at_ns=time_ns,valid_for_ns=100,
+            planes=planes,source_measurement_ref=f"hw-health:{time_ns}",
+        )
+
+    first=runtime.observe_main_puck_link_health(health(150),now_ns=151)
+    assert first.state.value=="recovering"
+    ready=runtime.observe_main_puck_link_health(health(160),now_ns=161)
+    assert ready.state.value=="ready"
+    degraded=runtime.observe_main_puck_link_health(health(170,loss=5000),now_ns=171)
+    assert degraded.state.value=="degraded"
+    assert runtime.main_puck_connection(binding.binding_id).state.value=="degraded"

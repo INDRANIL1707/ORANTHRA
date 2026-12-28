@@ -261,6 +261,8 @@ class BufferTransferPlanner:
             return rejected("buffer lease is expired or future-dated")
         if request.expected_schema_id != descriptor.schema_id:
             return rejected("buffer schema mismatch")
+        if request.access_mode is not BufferAccessMode.READ:
+            return rejected("v1 transfer planner admits READ imports only; writable outputs require a new producer-owned buffer descriptor")
         if _PRIVACY_RANK[descriptor.privacy_class] > _PRIVACY_RANK[request.maximum_privacy_class]:
             return rejected("request privacy ceiling is below buffer classification")
         source_node = self.fabric.get_node(descriptor.producer_node_id)
@@ -318,7 +320,8 @@ class BufferTransferPlanner:
 
         if source_node.node_id == destination_node.node_id:
             local_zero_copy = (
-                pool.zero_copy_local
+                pool.pool_id == descriptor.memory_pool_id
+                and pool.zero_copy_local
                 and pool.domain is descriptor.memory_domain
                 and (not secure_required or pool.secure)
                 and (descriptor.memory_domain is not MemoryDomain.PINNED_SHARED or pool.dma_buf_import)

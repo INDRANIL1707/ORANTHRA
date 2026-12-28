@@ -105,7 +105,7 @@ def stage(stage_id="stage-1",sha="a"*64,work=None):
 def coordinator(*,free=300*MiB):
     fabric=SystemFabric()
     fabric.register_node(node("puck"))
-    compute=ComputeFabricCoordinator(fabric=fabric,profile_verifier=lambda profile,resources:True,residency_verifier=lambda residency:True,receipt_verifier=lambda receipt:True)
+    compute=ComputeFabricCoordinator(fabric=fabric,profile_verifier=lambda profile,resources:True,residency_verifier=lambda residency:True,receipt_verifier=lambda receipt:True,clock_sync_verifier=lambda evidence:True,health_verifier=lambda snapshot:True)
     profile=make_profile("puck",ComputeNodeRole.MAIN_COMPUTE_PUCK,free=free)
     compute.register_endpoint(profile,resources("puck",free=free))
     compute.register_model_residency(ModelResidency(
@@ -235,7 +235,7 @@ def test_puck_binding_requires_bidirectional_control_data_event_time_and_measure
                               transports=(PuckTransport.WIFI_DIRECT,))
     visor_profile=make_profile("visor",ComputeNodeRole.VISOR_EDGE,
                                transports=(PuckTransport.WIFI_DIRECT,))
-    manager=PuckBindingManager(fabric,{"puck":puck_profile,"visor":visor_profile})
+    manager=PuckBindingManager(fabric,{"puck":puck_profile,"visor":visor_profile},clock_sync_verifier=lambda evidence:True)
     binding=manager.bind(
         "binding-1","puck","visor",
         plane_transports={
@@ -281,7 +281,7 @@ def test_puck_binding_rejects_one_way_only_sensor_path():
         "puck":make_profile("puck",ComputeNodeRole.MAIN_COMPUTE_PUCK,transports=(PuckTransport.WIFI_DIRECT,)),
         "visor":make_profile("visor",ComputeNodeRole.VISOR_EDGE,transports=(PuckTransport.WIFI_DIRECT,)),
     }
-    manager=PuckBindingManager(fabric,profiles)
+    manager=PuckBindingManager(fabric,profiles,clock_sync_verifier=lambda evidence:True)
     with pytest.raises(RuntimeError,match="peripheral-to-puck"):
         manager.bind(
             "binding-1","puck","visor",
@@ -326,7 +326,7 @@ def _make_puck_binding():
         maximum_event_time_uncertainty_ns=1000,
         maximum_loss_ppm=1000,healthy_samples_to_recover=2,
     )
-    binding=PuckBindingManager(fabric,profiles).bind(
+    binding=PuckBindingManager(fabric,profiles,clock_sync_verifier=lambda evidence:True).bind(
         "binding-health","puck","visor",
         plane_transports={
             ConnectivityPlane.CONTROL:PuckTransport.WIFI_DIRECT,
@@ -366,7 +366,7 @@ def _health(binding_id, observed_at, *, data_loss=10):
 
 def test_puck_link_health_degrades_immediately_and_recovers_with_hysteresis():
     binding,budget=_make_puck_binding()
-    supervisor=PuckConnectionSupervisor()
+    supervisor=PuckConnectionSupervisor(health_verifier=lambda snapshot:True)
     assert supervisor.register(binding,budget,now_ns=150).state is PuckLinkState.BOUND
     assert supervisor.observe(_health(binding.binding_id,200),now_ns=201).state is PuckLinkState.RECOVERING
     assert supervisor.observe(_health(binding.binding_id,220),now_ns=221).state is PuckLinkState.READY
@@ -379,7 +379,7 @@ def test_puck_link_health_degrades_immediately_and_recovers_with_hysteresis():
 
 def test_puck_health_rejects_stale_and_non_monotonic_measurements():
     binding,budget=_make_puck_binding()
-    supervisor=PuckConnectionSupervisor()
+    supervisor=PuckConnectionSupervisor(health_verifier=lambda snapshot:True)
     supervisor.register(binding,budget,now_ns=150)
     supervisor.observe(_health(binding.binding_id,200),now_ns=201)
     with pytest.raises(ValueError,match="measurement time must advance"):
