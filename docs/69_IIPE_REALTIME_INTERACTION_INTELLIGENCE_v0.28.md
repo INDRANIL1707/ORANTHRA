@@ -376,3 +376,17 @@ raw EEG / sEMG
 \`\`\`
 
 The projector architecture, output dimension, training objective and calibration protocol remain open decisions. They must be fixed by a measured, versioned experiment. Do not pad/truncate a neural embedding or treat NIRA class probabilities as interaction intent. The NIRA embedding itself is not proof of command intent.
+
+
+## 14. OS hypothesis inbox: proposal persistence without evidence promotion
+
+\`ORANTHRAOSRuntime.submit_intent_hypothesis\` accepts an \`os.intent-hypothesis.v1\` mapping and stores it in a separate \`IntentHypothesisStore\`. The inbox is bounded, TTL-aware and idempotent; it rejects future/expired records and detects \`intent_id\` reuse with different contents. The OS can retrieve active proposals by candidate for clarification or presentation.
+
+The inbox is not the multimodal evidence registry. It does not create \`IntentEvidence\`, and \`IntentArbiter\` does not read from it. The command bridge still consumes only independently collected evidence through \`MultimodalInteractionCoordinator\`, checks candidate identity, freshness, evidence-role thresholds and temporal consistency, and then passes only the resulting assessment to the OS authorization layer.
+
+Therefore the live chain is explicitly two-phase:
+
+1. **Hypothesis phase:** IIPE proposes a semantic action/target interpretation and the OS stores/displays it for clarification. It remains \`unclassified\`, \`needs_disambiguation\`, and non-authoritative.
+2. **Commitment/authority phase:** direct command evidence, calibrated spatial target evidence, and explicit activation evidence are collected independently; the OS evidence arbiter and command bridge re-check them; CFR performs capability, risk and confirmation decisions.
+
+A hypothesis may be useful even when it cannot be committed. That separation is intentional.
