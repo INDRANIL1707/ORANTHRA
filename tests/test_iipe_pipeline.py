@@ -1,0 +1,215 @@
+from __future__ import annotations
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from oranthra.hypothesis_runtime import (
+    HypothesisAdmissionStatus,
+    IntentHypothesisStore,
+)
+from oranthra.iipe.hypothesis import (
+    IIPEIntentBinding,
+    IIPEIntentHypothesisAdapter,
+)
+from oranthra.iipe.model import IIPEConfig, IIPEStreamModel
+from oranthra.iipe.pipeline import (
+    IdentityNIRAEmbeddingProjector,
+    ORANTHRAInteractionPipeline,
+)
+from oranthra.iipe.streaming import IIPEStreamingService
+from oranthra.nira.model import NIRAConfig, NIRAWindowModel
+from oranthra.nira.runtime import NIRAInferenceService, NIRAResultStatus, NIRAWindowInput
+
+
+def make_pipeline(*, sink=None, projector_dim=8):
+    nira_model = NIRAWindowModel(NIRAConfig(
+        modality="eeg",
+        channel_names=("C3", "Cz", "C4"),
+        sampling_rate_hz=250.0,
+        bandpass_hz=(0.5, 40.0),
+        preprocessing_ref="eeg-preprocess-v1",
+        class_names=("NO_CONTROL", "left", "right"),
+        quality_dim=4,
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1, 2),
+        dropout=0.0,
+    ))
+    nira = NIRAInferenceService(
+        model=nira_model,
+        model_id="oranthra.nira.eeg",
+        model_version="test-1",
+        checkpoint_sha256="a" * 64,
+    )
+
+    vocab = {
+        "source": ("UNKNOWN", "nira_eeg", "voice"),
+        "event_type": ("UNKNOWN", "nira_eeg_window", "voice_command"),
+        "evidence_role": ("UNKNOWN", "neural_evidence", "command"),
+        "intent": ("NO_INTENT", "window.open"),
+        "target": ("NO_TARGET", "window-a"),
+        "interaction_state": ("IDLE", "TARGETING"),
+    }
+    iipe_model = IIPEStreamModel(IIPEConfig(
+        feature_dim=8,
+        source_count=len(vocab["source"]),
+        event_type_count=len(vocab["event_type"]),
+        role_count=len(vocab["evidence_role"]),
+        intent_count=len(vocab["intent"]),
+        target_count=len(vocab["target"]),
+        state_count=len(vocab["interaction_state"]),
+        quality_dim=5,
+        time_dim=3,
+        hidden_dim=12,
+        dropout=0.0,
+    ))
+    iipe = IIPEStreamingService(
+        model=iipe_model,
+        vocabularies=vocab,
+        model_id="oranthra.iipe",
+        model_version="test-1",
+        checkpoint_sha256="b" * 64,
+        max_event_age_ns=1_000_000,
+        max_clock_uncertainty_ns=10,
+    )
+    actual_projector = IdentityNIRAEmbeddingProjector(
+        feature_dim=projector_dim,
+        feature_schema_id="nira.eeg.identity.v1",
+        projection_ref="identity:eeg-embedding-v1",
+    )
+    pipeline = ORANTHRAInteractionPipeline(
+        nira_services={"eeg": nira},
+        projectors={"eeg": actual_projector},
+        iipe_service=iipe,
+        hypothesis_adapter=IIPEIntentHypothesisAdapter(
+            intent_bindings={
+                "window.open": IIPEIntentBinding(
+                    "window.open", "Open workspace", "window.open"
+                )
+            },
+            target_refs={"window-a": "spatial:window:a"},
+        ),
+        run_id="run-pipeline-1",
+        hypothesis_sink=sink,
+    )
+    pipeline.create_session(
+        "session-1",
+        calibration_refs={"eeg": "calibration-1"},
+        started_at_ns=0,
+    )
+    return pipeline
+
+
+def nira_window(window_id="window-1", *, sequence=0, event_time_ns=100):
+    return NIRAWindowInput(
+        window_id=window_id,
+        session_id="session-1",
+        candidate_id="candidate-1",
+        source_id="visor-eeg",
+        stream_id="eeg-stream",
+        source_clock_domain="eeg-clock",
+        source_clock_epoch="epoch-1",
+        clock_mapping_ref="clock-map-1",
+        sequence=sequence,
+        event_time_ns=event_time_ns,
+        timestamp_uncertainty_ns=2,
+        expires_at_ns=1_000_000,
+        modality="eeg",
+        channel_names=("C3", "Cz", "C4"),
+        sampling_rate_hz=250.0,
+        preprocessing_ref="eeg-preprocess-v1",
+        calibration_ref="calibration-1",
+        provenance_ref=f"protected:{window_id}",
+        quality_state="valid",
+        signal=torch.randn(3, 64),
+        channel_mask=(True, True, True),
+        sample_mask=tuple(True for _ in range(64)),
+        quality=(0.99, 0.01, 0.8, 0.0),
+    )
+
+
+def test_pipeline_routes_nira_to_iipe_and_os_proposal_inbox():
+    sink = IntentHypothesisStore()
+    pipeline = make_pipeline(sink=sink)
+    ingested = pipeline.process_nira_window(nira_window(), now_ns=102)
+    assert ingested.nira_result.status is NIRAResultStatus.SHADOW_ASSESSMENT
+    assert ingested.iipe_ingest_status == "accepted"
+    assert ingested.input_event.evidence_role == "neural_evidence"
+    assert ingested.projection_ref == "identity:eeg-embedding-v1"
+
+    tick = pipeline.advance("session-1", watermark_ns=102)
+    assert len(tick.iipe_result.assessments) == 1
+    assert len(tick.hypotheses) == 1
+    assert len(tick.admissions) == 1
+    assert tick.hypotheses[0].candidate_id == "candidate-1"
+    assert tick.admissions[0].status is HypothesisAdmissionStatus.ACCEPTED
+    assert sink.active_for_candidate("candidate-1", now_ns=103)
+
+
+def test_pipeline_rejects_projector_dimension_mismatch_before_session_creation():
+    nira_model = NIRAWindowModel(NIRAConfig(
+        modality="eeg",
+        channel_names=("C3",),
+        sampling_rate_hz=250.0,
+        bandpass_hz=(0.5, 40.0),
+        preprocessing_ref="eeg-preprocess-v1",
+        class_names=("NO_CONTROL", "left"),
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1,),
+    ))
+    nira = NIRAInferenceService(
+        model=nira_model,
+        model_id="nira",
+        model_version="test-1",
+        checkpoint_sha256="c" * 64,
+    )
+    iipe_model = IIPEStreamModel(IIPEConfig(
+        feature_dim=8,
+        source_count=2,
+        event_type_count=2,
+        role_count=2,
+        intent_count=2,
+        target_count=2,
+        state_count=2,
+        hidden_dim=8,
+    ))
+    iipe = IIPEStreamingService(
+        model=iipe_model,
+        vocabularies={
+            "source": ("UNKNOWN", "nira_eeg"),
+            "event_type": ("UNKNOWN", "nira_eeg_window"),
+            "evidence_role": ("UNKNOWN", "neural_evidence"),
+            "intent": ("NO_INTENT", "open"),
+            "target": ("NO_TARGET", "a"),
+            "interaction_state": ("IDLE", "TARGETING"),
+        },
+        model_id="iipe",
+        model_version="test-1",
+        checkpoint_sha256="d" * 64,
+    )
+    with pytest.raises(ValueError, match="output dimension"):
+        ORANTHRAInteractionPipeline(
+            nira_services={"eeg": nira},
+            projectors={"eeg": IdentityNIRAEmbeddingProjector(
+                feature_dim=4,
+                feature_schema_id="nira.eeg.identity.v1",
+            )},
+            iipe_service=iipe,
+            hypothesis_adapter=IIPEIntentHypothesisAdapter(
+                {"open": IIPEIntentBinding("open", "Open", "window.open")},
+                target_refs={"a": "spatial:a"},
+            ),
+            run_id="run-1",
+        )
+
+
+def test_pipeline_does_not_create_hypotheses_from_rejected_nira_windows():
+    pipeline = make_pipeline()
+    rejected = nira_window()
+    object.__setattr__(rejected, "calibration_ref", "stale-calibration")
+    result = pipeline.process_nira_window(rejected, now_ns=102)
+    assert result.nira_result.status is NIRAResultStatus.REJECTED
+    assert result.input_event is None
+    assert result.iipe_ingest_status is None
