@@ -214,6 +214,14 @@ class IIPEStreamModel(nn.Module):
             raise ValueError("step time_features has incorrect shape")
         if valid_mask.shape != (batch,) or valid_mask.dtype != torch.bool:
             raise ValueError("step valid_mask must be bool [B]")
+        if not torch.isfinite(features).all() or not torch.isfinite(quality).all() or not torch.isfinite(time_features).all():
+            raise ValueError("step features, quality and time_features must be finite")
+        if torch.any(source_ids < 0) or torch.any(source_ids >= self.config.source_count):
+            raise ValueError("step source_id outside configured vocabulary")
+        if torch.any(event_type_ids < 0) or torch.any(event_type_ids >= self.config.event_type_count):
+            raise ValueError("step event_type_id outside configured vocabulary")
+        if torch.any(role_ids < 0) or torch.any(role_ids >= self.config.role_count):
+            raise ValueError("step role_id outside configured vocabulary")
         if state is None:
             state = self.initial_state(batch, device=features.device)
         if state.shape != (batch, self.config.hidden_dim):
@@ -325,6 +333,14 @@ def compute_iipe_loss(
     for key, value in labels.items():
         if value.shape != expected:
             raise ValueError(f"{key} labels must have shape {expected}")
+    if torch.any(labels["intent"] >= output.intent_logits.shape[-1]):
+        raise ValueError("intent label outside configured vocabulary")
+    if torch.any(labels["target"] >= output.target_logits.shape[-1]):
+        raise ValueError("target label outside configured vocabulary")
+    if torch.any(labels["state"] >= output.state_logits.shape[-1]):
+        raise ValueError("state label outside configured vocabulary")
+    if torch.any((labels["abstain"] < -1) | (labels["abstain"] > 1)):
+        raise ValueError("abstain labels must be -1, 0 or 1")
     losses = {
         "intent": _masked_cross_entropy(
             output.intent_logits, labels["intent"], output.valid_mask
