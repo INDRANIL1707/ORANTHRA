@@ -54,84 +54,161 @@ def _matching_channels(recording: Path, modality: str) -> Path | None:
 def _read_channels(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
-        fields = set(reader.fieldnames or ())
+        fields = list(reader.fieldnames or ())
         rows = list(reader)
     issues: list[str] = []
-    if "name" not in fields:
-        issues.append("missing_name_column")
+    required = ("name", "type", "units")
+    missing = [field for field in required if field not in fields]
+    if missing:
+        issues.append("missing_required_columns:" + ",".join(missing))
+
     names = [row.get("name", "").strip() for row in rows]
-    if any(not name for name in names):
-        issues.append("empty_channel_name")
-    if len(names) != len(set(names)):
-        issues.append("duplicate_channel_name")
-    if "units" not in fields:
-        issues.append("units_column_missing")
+    types = [row.get("type", "").strip() for row in rows]
+    units = [row.get("units", "").strip() for row in rows]
+
+    if "name" in fields:
+        if any(not name or name.lower() == "n/a" for name in names):
+            issues.append("empty_channel_name")
+        if len(names) != len(set(names)):
+            issues.append("duplicate_channel_name")
+    if "type" in fields:
+        if any(not channel_type or channel_type.lower() == "n/a" for channel_type in types):
+            issues.append("empty_channel_type")
+        if any(channel_type and channel_type != channel_type.upper() for channel_type in types):
+            issues.append("channel_type_not_uppercase")
+    if "units" in fields:
+        if any(not unit for unit in units):
+            issues.append("empty_channel_units")
+
     return {
         "path": str(path),
         "channel_rows": len(rows),
         "channel_names": names,
-        "columns": sorted(fields),
+        "channel_types": types,
+        "channel_units": units,
+        "columns": fields,
         "issues": issues,
     }
 
 
-def _matching_events(recording: Path, modality: str) -> Path | None:
-    name = recording.name
-    pattern = rf"_{modality}(\.[^.]+)$"
-    match = re.search(pattern, name)
-    if not match:
+def _optional_bids_number(value: object, *, field: str, row_number: int) -> float | None:
+    if not isinstance(value, str):
+        raise ValueError(f"{field} is not text")
+    normalized = value.strip()
+    if not normalized or normalized.lower() == "n/a":
         return None
-    base = name[:match.start()]
-    candidates = (
-        recording.with_name(base + "_events.tsv"),
-        recording.parent.parent / (base + "_events.tsv"),
-    )
-    return next((path for path in candidates if path.is_file()), None)
+    try:
+        numeric = float(normalized)
+    except ValueError as exc:
+        raise ValueError(f"invalid_{field}_row_{row_number}") from exc
+    if not math.isfinite(numeric):
+        raise ValueError(f"non_finite_{field}_row_{row_number}")
+    return numeric
 
 
 def _read_events(path: Path) -> dict[str, Any]:
+    """Read BIDS events while separating BIDS validity from training readiness.
+
+    BIDS allows negative onset values and uses n/a for unavailable timing.
+    Such rows are not malformed BIDS, but labelled rows with unknown onset
+    cannot be converted into sample-aligned supervised training windows.
+    """
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
-        fields = set(reader.fieldnames or ())
-        missing = {"onset", "duration", "trial_type"} - fields
+        fields = list(reader.fieldnames or ())
         rows = list(reader)
+
+    required = ("onset", "duration")
+    missing = [field for field in required if field not in fields]
     issues: list[str] = []
     if missing:
-        issues.append("missing_required_columns:" + ",".join(sorted(missing)))
+        issues.append("missing_required_columns:" + ",".join(missing))
     if not rows:
         issues.append("no_event_rows")
+
+    label_columns = [
+        field for field in fields
+        if field not in {"onset", "duration", "sample"}
+    ]
     valid_rows = 0
+    unknown_onset_count = 0
+    negative_onset_count = 0
+    unknown_duration_count = 0
+    labelled_event_count = 0
+    labelled_unknown_onset_count = 0
+    row_issues: list[str] = []
+
     for number, row in enumerate(rows, start=2):
+        if missing:
+            continue
         try:
-            onset = float(row["onset"])
-            duration = float(row["duration"])
-        except (KeyError, TypeError, ValueError):
-            issues.append(f"invalid_time_fields_row_{number}")
+            onset = _optional_bids_number(
+                row.get("onset"), field="onset", row_number=number
+            )
+            duration = _optional_bids_number(
+                row.get("duration"), field="duration", row_number=number
+            )
+        except ValueError as exc:
+            row_issues.append(str(exc))
             continue
-        if not math.isfinite(onset) or not math.isfinite(duration):
-            issues.append(f"non_finite_time_fields_row_{number}")
+
+        if onset is None:
+            unknown_onset_count += 1
+        elif onset < 0:
+            negative_onset_count += 1
+        if duration is None:
+            unknown_duration_count += 1
+        elif duration < 0:
+            row_issues.append(f"negative_duration_row_{number}")
             continue
-        if onset < 0 or duration < 0:
-            issues.append(f"negative_time_field_row_{number}")
-            continue
-        if not row.get("trial_type", "").strip():
-            issues.append(f"empty_trial_type_row_{number}")
-            continue
+
+        has_label = any(
+            isinstance(row.get(field), str)
+            and row[field].strip()
+            and row[field].strip().lower() != "n/a"
+            for field in label_columns
+        )
+        if has_label:
+            labelled_event_count += 1
+            if onset is None:
+                labelled_unknown_onset_count += 1
         valid_rows += 1
+
+    issues.extend(row_issues)
+    for issue in row_issues:
+        if issue not in issues:
+            issues.append(issue)
+
+    event_count = len(rows)
+    unlabeled_event_count = event_count - labelled_event_count
+    supervised_label_ready = labelled_event_count > 0
+    supervised_timing_ready = (
+        supervised_label_ready and labelled_unknown_onset_count == 0
+    )
     return {
         "path": str(path),
-        "event_count": len(rows),
+        "event_count": event_count,
         "valid_event_count": valid_rows,
-        "columns": sorted(fields),
+        "columns": fields,
+        "label_columns": label_columns,
+        "labelled_event_count": labelled_event_count,
+        "unlabelled_event_count": unlabeled_event_count,
+        "unknown_onset_count": unknown_onset_count,
+        "negative_onset_count": negative_onset_count,
+        "unknown_duration_count": unknown_duration_count,
+        "labelled_unknown_onset_count": labelled_unknown_onset_count,
+        "supervised_label_ready": supervised_label_ready,
+        "supervised_timing_ready": supervised_timing_ready,
         "issues": issues,
     }
-
 
 def audit_bids_root(
     root: Path,
     *,
     require_events: bool = False,
     require_channels: bool = False,
+    require_supervised_labels: bool = False,
+    require_timed_labels: bool = False,
 ) -> dict[str, Any]:
     root = root.resolve()
     if not root.is_dir():
@@ -144,7 +221,11 @@ def audit_bids_root(
     license_path = root / "LICENSE"
     if not license_path.is_file():
         license_path = root / "license"
-    has_license = license_path.is_file()
+    has_license_file = license_path.is_file()
+    license_metadata = description.get("License")
+    license_declared = has_license_file or (
+        isinstance(license_metadata, str) and bool(license_metadata.strip())
+    )
 
     recordings: list[dict[str, Any]] = []
     for modality, directory, suffixes in (
@@ -192,8 +273,8 @@ def audit_bids_root(
 
     issues: list[str] = []
     channel_count_invalid = False
-    if not has_license:
-        issues.append("LICENSE_FILE_MISSING_REVIEW_TERMS")
+    if not license_declared:
+        issues.append("LICENSE_NOT_DECLARED_REVIEW_TERMS")
     if not recordings:
         issues.append("NO_SUPPORTED_EEG_OR_EMG_RECORDINGS_FOUND")
     for item in recordings:
@@ -229,6 +310,18 @@ def audit_bids_root(
         item["events_present"] and bool(item["events"]["issues"])
         for item in recordings
     )
+    recordings_without_labels = [
+        item["recording_path"] for item in recordings
+        if item["events_present"] and not item["events"]["supervised_label_ready"]
+    ]
+    recordings_without_timed_labels = [
+        item["recording_path"] for item in recordings
+        if item["events_present"] and not item["events"]["supervised_timing_ready"]
+    ]
+    if recordings_without_labels:
+        issues.append("EVENTS_HAVE_NO_SUPERVISED_LABEL_COLUMNS")
+    if recordings_without_timed_labels:
+        issues.append("LABELLED_EVENTS_HAVE_UNKNOWN_ONSET")
     missing_channels = any(not item["channels_present"] for item in recordings)
     invalid_channels = any(
         item["channels_present"] and bool(item["channels"]["issues"])
@@ -239,24 +332,32 @@ def audit_bids_root(
     )
     blocked = (
         not recordings
-        or not has_license
+        or not license_declared
         or invalid_events
         or invalid_channels
         or channel_count_invalid
         or missing_sampling_frequency
         or (require_events and missing_events)
         or (require_channels and missing_channels)
+        or (require_supervised_labels and bool(recordings_without_labels))
+        or (require_timed_labels and bool(recordings_without_timed_labels))
     )
     return {
         "schema": "oranthra.nira-bids-audit.v1",
         "dataset_root": str(root),
         "dataset_description": description,
-        "license_file_present": has_license,
+        "license_file_present": has_license_file,
+        "license_declared": license_declared,
+        "license_metadata": license_metadata,
         "recording_count": len(recordings),
         "recordings": recordings,
         "issues": issues,
         "events_required": require_events,
         "channels_required": require_channels,
+        "supervised_labels_required": require_supervised_labels,
+        "timed_labels_required": require_timed_labels,
+        "recordings_without_supervised_labels": recordings_without_labels,
+        "recordings_without_timed_labels": recordings_without_timed_labels,
         "sampling_frequency_missing_count": sum(
             item["sampling_frequency_hz"] is None for item in recordings
         ),
@@ -269,8 +370,10 @@ def audit_bids_root(
         "status": "BLOCKED" if blocked else ("PASS_WITH_WARNINGS" if issues else "PASS"),
         "limitations": [
             "No raw samples were decoded or quality-scored.",
+            "BIDS event-table validity is not proof of supervised label readiness.",
+            "Negative event onsets are valid BIDS values; labelled rows with n/a onset cannot be sample-aligned without another timing source.",
             "Event labels were not compared with hardware trigger traces.",
-            "A present LICENSE file is not proof that every intended use is permitted.",
+            "A declared license is not proof that every intended use is permitted.",
             "Signal units, reference, preprocessing lineage and participant consent require separate review.",
         ],
     }
@@ -281,12 +384,16 @@ def main() -> None:
     parser.add_argument("dataset_root", type=Path)
     parser.add_argument("--require-events", action="store_true")
     parser.add_argument("--require-channels", action="store_true")
+    parser.add_argument("--require-supervised-labels", action="store_true")
+    parser.add_argument("--require-timed-labels", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = audit_bids_root(
         args.dataset_root,
         require_events=args.require_events,
         require_channels=args.require_channels,
+        require_supervised_labels=args.require_supervised_labels,
+        require_timed_labels=args.require_timed_labels,
     )
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
