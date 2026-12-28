@@ -223,7 +223,6 @@ def _read_events(
     path: Path,
     *,
     label_columns: Sequence[str] = (),
-    require_markers: bool = False,
 ) -> dict[str, Any]:
     """Read BIDS events while separating BIDS validity from training readiness.
 
@@ -332,6 +331,7 @@ def audit_bids_root(
     *,
     require_events: bool = False,
     require_channels: bool = False,
+    require_markers: bool = False,
     require_supervised_labels: bool = False,
     require_timed_labels: bool = False,
     label_columns: Sequence[str] = (),
