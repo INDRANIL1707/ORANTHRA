@@ -15,6 +15,14 @@ from .hypothesis import (
     IIPEIntentHypothesisAdapter,
 )
 from .nira_adapter import NIRAIIPEFeatureAdapter
+from .pipeline import (
+    IdentityNIRAEmbeddingProjector,
+    InteractionPipelineTick,
+    NIRAEmbeddingProjector,
+    NIRAIngressResult,
+    ORANTHRAInteractionPipeline,
+    ProjectedNIRAFeatures,
+)
 
 __all__ = [
     "IIPEConfig",
@@ -32,4 +40,10 @@ __all__ = [
     "IIPEIntentHypothesis",
     "IIPEIntentHypothesisAdapter",
     "NIRAIIPEFeatureAdapter",
+    "IdentityNIRAEmbeddingProjector",
+    "InteractionPipelineTick",
+    "NIRAEmbeddingProjector",
+    "NIRAIngressResult",
+    "ORANTHRAInteractionPipeline",
+    "ProjectedNIRAFeatures",
 ]
