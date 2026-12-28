@@ -96,7 +96,7 @@ class CausalResidualBlock(nn.Module):
         self.pointwise = nn.Conv1d(channels, channels, kernel_size=1)
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self, x: torch.Tensor, sample_mask: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         y = self.depthwise(F.pad(x, (self.left_padding, 0)))
         y = self.norm(y.transpose(1, 2)).transpose(1, 2)
         y = F.gelu(y)
@@ -187,7 +187,7 @@ class NIRAWindowModel(nn.Module):
         x = x + channel_context + quality_context + sample_context
 
         for block in self.blocks:
-            x = block(x, sample_mask)
+            x = block(x)
 
         return x, valid_window
 
