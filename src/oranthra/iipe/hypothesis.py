@@ -97,6 +97,27 @@ class IIPEIntentHypothesisAdapter:
             raise ValueError("run_id must be non-empty")
         if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
             raise ValueError("now_ns must be a non-negative integer")
+        if (
+            assessment.calibration_status != "uncalibrated"
+            or assessment.decision_status != "shadow_only"
+            or assessment.authority != "none"
+        ):
+            raise ValueError("IIPE input must remain uncalibrated, shadow-only and non-authoritative")
+        if assessment.created_at_ns > now_ns:
+            raise ValueError("IIPE assessment creation time cannot be in the future")
+        if assessment.expires_at_ns <= assessment.created_at_ns:
+            raise ValueError("IIPE assessment expiry must follow creation time")
+        if (
+            len(assessment.checkpoint_sha256) != 64
+            or any(character not in "0123456789abcdef" for character in assessment.checkpoint_sha256)
+        ):
+            raise ValueError("IIPE assessment checkpoint hash must be lowercase SHA-256")
+        if (
+            not assessment.evidence_refs
+            or len(set(assessment.evidence_refs)) != len(assessment.evidence_refs)
+            or any(not isinstance(ref, str) or not ref.strip() for ref in assessment.evidence_refs)
+        ):
+            raise ValueError("IIPE assessment must carry unique non-empty evidence references")
         reasons = [
             "model_scores_uncalibrated",
             "shadow_only_no_authority",
