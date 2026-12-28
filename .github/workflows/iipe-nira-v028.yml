@@ -44,8 +44,12 @@ jobs:
             tests/test_nira_bids_audit.py \
             tests/test_nira_model.py \
             tests/test_nira_training_data.py \
+            tests/test_nira_runtime.py \
+            tests/test_nira_iipe_adapter.py \
             tests/test_intent_runtime.py \
+            tests/test_intent_hypothesis_store.py \
             tests/test_intent_command_bridge.py \
+            tests/test_os_runtime.py \
             tests/test_os_contract_schemas.py \
             tests/test_rt_jepa_wsm_model.py \
             tests/test_rt_jepa_wsm_streaming.py
