@@ -13,6 +13,11 @@ def make_config():
         bandpass_hz=(0.5, 40.0),
         preprocessing_ref="test-preprocessing-v1",
         class_names=("NO_CONTROL", "left", "right"),
+        observed_class_ids=(0, 1, 2),
+        quality_feature_names=(
+            "finite_sample_fraction", "artifact_proxy_fraction",
+            "quality_proxy_3", "quality_proxy_4",
+        ),
         quality_dim=4,
         hidden_dim=16,
         kernel_size=5,
@@ -86,6 +91,10 @@ def test_nira_config_requires_exact_modality_and_null_class():
             bandpass_hz=(0.5, 40.0),
             preprocessing_ref="test",
             class_names=("left", "right"),
+            observed_class_ids=(0, 1),
+            quality_feature_names=(
+                "q0", "q1", "q2", "q3"
+            ),
         )
 
 
@@ -118,6 +127,7 @@ def test_nira_observed_class_mask_excludes_unobserved_no_control_class():
         preprocessing_ref="segmented-sem-windows-v1",
         class_names=("NO_CONTROL", "word-001", "word-002"),
         observed_class_ids=(1, 2),
+        quality_feature_names=("q0", "q1", "q2", "q3"),
         interaction_evidence_eligible=False,
         hidden_dim=8,
         kernel_size=5,
@@ -146,6 +156,7 @@ def test_nira_loss_rejects_label_for_class_without_observed_support():
         preprocessing_ref="segmented-sem-windows-v1",
         class_names=("NO_CONTROL", "word-001"),
         observed_class_ids=(1,),
+        quality_feature_names=("q0", "q1", "q2", "q3"),
         hidden_dim=8,
         kernel_size=5,
         dilations=(1,),
@@ -176,6 +187,7 @@ def test_nira_config_rejects_duplicate_or_invalid_observed_class_ids():
             preprocessing_ref="test",
             class_names=("NO_CONTROL", "left"),
             observed_class_ids=(1, 1),
+            quality_feature_names=("q0", "q1", "q2", "q3"),
         )
     with pytest.raises(ValueError, match="observed_class_ids"):
         NIRAConfig(
@@ -186,6 +198,7 @@ def test_nira_config_rejects_duplicate_or_invalid_observed_class_ids():
             preprocessing_ref="test",
             class_names=("NO_CONTROL", "left"),
             observed_class_ids=(2,),
+            quality_feature_names=("q0", "q1", "q2", "q3"),
         )
 
 
@@ -199,5 +212,6 @@ def test_nira_config_cannot_be_interaction_eligible_without_observed_no_control(
             preprocessing_ref="target-only-v1",
             class_names=("NO_CONTROL", "word-001"),
             observed_class_ids=(1,),
+            quality_feature_names=("q0", "q1", "q2", "q3"),
             interaction_evidence_eligible=True,
         )
