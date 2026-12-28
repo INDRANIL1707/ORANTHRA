@@ -123,3 +123,6 @@ The entire workbench is labelled SYNTHETIC_MODEL_ONLY. It must not be interprete
 
 
 The realized-effect feature vector includes a dedicated NONVISUAL_OUTPUT_REPORTED state. Audio/haptic/conventional output must carry its own provider receipt and is not represented as visual scanout or optical measurement. Synthetic gaze/task response is applied only when the appropriate simulated provider output is recorded.
+
+
+Nonvisual interaction lifecycle is supported by the presentation event schema through NONVISUAL_OUTPUT_RECEIPT. It uses OUTPUT_TIME, producer INTERACTION_OUTPUT_PROVIDER, provider configuration/calibration references and an explicit modality (AUDIO/HAPTIC/CONVENTIONAL). Subsequent response events may cite this receipt. This branch is distinct from visual scanout and optical metrology.
