@@ -185,10 +185,10 @@ The converter creates:
 No filtering or resampling is performed by this converter. The released BDF is already processed upstream at 512 Hz with 20–210 Hz filtering and mains notch, then segmented into 4-second epochs. MNE reads electrophysiology data in Volts; the adapter multiplies by 1e6 to provide the microvolt scale declared by the BIDS channel sidecar. It records this transformation in the preprocessing manifest. It does not apply another gain, filter or resampling operation.
 
 The four quality features are numerical proxies, not a validated artifact detector or physical SNR:
-1. finite sample fraction;
-2. fraction of exactly repeated adjacent samples;
-3. fraction of robust absolute z-scores above 8;
-4. fraction of samples in repeated minimum/maximum plateaus of at least three samples.
+1. fraction of channels marked good in the BIDS channel status table;
+2. fraction of exactly repeated adjacent samples over good channels;
+3. fraction of robust absolute z-scores above 8 over good channels;
+4. fraction of samples in repeated minimum/maximum plateaus of at least three samples over good channels.
 
 The exact names and order are recorded in the model config and preprocessing report. They must not be described as SNR, electrode-contact quality or amplifier clipping detection.
 
