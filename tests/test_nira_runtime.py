@@ -90,6 +90,7 @@ def window(
         calibration_ref=calibration_ref,
         provenance_ref=f"protected-recording:{window_id}",
         quality_state=quality_state,
+        quality_feature_names=("q0", "q1", "q2", "q3"),
         signal=(
             torch.randn(3, sample_count)
             if signal is None else signal
@@ -308,3 +309,16 @@ def test_nira_resident_service_rejects_unregistered_quality_contract():
             model_version="0.1.0",
             checkpoint_sha256="e" * 64,
         )
+
+
+def test_nira_runtime_rejects_same_dimension_but_different_quality_semantics():
+    service = make_service()
+    mismatched = window()
+    object.__setattr__(
+        mismatched,
+        "quality_feature_names",
+        ("snr", "clipping", "contact", "artifact"),
+    )
+    result = service.process_window(mismatched, now_ns=102)
+    assert result.status is NIRAResultStatus.REJECTED
+    assert result.reason == "quality_feature_schema_mismatch"
