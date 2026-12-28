@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import json
-import math
 import re
 import threading
 from typing import Any, Mapping
@@ -177,8 +176,13 @@ class PresentationLifecycleLedger:
             physical = event.get("physical_effect")
             if not isinstance(physical, Mapping):
                 raise ValueError("scanout receipt requires physical_effect")
-            if not physical.get("provider_receipt_ref") or not isinstance(physical.get("scanout_sequence"), int):
+            if not physical.get("provider_receipt_ref") or isinstance(physical.get("scanout_sequence"), bool) or not isinstance(physical.get("scanout_sequence"), int):
                 raise ValueError("scanout receipt requires provider receipt and scanout sequence")
+            output_status = physical.get("output_status")
+            if effect == "SCANNED_OUT" and output_status not in {"REPORTED", "PARTIAL"}:
+                raise ValueError("SCANNED_OUT requires REPORTED or PARTIAL output status")
+            if effect == "UNKNOWN" and output_status not in {"UNKNOWN", "NOT_PRESENTED"}:
+                raise ValueError("UNKNOWN scanout requires UNKNOWN or NOT_PRESENTED output status")
         if kind is PresentationEventKind.SUBSEQUENT_RESPONSE and not event.get("response_refs"):
             raise ValueError("subsequent response requires observation/evidence references")
         if kind is PresentationEventKind.OUTCOME_ASSESSMENT:
@@ -207,6 +211,31 @@ class PresentationLifecycleLedger:
                 if prior_digest != digest:
                     raise ValueError("event_id reused with different content")
                 return LedgerAppendResult(False, event_id, digest, "identical event replay ignored")
+
+            # A presentation plan has one immutable semantic proposal and one
+            # terminal admission decision. A changed proposal/decision needs a
+            # new plan/version, not an overwrite of the old causal history.
+            plan_events = [
+                existing for existing in self._events.values()
+                if existing["episode_id"] == event["episode_id"]
+                and existing["plan_id"] == event["plan_id"]
+            ]
+            if kind is PresentationEventKind.PRESENTATION_PROPOSED and any(
+                existing["event_kind"] == PresentationEventKind.PRESENTATION_PROPOSED.value
+                for existing in plan_events
+            ):
+                raise ValueError("plan already has a presentation proposal")
+            if kind in {
+                PresentationEventKind.PRESENTATION_ADMITTED,
+                PresentationEventKind.PRESENTATION_REJECTED,
+            } and any(
+                existing["event_kind"] in {
+                    PresentationEventKind.PRESENTATION_ADMITTED.value,
+                    PresentationEventKind.PRESENTATION_REJECTED.value,
+                }
+                for existing in plan_events
+            ):
+                raise ValueError("plan already has a terminal admission decision")
 
             parent_events = []
             for parent_id in event["causal_parent_ids"]:
@@ -259,16 +288,13 @@ class PresentationLifecycleLedger:
             return json.loads(json.dumps(event)) if event is not None else None
 
     def events_for_plan(self, episode_id: str, plan_id: str) -> tuple[dict[str, Any], ...]:
+        # Dict insertion order is the ledger append order. Do not sort by
+        # timestamps from incomparable source clocks or by producer identity.
         with self._lock:
             selected = [
                 event for event in self._events.values()
                 if event["episode_id"] == episode_id and event["plan_id"] == plan_id
             ]
-            selected.sort(key=lambda event: (
-                event["producer"]["producer_id"],
-                event["producer_sequence"],
-                event["event_id"],
-            ))
             return tuple(json.loads(json.dumps(event)) for event in selected)
 
     @property
