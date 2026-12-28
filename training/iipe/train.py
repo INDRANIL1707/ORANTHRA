@@ -91,6 +91,10 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
         raise ValueError("valid_mask must be a boolean array")
     if data["feature_mask"].shape != features.shape or data["feature_mask"].dtype != np.bool_:
         raise ValueError("feature_mask must be boolean [N,T,F] and match features")
+    if np.any(data["valid_mask"] & ~data["feature_mask"].any(axis=-1)):
+        raise ValueError("valid event cannot have every feature dimension masked")
+    if np.any(data["features"][~data["feature_mask"]] != 0):
+        raise ValueError("masked feature dimensions must be zero-filled by the sequence packer")
     for key in ("features", "quality", "time_features"):
         if not np.issubdtype(data[key].dtype, np.number) or not np.isfinite(data[key]).all():
             raise ValueError(f"{key} must be finite numeric data")
@@ -101,6 +105,9 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     for name in ("intent_labels", "target_labels", "state_labels"):
         if np.any(data[name] < -1):
             raise ValueError(f"{name} may use only -1 as the unannotated sentinel")
+    for name in ("intent_labels", "target_labels", "state_labels"):
+        if np.any(data[name] < -1):
+            raise ValueError(f"{name} may use only -1 as unannotated sentinel")
     abstain = data["abstain_labels"]
     if np.any((abstain < -1) | (abstain > 1)):
         raise ValueError("abstain_labels values must be -1, 0 or 1")
@@ -272,6 +279,28 @@ def run(args) -> dict[str, object]:
         raise ValueError("model config must be a JSON object")
     vocabularies = config_data.pop("vocabularies", {})
     config = IIPEConfig(**config_data)
+    expected_vocab_sizes = {
+        "source": config.source_count,
+        "event_type": config.event_type_count,
+        "evidence_role": config.role_count,
+        "intent": config.intent_count,
+        "target": config.target_count,
+        "interaction_state": config.state_count,
+    }
+    if not isinstance(vocabularies, dict):
+        raise ValueError("vocabularies must be an object")
+    for name, expected_size in expected_vocab_sizes.items():
+        values = vocabularies.get(name)
+        if not isinstance(values, list) or len(values) != expected_size:
+            raise ValueError(f"vocabularies.{name} must contain exactly {expected_size} entries")
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError(f"vocabularies.{name} entries must be non-empty strings")
+        if len(set(values)) != len(values):
+            raise ValueError(f"vocabularies.{name} entries must be unique")
+    if vocabularies["intent"][0] != "NO_INTENT" or vocabularies["target"][0] != "NO_TARGET":
+        raise ValueError("intent/target class zero must be NO_INTENT/NO_TARGET")
+    if vocabularies["source"][0] != "UNKNOWN":
+        raise ValueError("source vocabulary class zero must be UNKNOWN")
     if config.feature_dim != data["features"].shape[-1]:
         raise ValueError("model feature_dim does not match NPZ feature dimension")
     if config.quality_dim != data["quality"].shape[-1]:
@@ -394,6 +423,7 @@ def run(args) -> dict[str, object]:
         "train_history": history,
         "test_diagnostic_metrics": test_metrics,
         "metric_caveat": "Diagnostic accuracy/loss only; calibration, false activation/hour, risk-coverage and task-level human study remain separate gates.",
+        "training_data_sha256": sha256_file(args.dataset),
         "raw_participant_recordings_included": False,
     }
     report_path = output_dir / "metrics_report.json"
@@ -430,6 +460,8 @@ def run(args) -> dict[str, object]:
         ),
         "metrics_report_sha256": report_digest,
         "weights_sha256": weights_digest,
+        "training_data_sha256": sha256_file(args.dataset),
+        "preprocessing_manifest_sha256": source_manifest.get("preprocessing_manifest_sha256"),
         "permission_refs": [source_manifest["permission_ref"]],
         "status": "completed",
         "created_at_ns": now,
