@@ -1,0 +1,53 @@
+import json
+from pathlib import Path
+
+from training.nira.bids_audit import audit_bids_root
+
+
+def make_dataset(tmp_path: Path, *, with_events=True):
+    root = tmp_path / "dataset"
+    eeg_dir = root / "sub-01" / "eeg"
+    eeg_dir.mkdir(parents=True)
+    (root / "dataset_description.json").write_text(
+        json.dumps({"Name": "test", "BIDSVersion": "1.9.0"}),
+        encoding="utf-8",
+    )
+    (root / "LICENSE").write_text("terms must be reviewed", encoding="utf-8")
+    recording = eeg_dir / "sub-01_task-imagined_eeg.vhdr"
+    recording.write_text("placeholder header", encoding="utf-8")
+    (eeg_dir / "sub-01_task-imagined_eeg.json").write_text(
+        json.dumps({"SamplingFrequency": 1000, "EEGChannelCount": 64}),
+        encoding="utf-8",
+    )
+    if with_events:
+        (eeg_dir / "sub-01_task-imagined_events.tsv").write_text(
+            "onset\tduration\ttrial_type\n0.5\t1.0\tleft\n",
+            encoding="utf-8",
+        )
+    return root
+
+
+def test_bids_audit_accepts_metadata_and_valid_event_table(tmp_path):
+    report = audit_bids_root(make_dataset(tmp_path), require_events=True)
+    assert report["status"] == "PASS"
+    assert report["recording_count"] == 1
+    assert report["recordings"][0]["events"]["valid_event_count"] == 1
+
+
+def test_missing_events_are_reported_and_blocked_when_required(tmp_path):
+    root = make_dataset(tmp_path, with_events=False)
+    report = audit_bids_root(root, require_events=True)
+    assert report["status"] == "BLOCKED"
+    assert report["missing_event_recording_count"] == 1
+
+
+def test_malformed_event_times_are_blocked(tmp_path):
+    root = make_dataset(tmp_path)
+    event_file = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    event_file.write_text(
+        "onset\tduration\ttrial_type\nnot-a-number\t1.0\tleft\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True)
+    assert report["status"] == "BLOCKED"
+    assert any("EVENTS_INVALID" in issue for issue in report["issues"])
