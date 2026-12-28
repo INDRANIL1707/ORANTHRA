@@ -115,6 +115,7 @@ class IIPEInferenceSession:
     hidden: torch.Tensor
     started_at_ns: int
     last_event_time_ns: int = -1
+    last_watermark_ns: int = -1
     last_processed_sequence: dict[tuple[str, str], int] = field(default_factory=dict)
     assessment_sequence: int = 0
     lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
@@ -247,35 +248,42 @@ class IIPEStreamingService:
         if not isinstance(event, IIPEInputEvent):
             raise ValueError("event must be IIPEInputEvent")
         with self._lock:
-            if event.session_id not in self._sessions:
-                raise KeyError(f"unknown IIPE session: {event.session_id}")
-            if len(event.features) != self.model.config.feature_dim:
-                raise ValueError("event feature dimension does not match model")
-            if len(event.quality) != self.model.config.quality_dim:
-                raise ValueError("event quality dimension does not match model")
-            if event.timestamp_uncertainty_ns > self.max_clock_uncertainty_ns:
-                return "clock_uncertainty_exceeded"
-            if event.source_id not in self.indices["source"]:
-                raise ValueError(f"unknown source vocabulary label: {event.source_id}")
-            if event.event_type not in self.indices["event_type"]:
-                raise ValueError(f"unknown event-type vocabulary label: {event.event_type}")
-            if event.evidence_role not in self.indices["evidence_role"]:
-                raise ValueError(f"unknown evidence-role vocabulary label: {event.evidence_role}")
+            session = self._sessions.get(event.session_id)
+        if session is None:
+            raise KeyError(f"unknown IIPE session: {event.session_id}")
+        if len(event.features) != self.model.config.feature_dim:
+            raise ValueError("event feature dimension does not match model")
+        if len(event.quality) != self.model.config.quality_dim:
+            raise ValueError("event quality dimension does not match model")
+        if event.timestamp_uncertainty_ns > self.max_clock_uncertainty_ns:
+            return "clock_uncertainty_exceeded"
+        if event.source_id not in self.indices["source"]:
+            raise ValueError(f"unknown source vocabulary label: {event.source_id}")
+        if event.event_type not in self.indices["event_type"]:
+            raise ValueError(f"unknown event-type vocabulary label: {event.event_type}")
+        if event.evidence_role not in self.indices["evidence_role"]:
+            raise ValueError(f"unknown evidence-role vocabulary label: {event.evidence_role}")
 
-            ids = self._seen_event_ids[event.session_id]
-            sequences = self._seen_sequences[event.session_id]
-            sequence_key = (event.stream_id, event.source_clock_epoch, event.sequence)
-            if event.event_id in ids or sequence_key in sequences:
-                self.duplicate_count += 1
-                return "duplicate"
-            pending = self._pending[event.session_id]
-            if len(pending) >= self.max_pending_events:
-                self.backpressure_count += 1
-                return "backpressure"
-
-            self._remember(event.session_id, event)
-            pending.append(event)
-            return "accepted"
+        # Session lock then service lock is the consistent lock order used by
+        # advance/reset; a capture event behind the committed watermark is late.
+        with session.lock:
+            if event.event_time_ns + event.timestamp_uncertainty_ns <= session.last_watermark_ns:
+                self.stale_count += 1
+                return "late_after_watermark"
+            with self._lock:
+                ids = self._seen_event_ids[event.session_id]
+                sequences = self._seen_sequences[event.session_id]
+                sequence_key = (event.stream_id, event.source_clock_epoch, event.sequence)
+                if event.event_id in ids or sequence_key in sequences:
+                    self.duplicate_count += 1
+                    return "duplicate"
+                pending = self._pending[event.session_id]
+                if len(pending) >= self.max_pending_events:
+                    self.backpressure_count += 1
+                    return "backpressure"
+                self._remember(event.session_id, event)
+                pending.append(event)
+                return "accepted"
 
     @torch.inference_mode()
     def advance(
@@ -291,26 +299,29 @@ class IIPEStreamingService:
             raise ValueError("max_events must be positive")
 
         with self._lock:
-            if session_id not in self._sessions:
-                raise KeyError(f"unknown IIPE session: {session_id}")
-            session = self._sessions[session_id]
-            pending = self._pending[session_id]
-            ready = [
-                event for event in pending
-                if event.event_time_ns + event.timestamp_uncertainty_ns <= watermark_ns
-            ]
-            ready.sort(key=lambda event: (
-                event.event_time_ns, event.stream_id, event.sequence, event.event_id
-            ))
-            selected = ready[:max_events]
-            selected_ids = {event.event_id for event in selected}
-            self._pending[session_id] = [
-                event for event in pending if event.event_id not in selected_ids
-            ]
+            session = self._sessions.get(session_id)
+        if session is None:
+            raise KeyError(f"unknown IIPE session: {session_id}")
 
         assessments: list[IIPEEventAssessment] = []
         rejected: list[IIPERejectedEvent] = []
         with session.lock:
+            if watermark_ns < session.last_watermark_ns:
+                raise ValueError("session watermark must be monotonic")
+            with self._lock:
+                pending = self._pending[session_id]
+                ready = [
+                    event for event in pending
+                    if event.event_time_ns + event.timestamp_uncertainty_ns <= watermark_ns
+                ]
+                ready.sort(key=lambda event: (
+                    event.event_time_ns, event.stream_id, event.sequence, event.event_id
+                ))
+                selected = ready[:max_events]
+                selected_ids = {event.event_id for event in selected}
+                self._pending[session_id] = [
+                    event for event in pending if event.event_id not in selected_ids
+                ]
             for event in selected:
                 if event.expires_at_ns <= watermark_ns:
                     self.expired_count += 1
@@ -411,6 +422,7 @@ class IIPEStreamingService:
                 session.last_event_time_ns = event.event_time_ns
                 session.last_processed_sequence[sequence_key] = event.sequence
 
+            session.last_watermark_ns = watermark_ns
         with self._lock:
             remaining = len(self._pending[session_id])
         return IIPEAdvanceResult(
@@ -426,18 +438,20 @@ class IIPEStreamingService:
         if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
             raise ValueError("now_ns must be non-negative")
         with self._lock:
-            if session_id not in self._sessions:
-                raise KeyError(f"unknown IIPE session: {session_id}")
-            session = self._sessions[session_id]
-            self._pending[session_id].clear()
-            with session.lock:
-                session.hidden = self.model.initial_state(1, device=self.device)
-                session.last_event_time_ns = -1
-                session.last_processed_sequence.clear()
-                session.assessment_sequence = 0
-                session.started_at_ns = now_ns
-            self._seen_event_ids[session_id].clear()
-            self._seen_sequences[session_id].clear()
+            session = self._sessions.get(session_id)
+        if session is None:
+            raise KeyError(f"unknown IIPE session: {session_id}")
+        with session.lock:
+            with self._lock:
+                self._pending[session_id].clear()
+                self._seen_event_ids[session_id].clear()
+                self._seen_sequences[session_id].clear()
+            session.hidden = self.model.initial_state(1, device=self.device)
+            session.last_event_time_ns = -1
+            session.last_watermark_ns = -1
+            session.last_processed_sequence.clear()
+            session.assessment_sequence = 0
+            session.started_at_ns = now_ns
 
 
 __all__ = [
