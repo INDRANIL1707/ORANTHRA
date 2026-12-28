@@ -362,7 +362,15 @@ def audit_nemar_release(
     if missing_or_annexed:
         warnings.append("SIGNAL_OBJECTS_NOT_FULLY_MATERIALIZED")
 
-    if profile["modality"] == "eeg":
+    if errors:
+        training_gate = {
+            "status": "BLOCKED_SOURCE_PROFILE_VALIDATION",
+            "reason": (
+                "The local release does not satisfy the pinned source profile. "
+                "Resolve all source metadata, channel, event and marker errors before training."
+            ),
+        }
+    elif profile["modality"] == "eeg":
         training_gate = {
             "status": "BLOCKED",
             "reason": (
