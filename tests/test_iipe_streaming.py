@@ -66,6 +66,7 @@ def event(
     return IIPEInputEvent(
         event_id=event_id,
         session_id="session-1",
+        candidate_id=candidate_id,
         stream_id=stream_id,
         sequence=sequence,
         source_id=source_id,
@@ -93,6 +94,7 @@ def test_service_emits_uncalibrated_non_authoritative_assessment():
     result = service.advance("session-1", watermark_ns=102)
     assert len(result.assessments) == 1
     assessment = result.assessments[0]
+    assert assessment.candidate_id == "candidate-1"
     assert assessment.calibration_status == "uncalibrated"
     assert assessment.decision_status == "shadow_only"
     assert assessment.authority == "none"
@@ -205,3 +207,25 @@ def test_reset_clears_queue_state_and_starts_a_new_session_epoch():
     assert session.started_at_ns == 500
     assert service._pending["session-1"] == []
     assert service.ingest(event(event_id="event-after-reset", event_time_ns=510)) == "accepted"
+
+
+def test_assessment_carries_bounded_candidate_evidence_history():
+    service = make_service(max_evidence_history=16)
+    assert service.ingest(event(event_id="event-a", sequence=0, event_time_ns=100)) == "accepted"
+    assert service.ingest(event(
+        event_id="event-b",
+        stream_id="voice-stream",
+        sequence=0,
+        event_time_ns=101,
+        source_id="voice",
+        event_type="voice_command",
+        evidence_role="command",
+    )) == "accepted"
+    result = service.advance("session-1", watermark_ns=110)
+    assert len(result.assessments) == 2
+    first, second = result.assessments
+    assert "event-a" in first.evidence_refs
+    assert "event-a" in second.evidence_refs
+    assert "event-b" in second.evidence_refs
+    assert "provenance:event-a" in second.evidence_refs
+    assert first.candidate_id == second.candidate_id == "candidate-1"
