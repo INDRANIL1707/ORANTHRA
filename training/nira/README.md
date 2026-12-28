@@ -146,3 +146,74 @@ The pinned silent-articulation adapter records the following four observed proxi
 4. fraction of samples belonging to repeated minimum/maximum plateaus of at least three samples.
 
 These are numeric quality covariates, not a clinically validated artifact detector, physiological SNR estimate or hardware-rail clipping detector. Their names are stored in the generated NIRA configuration and preprocessing manifest. Any new data adapter must supply its own ordered quality names and versioned semantics; it must not reuse these names by dimensional coincidence.
+
+
+## Reproducible NEMAR sEMG conversion
+
+The pinned nm001437 converter is source-controlled at training/nira/prepare_nemar_semg.py. It accepts the exact v1.0.0 BIDS derivative only after audit_nemar_release verifies the 20 × 5 participant/session inventory, all 100 session event tables, six-channel typed maps, 512 Hz sidecars, 100 four-second trials per session, total 10,000 trials, and materialized BDF objects.
+
+A version-pinned download can be prepared with the NEMAR Python client. Install the client and MNE reader dependency:
+
+    python -m pip install "nemar-py[datalad]" "mne>=1.8,<2"
+
+Retrieve the named release rather than following a floating latest version:
+
+    nemar-py download nm001437 --tag v1.0.0 -o /secure/data/nm001437
+
+Then run the converter in either split regime:
+
+    python -m training.nira.prepare_nemar_semg \
+      --dataset-root /secure/data/nm001437 \
+      --output-dir /secure/runs/nm001437-semgsplit \
+      --split-mode participant_disjoint \
+      --seed 41
+
+    python -m training.nira.prepare_nemar_semg \
+      --dataset-root /secure/data/nm001437 \
+      --output-dir /secure/runs/nm001437-sessionforward \
+      --split-mode session_forward \
+      --seed 41
+
+participant_disjoint assigns 12 participants to training, 4 to validation, and 4 to test. session_forward uses sessions 1–3 for training, session 4 for validation, and session 5 for test within each participant. The latter tests within-participant temporal drift; it is not a test of unseen-person generalization.
+
+The converter creates:
+- nira_nm001437_semg_windows.npz: 10,000 non-overlapping 6 × 2,048 µV windows;
+- nira_splits.tsv: one row per original source trial, carrying participant, session, word and split identity;
+- nira_semg_config.json: exact channel order, sample rate, preprocessing reference, word class vocabulary, observed class support and ordered quality-feature schema;
+- nira_preprocessing_manifest.json: source files and hashes, exact split hash, converter-code hash, output/config hashes, unit scale, trial geometry and data-eligibility facts.
+
+No filtering or resampling is performed by this converter. The released BDF is already processed upstream at 512 Hz with 20–210 Hz filtering and mains notch, then segmented into 4-second epochs. MNE reads electrophysiology data in Volts; the adapter multiplies by 1e6 to provide the microvolt scale declared by the BIDS channel sidecar. It records this transformation in the preprocessing manifest. It does not apply another gain, filter or resampling operation.
+
+The four quality features are numerical proxies, not a validated artifact detector or physical SNR:
+1. finite sample fraction;
+2. fraction of exactly repeated adjacent samples;
+3. fraction of robust absolute z-scores above 8;
+4. fraction of samples in repeated minimum/maximum plateaus of at least three samples.
+
+The exact names and order are recorded in the model config and preprocessing report. They must not be described as SNR, electrode-contact quality or amplifier clipping detection.
+
+### The resulting model is not a live command sensor
+
+The converter preserves target-word labels as classes 1–100. Class 0 remains NO_CONTROL, but it is unobserved. Abstention labels are all -1 (unannotated). The generated model config therefore declares:
+- observed_class_ids = [1, ..., 100];
+- interaction_evidence_eligible = false;
+- no_control_sample_count = 0;
+- no_control_exposure_s = 0;
+- no abstention outcomes observed.
+
+The NIRA model masks unobserved classes from its output distribution and refuses training targets outside observed support. The NIRA-to-IIPE adapter rejects a checkpoint that is not explicitly interaction-eligible. The trainer will not accept interaction_evidence_eligible=true unless the preprocessing manifest contains a reviewed task/annotation gate, real timed NO_CONTROL exposure, both abstention labels, and both outcomes in train, validation and test.
+
+To train the target-word benchmark, first review the dataset-purpose permission record and then use the generated files:
+
+    python -m training.nira.train \
+      --dataset /secure/runs/nm001437-semgsplit/nira_nm001437_semg_windows.npz \
+      --splits /secure/runs/nm001437-semgsplit/nira_splits.tsv \
+      --config /secure/runs/nm001437-semgsplit/nira_semg_config.json \
+      --dataset-manifest /secure/manifests/nm001437-training-permission.json \
+      --preprocessing-manifest /secure/runs/nm001437-semgsplit/nira_preprocessing_manifest.json \
+      --split-mode participant_disjoint \
+      --seed 41 \
+      --model-id oranthra.nira.nm001437.sem-word-classifier \
+      --output-dir /secure/runs/nm001437-semgsplit/model
+
+This produces a task-only offline classifier checkpoint. It cannot be sent through the live NIRA-to-IIPE neural-evidence adapter. The model can be evaluated for word-classification, participant/session generalization and calibration-budget requirements; it cannot substantiate online command detection or false activations per hour. No training has been performed by adding this converter to the repository.
