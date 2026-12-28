@@ -221,6 +221,7 @@ class ORANTHRAOSRuntime:
         intent_bridge: IntentCommandBridge | None = None,
         journal: DurableJournal | None = None,
         predictive_runtime: RTJEPAWSMRuntime | None = None,
+        streaming_wsm_service: object | None = None,
     ) -> None:
         if not isinstance(os_layer, OranthraOSLayer):
             raise ValueError("os_layer must be OranthraOSLayer")
@@ -233,6 +234,7 @@ class ORANTHRAOSRuntime:
         self.intent_bridge = intent_bridge
         self.journal = journal
         self.predictive_runtime = predictive_runtime or RTJEPAWSMRuntime()
+        self.streaming_wsm_service = streaming_wsm_service
 
     def _record(self, event_type: str, payload: dict[str, object], *, now_ns: int) -> None:
         """Audit metadata only; never copy raw biometric payloads into the journal."""
@@ -544,6 +546,90 @@ class ORANTHRAOSRuntime:
             request_ttl_ns=request_ttl_ns,
             local_only=local_only,
         )
+
+    def attach_streaming_wsm_service(self, service: object) -> None:
+        """Attach an optional Torch backend without making it an OS dependency."""
+        required = ("create_session", "submit_observation", "submit_action", "advance")
+        if any(not callable(getattr(service, name, None)) for name in required):
+            raise ValueError("streaming WSM service does not satisfy the runtime adapter contract")
+        self.streaming_wsm_service = service
+
+    def _require_streaming_wsm(self):
+        if self.streaming_wsm_service is None:
+            raise RuntimeError("no streaming RT-JEPA–WSM backend is attached")
+        return self.streaming_wsm_service
+
+    def create_wsm_session(self, session_id: str, subject_id: str):
+        session = self._require_streaming_wsm().create_session(session_id, subject_id)
+        return session
+
+    def submit_wsm_observation(
+        self,
+        packet: PredictiveObservationPacket,
+        *,
+        now_ns: int,
+    ):
+        result = self._require_streaming_wsm().submit_observation(packet, now_ns=now_ns)
+        self._record(
+            "OS_WSM_STREAM_OBSERVATION",
+            {
+                "event_id": packet.event_id,
+                "modality": packet.modality.value,
+                "event_time_ns": packet.event_time_ns,
+                "status": result.status.value,
+            },
+            now_ns=now_ns,
+        )
+        return result
+
+    def submit_wsm_action(
+        self,
+        action: PredictiveActionRecord,
+        *,
+        now_ns: int,
+    ):
+        result = self._require_streaming_wsm().submit_action(action, now_ns=now_ns)
+        self._record(
+            "OS_WSM_STREAM_ACTION",
+            {
+                "action_id": action.action_id,
+                "action_kind": action.action_kind.value,
+                "executed_at_ns": action.executed_at_ns,
+                "execution_receipt_ref": action.execution_receipt_ref,
+                "status": result.status.value,
+            },
+            now_ns=now_ns,
+        )
+        return result
+
+    def advance_wsm_session(
+        self,
+        session_id: str,
+        *,
+        watermark_ns: int,
+        candidate_action_sequences=None,
+        candidate_action_refs: Sequence[str] = (),
+        horizon_ns: Sequence[int] | None = None,
+    ):
+        result = self._require_streaming_wsm().advance(
+            session_id,
+            watermark_ns=watermark_ns,
+            candidate_action_sequences=candidate_action_sequences,
+            candidate_action_refs=candidate_action_refs,
+            horizon_ns=horizon_ns,
+        )
+        self._record(
+            "OS_WSM_STREAM_TICK",
+            {
+                "session_id": session_id,
+                "status": result.status.value,
+                "reason": result.reason,
+                "prediction_id": result.prediction.prediction_id if result.prediction else None,
+                "canonical_state_mutated": False,
+            },
+            now_ns=watermark_ns,
+        )
+        return result
 
     def submit_predictive_observation(
         self,

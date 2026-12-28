@@ -308,6 +308,58 @@ class RTJEPAWSM(nn.Module):
         )
         return WSMForecast(horizon_index + 1, predicted, scale, logits)
 
+    def encode_stream_step(
+        self,
+        modalities: Mapping[str, torch.Tensor],
+        valid_masks: Mapping[str, torch.Tensor],
+        quality_features: Mapping[str, torch.Tensor],
+        time_features: Mapping[str, torch.Tensor],
+        previous_action: torch.Tensor,
+        *,
+        hidden: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Consume exactly one causal multimodal tick while retaining GRU state."""
+        batch_size, time_steps = self._validate_inputs(
+            modalities, valid_masks, quality_features, time_features
+        )
+        if time_steps != 1:
+            raise ValueError("encode_stream_step accepts exactly one time index")
+        if previous_action.shape != (batch_size, self.config.action_dim):
+            raise ValueError("previous_action must have shape [B,A]")
+        if not torch.isfinite(previous_action).all():
+            raise ValueError("previous_action must be finite")
+        if hidden is None:
+            hidden = self.initial_memory(batch_size, device=previous_action.device).unsqueeze(0)
+        if hidden.shape != (1, batch_size, self.config.memory_dim):
+            raise ValueError("hidden must have shape [1,B,memory_dim]")
+        fused, observed = self.fuse_modalities(
+            modalities, valid_masks, quality_features, time_features, target=False
+        )
+        recurrent_input = torch.cat((fused, previous_action.unsqueeze(1)), dim=-1)
+        state, next_hidden = self.context_gru(recurrent_input, hidden)
+        return state[:, 0], next_hidden, observed[:, 0]
+
+    def predict_from_memory(
+        self,
+        hidden: torch.Tensor,
+        candidate_action_sequences: torch.Tensor,
+    ) -> tuple[WSMForecast, ...]:
+        """Predict action-conditioned horizons from a persistent streaming state."""
+        if hidden.ndim != 3 or hidden.shape[0] != 1 or hidden.shape[2] != self.config.memory_dim:
+            raise ValueError("hidden must have shape [1,B,memory_dim]")
+        if candidate_action_sequences.ndim != 3 or candidate_action_sequences.shape[0] != hidden.shape[1]:
+            raise ValueError("candidate_action_sequences must have shape [B,H,A]")
+        if candidate_action_sequences.shape[1] < 1 or not torch.isfinite(candidate_action_sequences).all():
+            raise ValueError("candidate action sequence must be non-empty and finite")
+        if candidate_action_sequences.shape[2] != self.config.action_dim:
+            raise ValueError("candidate action dimension mismatch")
+        count = min(candidate_action_sequences.shape[1], self.config.max_horizons)
+        context_state = hidden[-1]
+        return tuple(
+            self._predict_one(context_state, candidate_action_sequences[:, :h], h - 1)
+            for h in range(1, count + 1)
+        )
+
     def predict(
         self,
         modalities: Mapping[str, torch.Tensor],
