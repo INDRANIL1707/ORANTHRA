@@ -39,7 +39,7 @@ TRIALS_PER_SESSION = 100
 PARTICIPANTS = 20
 SESSIONS_PER_PARTICIPANT = 5
 QUALITY_FEATURE_NAMES = (
-    "finite_sample_fraction",
+    "good_channel_fraction",
     "exact_flatline_adjacent_fraction",
     "robust_outlier_fraction_abs_z_gt_8",
     "repeated_extrema_plateau_fraction_run_ge_3",
@@ -58,12 +58,21 @@ def read_tsv(path: Path) -> list[dict[str, str]]:
         return list(reader)
 
 
-def _quality_features(window_uV: np.ndarray) -> np.ndarray:
+def _quality_features(
+    window_uV: np.ndarray,
+    *,
+    good_channel_fraction: float,
+) -> np.ndarray:
     """Return four observable QC proxies, not a physiological artifact diagnosis."""
     if window_uV.ndim != 2 or not np.isfinite(window_uV).all():
         raise ValueError("quality features require finite [C,T] microvolt samples")
-    channels, samples = window_uV.shape
-    finite_fraction = float(np.isfinite(window_uV).mean())
+    if (
+        isinstance(good_channel_fraction, bool)
+        or not isinstance(good_channel_fraction, (int, float))
+        or not math.isfinite(float(good_channel_fraction))
+        or not 0.0 < float(good_channel_fraction) <= 1.0
+    ):
+        raise ValueError("good_channel_fraction must be in (0,1]")
 
     differences = np.diff(window_uV, axis=1)
     flatline_fraction = (
@@ -102,7 +111,7 @@ def _quality_features(window_uV: np.ndarray) -> np.ndarray:
     plateau_fraction = float(np.mean(plateau))
 
     result = np.asarray(
-        [finite_fraction, flatline_fraction, outlier_fraction, plateau_fraction],
+        [float(good_channel_fraction), flatline_fraction, outlier_fraction, plateau_fraction],
         dtype=np.float32,
     )
     if not np.isfinite(result).all() or np.any(result < 0) or np.any(result > 1):
@@ -212,7 +221,10 @@ def prepare_session_windows(
             raise RuntimeError("internal window shape invariant failed")
 
         windows[index] = window.astype(np.float32)
-        quality[index] = _quality_features(window[channel_mask])
+        quality[index] = _quality_features(
+            window[channel_mask],
+            good_channel_fraction=float(channel_mask.mean()),
+        )
         class_labels[index] = word_index
         starts[index] = start
         ends[index] = end
