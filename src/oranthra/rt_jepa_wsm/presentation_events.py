@@ -341,6 +341,42 @@ class PresentationLifecycleLedger:
                     parent_events.append(parent)
 
             parent_kinds = {parent["event_kind"] for parent in parent_events}
+
+            # Enforce that the physical provider output matches the modality
+            # requested in the immutable semantic proposal.
+            if kind in {
+                PresentationEventKind.SCANOUT_RECEIPT,
+                PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT,
+            }:
+                admission_parent = next(
+                    (
+                        parent for parent in parent_events
+                        if parent["event_kind"] == PresentationEventKind.PRESENTATION_ADMITTED.value
+                    ),
+                    None,
+                )
+                if admission_parent is not None:
+                    proposal = next(
+                        (
+                            self._events[parent_id]
+                            for parent_id in admission_parent["causal_parent_ids"]
+                            if parent_id in self._events
+                            and self._events[parent_id]["event_kind"] == PresentationEventKind.PRESENTATION_PROPOSED.value
+                        ),
+                        None,
+                    )
+                    requested_modality = (
+                        proposal.get("semantic_action", {}).get("modality")
+                        if proposal is not None else None
+                    )
+                    actual_modality = (
+                        "VISUAL"
+                        if kind is PresentationEventKind.SCANOUT_RECEIPT
+                        else event.get("physical_effect", {}).get("modality")
+                    )
+                    if requested_modality != actual_modality:
+                        raise ValueError("physical output modality does not match admitted semantic request")
+
             required_parent = {
                 PresentationEventKind.PRESENTATION_ADMITTED: {PresentationEventKind.PRESENTATION_PROPOSED.value},
                 PresentationEventKind.PRESENTATION_REJECTED: {PresentationEventKind.PRESENTATION_PROPOSED.value},
