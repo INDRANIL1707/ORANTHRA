@@ -159,6 +159,8 @@ def test_nonvisual_admission_uses_provider_config_not_optical_config():
         "fallback_action_ref": None,
         "optical_state_report_ref": None,
     }
+    record.pop("optical_configuration_sha256")
+    record.pop("calibration_refs")
     record["provider_configuration_sha256"] = "d" * 64
     record["provider_calibration_refs"] = ["cal:haptic-provider:1"]
     assert errors(record) == []
