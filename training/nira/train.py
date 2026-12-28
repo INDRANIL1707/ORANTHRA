@@ -148,9 +148,11 @@ def validate_splits(
     }
     if any(len(index) == 0 for index in indices.values()):
         raise ValueError("train, validation and test must all contain windows")
+    valid_window = data["channel_mask"].any(axis=1) & data["sample_mask"].any(axis=1)
     for split, index in indices.items():
-        if not np.any(data["class_labels"][index] >= 0):
-            raise ValueError(f"{split} split has no labelled task windows")
+        labelled_valid = valid_window[index] & (data["class_labels"][index] >= 0)
+        if not np.any(labelled_valid):
+            raise ValueError(f"{split} split has no valid labelled task windows")
     audit["split_manifest_sha256"] = sha256_file(split_path)
     return indices, audit
 
@@ -281,6 +283,8 @@ def run(args) -> dict[str, object]:
         raise ValueError("NPZ quality dimension does not match NIRA config")
     if np.any(data["class_labels"] >= model_config.class_count):
         raise ValueError("class label outside configured NIRA vocabulary")
+    if not np.any(data["channel_mask"].any(axis=1) & data["sample_mask"].any(axis=1) & (data["class_labels"] >= 0)):
+        raise ValueError("training archive has no valid labelled NIRA windows")
 
     source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
     required = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
@@ -384,6 +388,7 @@ def run(args) -> dict[str, object]:
         "split_counts": {key: int(len(value)) for key, value in indices.items()},
         "history": history,
         "test_diagnostic_metrics": test_metrics,
+        "training_data_sha256": sha256_file(args.dataset),
         "metric_caveat": "Window accuracy and macro-F1 are diagnostics only; event-level FAR/hour, calibration, cross-session study and online latency are separate gates.",
         "raw_participant_recordings_included": False,
     }
@@ -418,6 +423,8 @@ def run(args) -> dict[str, object]:
         "environment_ref": f"python={platform.python_version()};torch={torch.__version__};numpy={np.__version__};device={device}",
         "metrics_report_sha256": report_hash,
         "weights_sha256": weights_hash,
+        "training_data_sha256": sha256_file(args.dataset),
+        "preprocessing_manifest_sha256": source_manifest.get("preprocessing_manifest_sha256"),
         "permission_refs": [source_manifest["permission_ref"]],
         "status": "completed",
         "created_at_ns": now,
