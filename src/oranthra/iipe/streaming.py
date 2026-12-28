@@ -25,6 +25,7 @@ from .model import IIPEStreamModel
 class IIPEInputEvent:
     event_id: str
     session_id: str
+    candidate_id: str
     stream_id: str
     sequence: int
     source_id: str
@@ -46,7 +47,7 @@ class IIPEInputEvent:
 
     def __post_init__(self) -> None:
         required_text = (
-            "event_id", "session_id", "stream_id", "source_id", "event_type",
+            "event_id", "session_id", "candidate_id", "stream_id", "source_id", "event_type",
             "evidence_role", "source_clock_domain", "source_clock_epoch",
             "clock_mapping_ref", "feature_schema_id", "calibration_ref",
             "provenance_ref",
@@ -84,6 +85,7 @@ class IIPEEventAssessment:
     assessment_id: str
     event_id: str
     session_id: str
+    candidate_id: str
     model_id: str
     model_version: str
     checkpoint_sha256: str
@@ -117,6 +119,7 @@ class IIPEInferenceSession:
     last_event_time_ns: int = -1
     last_watermark_ns: int = -1
     last_processed_sequence: dict[tuple[str, str], int] = field(default_factory=dict)
+    recent_evidence: list[tuple[str, tuple[str, ...], int]] = field(default_factory=list)
     assessment_sequence: int = 0
     lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
 
@@ -151,6 +154,7 @@ class IIPEStreamingService:
         max_recent_events: int = 8192,
         max_event_age_ns: int = 500_000_000,
         max_clock_uncertainty_ns: int = 5_000_000,
+        max_evidence_history: int = 256,
         device: str = "cpu",
     ) -> None:
         if not isinstance(model, IIPEStreamModel):
@@ -163,7 +167,10 @@ class IIPEStreamingService:
             character not in "0123456789abcdef" for character in checkpoint_sha256
         ):
             raise ValueError("checkpoint_sha256 must be lowercase SHA-256")
-        limits = (max_pending_events, max_recent_events, max_event_age_ns, max_clock_uncertainty_ns)
+        limits = (
+            max_pending_events, max_recent_events, max_event_age_ns,
+            max_clock_uncertainty_ns, max_evidence_history,
+        )
         if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in limits):
             raise ValueError("queue and age limits must be positive integers")
 
@@ -203,6 +210,7 @@ class IIPEStreamingService:
         self.max_recent_events = max_recent_events
         self.max_event_age_ns = max_event_age_ns
         self.max_clock_uncertainty_ns = max_clock_uncertainty_ns
+        self.max_evidence_history = max_evidence_history
 
         self._sessions: dict[str, IIPEInferenceSession] = {}
         self._pending: dict[str, list[IIPEInputEvent]] = {}
@@ -328,6 +336,7 @@ class IIPEStreamingService:
             working_hidden = session.hidden
             working_last_event_time = session.last_event_time_ns
             working_sequences = dict(session.last_processed_sequence)
+            working_evidence_history = list(session.recent_evidence)
             working_assessment_sequence = session.assessment_sequence
             expired_delta = stale_delta = invalid_delta = 0
             try:
@@ -401,16 +410,30 @@ class IIPEStreamingService:
                     abstain_score = float(torch.sigmoid(outputs["abstain_logits"][0]).cpu())
 
                     working_assessment_sequence += 1
-                    evidence_refs = tuple(dict.fromkeys((
+                    current_evidence_refs = (
                         event.event_id,
                         event.provenance_ref,
                         event.calibration_ref,
                         event.clock_mapping_ref,
-                    )))
+                    )
+                    working_evidence_history.append((
+                        event.candidate_id,
+                        current_evidence_refs,
+                        event.expires_at_ns,
+                    ))
+                    if len(working_evidence_history) > self.max_evidence_history:
+                        working_evidence_history = working_evidence_history[-self.max_evidence_history:]
+                    evidence_refs = tuple(dict.fromkeys(
+                        reference
+                        for candidate, references, expiry in working_evidence_history
+                        if candidate == event.candidate_id and expiry > watermark_ns
+                        for reference in references
+                    ))
                     assessment = IIPEEventAssessment(
                         assessment_id=f"iipe:{session_id}:{working_assessment_sequence}",
                         event_id=event.event_id,
                         session_id=session_id,
+                        candidate_id=event.candidate_id,
                         model_id=self.model_id,
                         model_version=self.model_version,
                         checkpoint_sha256=self.checkpoint_sha256,
@@ -445,6 +468,7 @@ class IIPEStreamingService:
             session.hidden = working_hidden
             session.last_event_time_ns = working_last_event_time
             session.last_processed_sequence = working_sequences
+            session.recent_evidence = working_evidence_history
             session.assessment_sequence = working_assessment_sequence
             self.expired_count += expired_delta
             self.stale_count += stale_delta
@@ -477,6 +501,7 @@ class IIPEStreamingService:
             session.last_event_time_ns = -1
             session.last_watermark_ns = -1
             session.last_processed_sequence.clear()
+            session.recent_evidence.clear()
             session.assessment_sequence = 0
             session.started_at_ns = now_ns
 
