@@ -31,8 +31,8 @@ def test_training_inputs_exclude_evaluator_truth_and_candidate_rollouts():
     assert "evaluator_truth" not in inputs
     assert "candidate_rollouts" not in inputs
     assert batch.evaluator_truth.shape == (3, 9, 8)
-    assert batch.past_actions.shape == (3, 9, 61)
-    assert batch.executed_actions.shape == (3, 8, 61)
+    assert batch.past_actions.shape == (3, 9, 62)
+    assert batch.executed_actions.shape == (3, 8, 62)
     assert batch.candidate_rollouts["visual_world_foveal"].shape == (3, 3, 32)
 
 
@@ -43,7 +43,7 @@ def test_typed_presentation_batch_trains_and_predicts_with_distinct_action_paths
     config = RTJEPAWSMConfig(
         modality_dims={"vision":4,"gaze":2,"imu":2,"gesture":2,"optical":2},
         action_dim=2,
-        executed_action_dim=61,
+        executed_action_dim=62,
         candidate_action_dim=32,
         quality_dim=4,
         time_feature_dim=2,
@@ -80,7 +80,7 @@ def test_calibration_rejection_and_visual_scanout_have_distinct_effect_codes():
     )
     # Output-state one-hot begins after 32 candidate features and four admission categories.
     output_start = 36
-    output_codes = batch.executed_actions[:, :, output_start:output_start + 5]
+    output_codes = batch.executed_actions[:, :, output_start:output_start + 6]
     # The generator should expose both no-output and scanout dispositions.
     output_indices = output_codes.argmax(dim=-1)
     assert (output_indices == 0).any()  # NOT_PRESENTED
