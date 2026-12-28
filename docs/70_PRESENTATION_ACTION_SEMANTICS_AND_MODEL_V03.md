@@ -91,7 +91,7 @@ A deterministic ODE provider resolves the semantic request against the supported
 
 ## 4. Executed presentation effect schema v1
 
-The executed-effect vector has 62 values:
+The executed-effect vector has 62 values. Its output-stage one-hot has six categories, including NONVISUAL_OUTPUT_REPORTED:
 
 | Block | Width | Meaning |
 |---|---:|---|
