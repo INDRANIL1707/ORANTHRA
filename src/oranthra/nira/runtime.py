@@ -200,6 +200,8 @@ class NIRAInferenceService:
     ) -> None:
         if not isinstance(model, NIRAWindowModel):
             raise ValueError("model must be a NIRAWindowModel")
+        if model.config.quality_dim != 4:
+            raise ValueError("resident NIRA v0.1 window contract requires quality_dim=4")
         if not model_id.strip() or not model_version.strip():
             raise ValueError("model identity is required")
         if len(checkpoint_sha256) != 64 or any(
