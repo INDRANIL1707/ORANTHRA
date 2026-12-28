@@ -118,3 +118,15 @@ def test_iipe_split_manifest_passes_when_candidate_and_sequence_identity_match(t
         stimulus_disjoint=False,
     )
     assert report["status"] == "PASS"
+
+
+def test_iipe_training_archive_rejects_candidate_reused_across_sequences(tmp_path):
+    archive = tmp_path / "iipe.npz"
+    make_npz(archive)
+    with np.load(archive, allow_pickle=False) as loaded:
+        arrays = {key: np.array(loaded[key], copy=True) for key in loaded.files}
+    arrays["candidate_id"][1] = arrays["candidate_id"][0]
+    arrays["candidate_ids"][1, :] = arrays["candidate_id"][1]
+    np.savez_compressed(archive, **arrays)
+    with pytest.raises(ValueError, match="unique across training sequences"):
+        load_archive(archive)
