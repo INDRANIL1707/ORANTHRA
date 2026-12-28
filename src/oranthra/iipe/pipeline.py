@@ -353,6 +353,8 @@ class ORANTHRAInteractionPipeline:
         now_ns: int,
     ) -> NIRAIngressResult:
         """Retry an accepted NIRA assessment whose IIPE projection previously failed."""
+        if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
+            raise ValueError("now_ns must be non-negative")
         key = (session_id, window_id)
         with self._lock:
             pending = self._pending_projections.get(key)
