@@ -87,6 +87,11 @@ def test_pack_sequences_builds_fixed_shape_causal_npz_arrays():
     assert arrays["valid_mask"].shape == (2, 2)
     assert arrays["intent_labels"][0, 0] == -1
     assert arrays["intent_labels"][0, 1] == 1
+    assert arrays["clock_domains"][0, 0] == "host-monotonic"
+    assert arrays["clock_epochs"][0, 0] == "epoch-1"
+    assert arrays["annotation_refs"][0, 1] == "annotation-1"
+    assert arrays["provenance_refs"][0, 1] == "prov-seq-1-1"
+    assert arrays["event_time_ns"][0, 1] == 200
     assert arrays["time_features"][0, 1, 0] > 0
     assert report["sequence_count"] == 2
     assert report["raw_sensor_samples_included"] is False
