@@ -951,15 +951,15 @@ The following implementation changes are committed to the active v0.27 branch. T
 - training/rt_jepa_wsm/README.md describes target fusion, uncertainty limits, representation diagnostics and typed action semantics.
 
 ### Typed ODE presentation actions and event lineage
-- src/oranthra/rt_jepa_wsm/presentation_actions.py defines distinct 32-dimensional candidate semantic requests and 61-dimensional realized presentation effects. The candidate vector contains no future admission, scanout or metrology fields.
+- src/oranthra/rt_jepa_wsm/presentation_actions.py defines distinct 32-dimensional candidate semantic requests and 62-dimensional realized presentation effects. The candidate vector contains no future admission, scanout or metrology fields.
 - schemas/presentation_event_v1.schema.json defines the lifecycle from proposal through outcome assessment.
 - src/oranthra/rt_jepa_wsm/presentation_events.py implements an append-only ledger with idempotency, producer/clock sequence, parent and episode/trace/plan consistency, stage-specific producer identity, event-time semantics, recursive exclusion of raw optical controls and evidence requirements.
 - tests/test_presentation_event_contract.py, tests/test_presentation_event_ledger.py and tests/test_rt_jepa_presentation_actions.py cover schema, event lifecycle and action feature invariants.
-- docs/70_PRESENTATION_ACTION_SEMANTICS_AND_MODEL_V03.md specifies the 32-value candidate request vector, 61-value realized-effect vector and the three action pathways (history, supervised transition action, prospective candidate action).
+- docs/70_PRESENTATION_ACTION_SEMANTICS_AND_MODEL_V03.md specifies the 32-value candidate request vector, 62-value realized-effect vector and the three action pathways (history, supervised transition action, prospective candidate action).
 
 ### Synthetic presentation-interaction training workbench
 - training/rt_jepa_wsm/synthetic_presentation.py generates simulator-only OIS/world/gaze/IMU/gesture/optical proxy streams, semantic candidate requests and simulated admission/scanout outcomes. Its user/gaze/task transition is explicitly a toy synthetic response process.
-- training/rt_jepa_wsm/train_presentation.py trains RT-JEPA–WSM v0.3 with d_e=61 and d_c=32, uses disjoint synthetic episode/optical-configuration splits, reports validation/test metrics, action ablations, candidate-rollout sensitivity and a checkpoint hash.
+- training/rt_jepa_wsm/train_presentation.py trains RT-JEPA–WSM v0.3 with d_e=62 and d_c=32, uses disjoint synthetic episode/optical-configuration splits, reports validation/test metrics, action ablations, candidate-rollout sensitivity and a checkpoint hash.
 - tests/test_rt_jepa_wsm_presentation_training.py covers data reproducibility, hidden evaluator-truth separation, feature dimensions and model compatibility.
 - This workbench is labelled SYNTHETIC_MODEL_ONLY. It does not contain real OIS images, human response recordings, neural data, calibrated waveguide outputs or physical scanout/metrology.
 
