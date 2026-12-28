@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oranthra:schema:iipe-training-event:v1",
+  "title": "ORANTHRA IIPE Training Event v1",
+  "description": "Pseudonymous, provenance-bearing adapter feature event for offline IIPE training. It is not a raw sensor record or an authority-bearing command. Biometric data remain in protected local storage by default; any external export requires a separately checked, purpose-specific consent and permission record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "sequence_id",
+    "candidate_id",
+    "participant_id",
+    "session_id",
+    "task_id",
+    "sequence_index",
+    "source_id",
+    "event_type",
+    "evidence_role",
+    "event_time_ns",
+    "clock_domain",
+    "clock_epoch",
+    "timestamp_uncertainty_ns",
+    "feature_schema_id",
+    "features",
+    "feature_mask",
+    "quality",
+    "calibration_ref",
+    "provenance_ref",
+    "privacy_class",
+    "labels"
+  ],
+  "properties": {
+    "schema_version": {"const": "oranthra.iipe-training-event.v1"},
+    "event_id": {"type": "string", "minLength": 1},
+    "sequence_id": {"type": "string", "minLength": 1},
+    "candidate_id": {"type": "string", "minLength": 1, "description": "Stable interaction candidate/episode identity; can span several source events."},
+    "participant_id": {"type": "string", "minLength": 1, "description": "Pseudonymous identifier only; no direct identifiers."},
+    "session_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "stimulus_id": {"type": ["string", "null"]},
+    "sequence_index": {"type": "integer", "minimum": 0},
+    "source_id": {"type": "string", "minLength": 1},
+    "event_type": {"type": "string", "minLength": 1},
+    "evidence_role": {"enum": ["command", "target", "activation", "context", "neural_evidence", "somatic_evidence", "verified_outcome", "quality_fault"]},
+    "event_time_ns": {"type": "integer", "minimum": 0},
+    "clock_domain": {"type": "string", "minLength": 1},
+    "clock_epoch": {"type": "string", "minLength": 1},
+    "timestamp_uncertainty_ns": {"type": "integer", "minimum": 0},
+    "feature_schema_id": {"type": "string", "minLength": 1},
+    "features": {"type": "array", "minItems": 1, "items": {"type": "number"}},
+    "feature_mask": {"type": "array", "minItems": 1, "items": {"type": "boolean"}},
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "valid_fraction", "artifact_fraction", "snr_normalized", "freshness"],
+      "properties": {
+        "state": {"enum": ["valid", "degraded", "invalid", "unknown"]},
+        "valid_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+        "artifact_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+        "snr_normalized": {"type": "number", "minimum": 0, "maximum": 1},
+        "freshness": {"type": "number", "minimum": 0, "maximum": 1},
+        "flags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      }
+    },
+    "calibration_ref": {"type": "string", "minLength": 1},
+    "provenance_ref": {"type": "string", "minLength": 1},
+    "privacy_class": {"enum": ["personal", "sensitive", "biometric"]},
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent_class", "target_class", "interaction_state", "abstain", "annotation_ref"],
+      "properties": {
+        "intent_class": {"type": ["string", "null"], "minLength": 1, "description": "NO_INTENT is a vocabulary class; null means not annotated."},
+        "target_class": {"type": ["string", "null"], "minLength": 1, "description": "NO_TARGET is a vocabulary class; null means not annotated."},
+        "interaction_state": {"type": ["string", "null"], "minLength": 1},
+        "abstain": {"type": ["boolean", "null"], "description": "True means evidence should be rejected/abstained from; not the same as NO_INTENT."},
+        "annotation_ref": {"type": ["string", "null"], "minLength": 1}
+      }
+    },
+    "valid_until_ns": {"type": ["integer", "null"], "minimum": 0},
+    "export_consent_ref": {"type": ["string", "null"], "minLength": 1},
+    "export_consent_expires_at_ns": {"type": ["integer", "null"], "minimum": 0}
+  },
+  "allOf": [
+    {
+      "properties": {
+        "features": {"minItems": 1},
+        "feature_mask": {"minItems": 1}
+      }
+    },
+    {
+      "if": {
+        "properties": {"export_consent_ref": {"type": "string"}},
+        "required": ["export_consent_ref"]
+      },
+      "then": {
+        "properties": {
+          "export_consent_expires_at_ns": {"type": "integer", "minimum": 1}
+        },
+        "required": ["export_consent_expires_at_ns"]
+      }
+    }
+  ]
+}

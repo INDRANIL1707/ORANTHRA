@@ -6,7 +6,10 @@ import pytest
 
 from oranthra.coupling import TaskCapsule
 from oranthra.interaction_fabric import MultimodalInteractionCoordinator
-from oranthra.intent_runtime import EvidenceRole, IntentPolicy
+from oranthra.intent_runtime import AssessmentStatus, EvidenceRole, IntentPolicy
+from oranthra.iipe.hypothesis import IIPEIntentBinding, IIPEIntentHypothesisAdapter
+from oranthra.iipe.streaming import IIPEEventAssessment
+from oranthra.hypothesis_runtime import HypothesisAdmissionStatus
 from oranthra.interaction_fabric import (
     AcquisitionQuality, AcquisitionState, EngineFamily, EngineOutput,
     InteractionProfile, QualityMetric,
@@ -117,3 +120,53 @@ def test_handoff_exports_capsule_not_process_memory():
     assert handoff.capsule.task_id=="task-1"
     assert handoff.capsule.state_version==1
     assert not hasattr(handoff,"process_memory")
+
+
+def test_os_runtime_stores_iipe_hypothesis_without_injecting_intent_evidence(tmp_path):
+    runtime = make_runtime(tmp_path)
+    assessment = IIPEEventAssessment(
+        assessment_id="iipe:session-1:1",
+        event_id="event-1",
+        session_id="session-1",
+        candidate_id="candidate-1",
+        model_id="oranthra.iipe",
+        model_version="0.1.0",
+        checkpoint_sha256="a" * 64,
+        intent_scores_uncalibrated=(0.1, 0.9),
+        target_scores_uncalibrated=(0.2, 0.8),
+        state_scores_uncalibrated=(0.8, 0.2),
+        abstain_score_uncalibrated=0.2,
+        top_intent_label="window.open",
+        top_target_label="window-a",
+        top_state_label="IDLE",
+        evidence_refs=("event-1", "provenance-1", "calibration-1", "clock-map-1"),
+        calibration_ref="calibration-1",
+        created_at_ns=100,
+        expires_at_ns=500,
+    )
+    adapter = IIPEIntentHypothesisAdapter(
+        intent_bindings={
+            "window.open": IIPEIntentBinding(
+                "window.open", "Open a workspace window", "window.open"
+            )
+        },
+        target_refs={"window-a": "spatial:window:workspace-a"},
+    )
+    proposal = adapter.adapt(assessment, run_id="run-1", now_ns=120)
+
+    admission = runtime.submit_intent_hypothesis(
+        proposal.to_dict(), now_ns=120
+    )
+    assert admission.status is HypothesisAdmissionStatus.ACCEPTED
+    assert runtime.active_intent_hypotheses(
+        "candidate-1", now_ns=121
+    )[0].intent_id == proposal.intent_id
+
+    # A proposal is stored in a separate inbox. It is not submitted to the
+    # multimodal evidence coordinator and cannot make the candidate ready.
+    result = runtime.assess_interaction(
+        "candidate-1", interaction_profile(), now_ns=121
+    )
+    assert result.assessment.status is not AssessmentStatus.READY_FOR_AUTHORITY
+    assert result.authority_requested is False
+    assert result.execution_started is False

@@ -1,0 +1,91 @@
+{
+  "schema": "oranthra.nemar-source-profiles.v0.28",
+  "profile_policy": "Exact release and source-tree pins. The profile is a validation expectation, not permission for any purpose.",
+  "sources": {
+    "nm001812": {
+      "dataset_id": "nm001812",
+      "version": "1.0.2",
+      "doi": "10.82901/nemar.nm001812",
+      "upstream_doi": "10.5281/zenodo.15516012",
+      "repository": "https://github.com/nemarDatasets/nm001812",
+      "repository_branch": "main",
+      "repository_commit": "33cc5cd7b1f604136c3c0c3b15f9310180927810",
+      "nemar_source_hash": "fd13ae13aa0b2edcc1d8fe5d16213d03d6ac24c4ecce757116c6148e81f0ddf7",
+      "license": "CC-BY-4.0",
+      "dataset_type": "raw",
+      "modality": "eeg",
+      "expected_participants": 15,
+      "expected_recordings": 15,
+      "expected_sessions": 0,
+      "sampling_frequency_hz": 500.0,
+      "recording_type": "continuous",
+      "expected_channel_type_counts": {
+        "EEG": 64,
+        "MISC": 3
+      },
+      "expected_channel_rows": 67,
+      "events_tsv_expected": false,
+      "brainvision_marker_file_expected": true,
+      "brainvision_marker_entries_expected": 0,
+      "signal_extensions": [".vhdr", ".vmrk", ".eeg"],
+      "label_fields_upstream": ["command", "overt_or_imagined", "trial_timing"],
+      "supervised_training_gate": "BLOCKED_PENDING_UPSTREAM_FIF_ANNOTATION_RECOVERY_AND_SAMPLE_ALIGNMENT",
+      "limitations": [
+        "Current BIDS conversion contains no per-trial events.tsv.",
+        "Current .vmrk files contain no per-trial command events; they are header/segment-only.",
+        "Trial annotations must be recovered from the upstream FIF source and aligned against the continuous BrainVision sample clock.",
+        "The task is a fixed five-command overt/imagined speech experiment, not open-vocabulary thought decoding."
+      ]
+    },
+    "nm001437": {
+      "dataset_id": "nm001437",
+      "version": "1.0.0",
+      "doi": "10.82901/nemar.nm001437",
+      "upstream_doi": "10.6084/m9.figshare.33335820.v2",
+      "associated_preprint_doi": "10.21203/rs.3.rs-10426456/v1",
+      "repository": "https://github.com/nemarDatasets/nm001437",
+      "repository_branch": "main",
+      "repository_commit": "f60372b8c84561da16a72afd4cf9c7805e838218",
+      "nemar_source_hash": "9d4f0b0fb394a1564096bb927515b4d2918e4c11e547307e22551ebc688e1dec",
+      "license": "CC-BY-4.0",
+      "dataset_type": "derivative",
+      "modality": "semg",
+      "expected_participants": 20,
+      "expected_sessions_per_participant": 5,
+      "expected_recordings": 100,
+      "expected_sessions": 100,
+      "sampling_frequency_hz": 512.0,
+      "recording_duration_s": 400.0,
+      "recording_type": "discontinuous",
+      "expected_channel_type_counts": {
+        "EMG": 6
+      },
+      "expected_channel_rows": 6,
+      "expected_channel_names": ["EMG1", "EMG2", "EMG3", "EMG4", "EMG5", "EMG6"],
+      "events_tsv_expected": true,
+      "expected_events_per_recording": 100,
+      "expected_event_duration_s": 4.0,
+      "expected_total_trials": 10000,
+      "samples_per_epoch": 2048,
+      "expected_word_classes": 100,
+      "label_fields": ["trial_type", "word_index", "english_word", "korean_word"],
+      "upstream_acquisition_sampling_frequency_hz": 2048.0,
+      "upstream_filtering": {
+        "notch": "Second-order Butterworth notch filter, source metadata description",
+        "bandpass_hz": [20.0, 210.0],
+        "order": 2,
+        "downsampled_to_hz": 512.0,
+        "epoch_duration_s": 4.0,
+        "samples_per_epoch": 2048
+      },
+      "additional_filtering_or_resampling_permitted": false,
+      "supervised_training_gate": "PRESEGMENTED_SILENT_ARTICULATION_WORD_CLASSIFICATION_ONLY_AFTER_SIGNAL_QA_AND_PURPOSE_PERMISSION_REVIEW",
+      "limitations": [
+        "This is sEMG silent articulation, not EEG imagined speech.",
+        "The release contains target-word trials but no continuous no-control exposure.",
+        "It cannot establish false activations per hour for free-running ORANTHRA interaction.",
+        "It is an upstream-preprocessed derivative; do not repeat its filter/downsample steps."
+      ]
+    }
+  }
+}

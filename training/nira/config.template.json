@@ -1,0 +1,21 @@
+{
+  "modality": "REPLACE_WITH_eeg_OR_semg",
+  "channel_names": ["REPLACE_WITH_EXACT_ORDERED_CHANNEL_LABELS"],
+  "sampling_rate_hz": 250,
+  "bandpass_hz": [0.5, 40.0],
+  "preprocessing_ref": "REPLACE_WITH_VERSIONED_FILTER_REFERENCE_AND_HASH",
+  "class_names": ["NO_CONTROL", "REPLACE_WITH_EXACT_TASK_LABELS"],
+  "observed_class_ids": [0, 1],
+  "interaction_evidence_eligible": false,
+  "quality_dim": 4,
+  "quality_feature_names": [
+    "valid_sample_fraction",
+    "artifact_proxy_fraction",
+    "signal_quality_proxy_3",
+    "signal_quality_proxy_4"
+  ],
+  "hidden_dim": 96,
+  "kernel_size": 9,
+  "dilations": [1, 2, 4, 8],
+  "dropout": 0.1
+}

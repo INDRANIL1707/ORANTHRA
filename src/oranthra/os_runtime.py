@@ -18,6 +18,11 @@ from .intent_command_bridge import (
     IntentCommandBridge,
 )
 from .intent_runtime import IntentEvidence
+from .hypothesis_runtime import (
+    HypothesisAdmission,
+    IntentHypothesis,
+    IntentHypothesisStore,
+)
 from .interaction_fabric import (
     EngineOutput,
     InteractionAssessment,
@@ -244,6 +249,7 @@ class ORANTHRAOSRuntime:
         placement: ComputePlacementBroker | None = None,
         tasks: TaskContinuityStore | None = None,
         intent_bridge: IntentCommandBridge | None = None,
+        intent_hypothesis_store: IntentHypothesisStore | None = None,
         journal: DurableJournal | None = None,
         predictive_runtime: RTJEPAWSMRuntime | None = None,
         streaming_wsm_service: object | None = None,
@@ -264,6 +270,9 @@ class ORANTHRAOSRuntime:
         self.placement = placement or ComputePlacementBroker()
         self.tasks = tasks or TaskContinuityStore()
         self.intent_bridge = intent_bridge
+        self.intent_hypothesis_store = (
+            intent_hypothesis_store or IntentHypothesisStore()
+        )
         self.journal = journal
         self.predictive_runtime = predictive_runtime or RTJEPAWSMRuntime()
         self.streaming_wsm_service = streaming_wsm_service
@@ -904,6 +913,60 @@ class ORANTHRAOSRuntime:
 
     def drain_inputs(self, *, max_items: int = 64) -> tuple[InputEvent, ...]:
         return self.os_layer.next_events(max_items=max_items)
+
+    def submit_intent_hypothesis(
+        self,
+        hypothesis: IntentHypothesis | Mapping[str, object],
+        *,
+        now_ns: int,
+    ) -> HypothesisAdmission:
+        """Store a semantic proposal for UI/context; this is not IntentEvidence.
+
+        The inbox is intentionally separate from MultimodalInteractionCoordinator,
+        IntentArbiter and IntentCommandBridge. A stored hypothesis never fills a
+        command, target or activation role and cannot trigger a command request.
+        """
+        _uint(now_ns, "now_ns")
+        if isinstance(hypothesis, Mapping):
+            hypothesis = IntentHypothesis.from_dict(hypothesis)
+        if not isinstance(hypothesis, IntentHypothesis):
+            raise ValueError("hypothesis must be an IntentHypothesis or v1 mapping")
+        admission = self.intent_hypothesis_store.submit(
+            hypothesis, now_ns=now_ns
+        )
+        self._record(
+            "OS_INTENT_HYPOTHESIS_INBOX",
+            {
+                "intent_id": hypothesis.intent_id,
+                "candidate_id": hypothesis.candidate_id,
+                "parent_intent_id": hypothesis.parent_intent_id,
+                "producer_layer": hypothesis.producer_layer,
+                "producer_component_id": hypothesis.producer_component_id,
+                "producer_version": hypothesis.producer_version,
+                "run_id": hypothesis.run_id,
+                "risk": hypothesis.risk.value,
+                "status": hypothesis.status.value,
+                "admission": admission.status.value,
+                "reason": admission.reason,
+                "evidence_refs": list(hypothesis.evidence_refs),
+                "reason_codes": list(hypothesis.reason_codes),
+                "authority_requested": False,
+                "execution_started": False,
+            },
+            now_ns=now_ns,
+        )
+        return admission
+
+    def active_intent_hypotheses(
+        self,
+        candidate_id: str,
+        *,
+        now_ns: int,
+    ) -> tuple[IntentHypothesis, ...]:
+        """Return active semantic proposals for presentation/clarification only."""
+        return self.intent_hypothesis_store.active_for_candidate(
+            candidate_id, now_ns=now_ns
+        )
 
     def submit_engine_output(self, output: EngineOutput, *, now_ns: int) -> bool:
         _uint(now_ns, "now_ns")
