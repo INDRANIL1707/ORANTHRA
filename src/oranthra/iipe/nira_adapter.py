@@ -60,6 +60,13 @@ class NIRAIIPEFeatureAdapter:
             or assessment.authority != "none"
         ):
             raise ValueError("NIRA input must remain an uncalibrated, non-authoritative shadow assessment")
+        if assessment.interaction_evidence_eligible is not True:
+            raise ValueError(
+                "NIRA model is not approved as IIPE interaction evidence; "
+                "its task dataset may lack no-control or abstention supervision"
+            )
+        if not assessment.observed_class_ids:
+            raise ValueError("NIRA assessment must declare observed class support")
         if assessment.modality not in {"eeg", "semg"}:
             raise ValueError("NIRA assessment modality must be eeg or semg")
         values = tuple(projected_features)
