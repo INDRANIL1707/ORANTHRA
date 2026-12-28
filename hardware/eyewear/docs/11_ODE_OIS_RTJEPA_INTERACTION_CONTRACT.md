@@ -455,3 +455,19 @@ The evidence hierarchy is analytic → synthetic → simulation → measured ben
 7. Use the frozen P0 baseline to evaluate whether optics-aware interaction selection improves task outcome over a static interface.
 
 The optical engine, eyewear and predictive model are now connected by an explicit experimental and software boundary. The next decision must come from a measured P0 trace, not from selecting a fashionable display technology or scaling the neural network.
+
+---
+
+## 11. Candidate requests and realized presentation effects are different model inputs
+
+The v0.27 RT-JEPA–WSM successor now uses separate action feature schemas. The candidate request is a semantic plan that exists before ODE admission. The realized effect is the record of what the provider admitted, committed, scanned out or measured. They must not share a single untyped action vector.
+
+- Candidate presentation features: 32 values covering modality, anchor, region, detail, focus class, priority, requested duration, attention/fallback flags and optional normalized target geometry.
+- Realized presentation-effect features: 61 values covering the semantic request plus admission/output state, optical quality, pose/calibration status, latency and eye-box coverage validity.
+
+The RT-JEPA–WSM model has three separate pathways: (1) the recurrent history state receives past realized effects; (2) the supervised transition-action encoder receives the realized effect sequence that caused each future observation target; and (3) the prospective candidate-action encoder receives only semantic requests whose future admission/scanout outcomes are not yet known.
+
+The 32/61-dimensional adapters and the separate model dimensions are in the v0.27 PR #40 branch. The exact feature layout and causal training requirements are specified in docs/70_PRESENTATION_ACTION_SEMANTICS_AND_MODEL_V03.md. These are software contracts and synthetic-model interfaces; they do not establish a measured ODE/OIS system.
+
+Training data must align an executed effect with the subsequent observation window it actually preceded. A denied or deferred request is an explicit no-output effect, not a displayed visual action. A scanout receipt is not an independent optical measurement. Optical measurement records must retain raw artifact hashes, configuration identity, calibration and instrument traceability.
+
