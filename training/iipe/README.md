@@ -69,9 +69,9 @@ The canonical model implementation is src/oranthra/iipe/model.py; training/iipe/
 
 A reproducible trainer is provided in training/iipe/train.py. Example invocation:
 
-    python -m training.iipe.train --dataset /secure/data/iipe_features.npz --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --split-mode participant_disjoint --output-dir /secure/runs/iipe-baseline
+    python -m training.iipe.train --dataset /secure/data/iipe_features.npz --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --preprocessing-manifest /secure/manifests/iipe_pack_report.json --split-mode participant_disjoint --output-dir /secure/runs/iipe-baseline
 
-The source_permission.json file must conform to schemas/dataset_source_permission_v1.schema.json and identify dataset_id, version, license_ref, permission_ref, permitted_purposes including model_training, and permission_status="reviewed_for_training". Its exact bytes are hashed into the model run manifest. Add --commercial-training only when commercial training is explicitly permitted in that record. This is an explicit human review gate, not an automated legal determination.
+The preprocessing manifest is mandatory. It must contain the exact output NPZ hash, the same split-manifest hash, a preprocessing_code_sha256 and (for IIPE event packs) the frozen config hash. The trainer validates all of them before fitting. The source_permission.json file must conform to schemas/dataset_source_permission_v1.schema.json and identify dataset_id, version, license_ref, permission_ref, permitted_purposes including model_training, and permission_status="reviewed_for_training". Its exact bytes are hashed into the model run manifest. Add --commercial-training only when commercial training is explicitly permitted in that record. This is an explicit human review gate, not an automated legal determination.
 
 Use config.example.json as a structural template and replace every vocabulary placeholder with a frozen, versioned mapping. Class zero is NO_INTENT for the intent head and NO_TARGET for the target head. The source-permission example is deliberately pending and is rejected by the trainer until a real review is recorded.
 
@@ -159,9 +159,9 @@ Train the full and ablated packs with the same model configuration, random seed,
 
 Example paired runs:
 
-    python -m training.iipe.train --dataset /secure/data/iipe_all_modalities.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --seed 41 --model-id oranthra.iipe.multimodal_with_neural --output-dir /secure/runs/iipe-with-neural
+    python -m training.iipe.train --dataset /secure/data/iipe_all_modalities.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --preprocessing-manifest /secure/manifests/iipe_pack_report.json --seed 41 --model-id oranthra.iipe.multimodal_with_neural --output-dir /secure/runs/iipe-with-neural
 
-    python -m training.iipe.train --dataset /secure/data/iipe_non_neural.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --seed 41 --model-id oranthra.iipe.non_neural_multimodal --output-dir /secure/runs/iipe-non-neural
+    python -m training.iipe.train --dataset /secure/data/iipe_non_neural.npz --splits /secure/manifests/iipe_splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --preprocessing-manifest /secure/manifests/iipe_non_neural_ablation.json --seed 41 --model-id oranthra.iipe.non_neural_multimodal --output-dir /secure/runs/iipe-non-neural
 
 Compare participant-level and task-level outcomes, not just pooled event accuracy. Report the retained label counts and no-intent exposure in both arms. The current trainer does not estimate false activations/hour or calibrated risk-coverage; those require the protocol's timed no-intent intervals, a separate calibration partition and the evaluation gate described in the architecture paper.
 
