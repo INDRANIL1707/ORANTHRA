@@ -103,7 +103,7 @@ class CausalResidualBlock(nn.Module):
         y = self.dropout(y)
         y = self.pointwise(y)
         y = F.gelu(x + y)
-        return y * sample_mask.unsqueeze(1).to(dtype=y.dtype)
+        return y
 
 
 @dataclass
@@ -130,6 +130,7 @@ class NIRAWindowModel(nn.Module):
         hidden = config.hidden_dim
         self.signal_projection = nn.Conv1d(config.channel_count, hidden, kernel_size=1)
         self.channel_mask_projection = nn.Linear(config.channel_count, hidden)
+        self.sample_mask_projection = nn.Conv1d(1, hidden, kernel_size=1)
         self.quality_projection = nn.Sequential(
             nn.Linear(config.quality_dim, hidden),
             nn.Tanh(),
@@ -179,7 +180,11 @@ class NIRAWindowModel(nn.Module):
         ).unsqueeze(-1)
         quality_context = self.quality_projection(quality).unsqueeze(-1)
         temporal_mask = sample_mask.to(dtype=signal.dtype).unsqueeze(1)
-        x = (x + channel_context + quality_context) * temporal_mask
+        sample_context = self.sample_mask_projection(temporal_mask)
+        # Keep the missingness embedding at invalid sample positions. The raw
+        # value is zeroed, but the temporal model must still know that this
+        # position was not measured rather than a physical zero-valued sample.
+        x = x + channel_context + quality_context + sample_context
 
         for block in self.blocks:
             x = block(x, sample_mask)
