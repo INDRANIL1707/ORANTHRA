@@ -207,7 +207,12 @@ def test_bids_custom_label_column_does_not_require_trial_type(tmp_path):
         "onset\tduration\tword\n0.5\t1.0\tleft\n1.5\t1.0\tright\n",
         encoding="utf-8",
     )
-    report = audit_bids_root(root, require_events=True, require_channels=True)
+    report = audit_bids_root(
+        root,
+        require_events=True,
+        require_channels=True,
+        label_columns=("word",),
+    )
     assert report["status"] == "PASS"
     event_report = report["recordings"][0]["events"]
     assert event_report["selected_label_columns"] == ["word"]
