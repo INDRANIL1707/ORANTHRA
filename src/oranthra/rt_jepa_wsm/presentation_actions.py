@@ -18,13 +18,13 @@ DETAILS = ("LOW", "NORMAL", "HIGH", "NOT_APPLICABLE")
 FOCUS = ("FIXED_FOCUS", "MULTI_PLANE", "VARIFOCAL", "HOLOGRAPHIC", "NOT_APPLICABLE")
 
 ADMISSION_STATES = ("ADMITTED", "REJECTED", "DEFERRED", "NOT_CHECKED")
-OUTPUT_STATES = ("NOT_PRESENTED", "COMMITTED", "SCANNED_OUT", "MEASURED", "UNKNOWN")
+OUTPUT_STATES = ("NOT_PRESENTED", "COMMITTED", "SCANNED_OUT", "MEASURED", "UNKNOWN", "NONVISUAL_OUTPUT_REPORTED")
 OPTICAL_QUALITY = ("QUALIFIED", "DEGRADED", "STALE", "INVALID", "NOT_MEASURED", "NOT_APPLICABLE")
 POSE_STATES = ("VALID", "DEGRADED", "INVALID", "NOT_APPLICABLE")
 CALIBRATION_STATES = ("CURRENT", "STALE", "INVALID", "UNKNOWN", "NOT_APPLICABLE")
 
 CANDIDATE_ACTION_DIM = 32
-EXECUTED_EFFECT_DIM = 61
+EXECUTED_EFFECT_DIM = 62
 CANDIDATE_ACTION_SCHEMA = "oranthra.presentation.candidate-features.v1"
 EXECUTED_EFFECT_SCHEMA = "oranthra.presentation.executed-effect-features.v1"
 
@@ -187,16 +187,25 @@ def encode_executed_effect(effect: ExecutedPresentationEffect) -> tuple[float, .
     else:
         coverage = _unit_interval(effect.eye_box_coverage, "eye_box_coverage")
         coverage_valid = 1.0
-    if output in {"COMMITTED", "SCANNED_OUT", "MEASURED"} and admission != "ADMITTED":
+    if output in {"COMMITTED", "SCANNED_OUT", "MEASURED", "NONVISUAL_OUTPUT_REPORTED"} and admission != "ADMITTED":
         raise ValueError("physical output requires an admitted presentation")
-    if output in {"SCANNED_OUT", "MEASURED"} and (
+    if output in {"SCANNED_OUT", "MEASURED", "NONVISUAL_OUTPUT_REPORTED"} and (
         not isinstance(effect.provider_receipt_ref, str) or not effect.provider_receipt_ref.strip()
     ):
-        raise ValueError("scanout/measured output requires provider_receipt_ref")
+        raise ValueError("reported physical output requires provider_receipt_ref")
     if output == "MEASURED" and not effect.optical_measurement_available:
         raise ValueError("MEASURED output requires an optical measurement")
     if effect.optical_measurement_available and output not in {"MEASURED", "UNKNOWN"}:
         raise ValueError("optical measurement availability conflicts with output_state")
+    if output == "NONVISUAL_OUTPUT_REPORTED":
+        if effect.candidate.modality not in {"AUDIO", "HAPTIC", "CONVENTIONAL"}:
+            raise ValueError("nonvisual output requires an AUDIO, HAPTIC or CONVENTIONAL candidate")
+        if effect.optical_measurement_available or effect.eye_box_coverage is not None:
+            raise ValueError("nonvisual output cannot carry optical measurement or eye-box coverage")
+    if output in {"COMMITTED", "SCANNED_OUT", "MEASURED"} and effect.candidate.modality != "VISUAL":
+        raise ValueError("visual scanout output requires a VISUAL candidate")
+    if effect.candidate.modality == "VISUAL" and output == "NONVISUAL_OUTPUT_REPORTED":
+        raise ValueError("visual candidate cannot use nonvisual output state")
     if admission in {"REJECTED", "DEFERRED"} and output not in {"NOT_PRESENTED", "UNKNOWN"}:
         raise ValueError("rejected/deferred presentation cannot have physical output")
     features = (
