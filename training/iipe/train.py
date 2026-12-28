@@ -74,21 +74,9 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     for key in ("participant_id", "session_id", "task_id", "candidate_id", "stimulus_id"):
         if data[key].shape != (sequence_count,):
             raise ValueError(f"{key} must have shape [N]")
-    if data["candidate_ids"].shape != data["valid_mask"].shape:
-        raise ValueError("candidate_ids must have shape [N,T]")
-    if data["event_ids"].shape != data["valid_mask"].shape:
-        raise ValueError("event_ids must have shape [N,T]")
-    candidate_grid = np.repeat(
-        data["candidate_id"][:, None], data["valid_mask"].shape[1], axis=1
-    )
-    event_present = data["event_ids"] != ""
-    if np.any(data["candidate_ids"][event_present] != candidate_grid[event_present]):
-        raise ValueError("one IIPE sequence cannot contain multiple candidate IDs")
-    if np.any(data["candidate_ids"][~event_present] != ""):
-        raise ValueError("padded event slots must have empty candidate IDs")
     features = data["features"]
-    if features.ndim != 3 or features.shape[0] != sequence_count:
-        raise ValueError("features must have shape [N,T,F]")
+    if features.ndim != 3 or features.shape[0] != sequence_count or features.shape[1] < 1:
+        raise ValueError("features must have shape [N,T,F] with T >= 1")
     batch, steps = features.shape[:2]
     for key in ("source_ids", "event_type_ids", "role_ids", "valid_mask",
                 "intent_labels", "target_labels", "state_labels", "abstain_labels"):
@@ -98,6 +86,18 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
         raise ValueError("quality must have shape [N,T,Q]")
     if data["time_features"].ndim != 3 or data["time_features"].shape[:2] != (batch, steps):
         raise ValueError("time_features must have shape [N,T,K]")
+    if data["candidate_ids"].shape != (batch, steps):
+        raise ValueError("candidate_ids must have shape [N,T]")
+    if data["event_ids"].shape != (batch, steps):
+        raise ValueError("event_ids must have shape [N,T]")
+    if data["candidate_id"].dtype.kind not in {"U", "S"} or data["candidate_ids"].dtype.kind not in {"U", "S"} or data["event_ids"].dtype.kind not in {"U", "S"}:
+        raise ValueError("candidate_id, candidate_ids and event_ids must be string arrays")
+    event_present = data["event_ids"] != ""
+    candidate_grid = np.repeat(data["candidate_id"][:, None], steps, axis=1)
+    if np.any(data["candidate_ids"][event_present] != candidate_grid[event_present]):
+        raise ValueError("one IIPE sequence cannot contain multiple candidate IDs")
+    if np.any(data["candidate_ids"][~event_present] != ""):
+        raise ValueError("padded event slots must have empty candidate IDs")
     if len(set(map(str, data["sequence_id"].tolist()))) != sequence_count:
         raise ValueError("sequence_id values must be unique")
     if data["valid_mask"].dtype != np.bool_:
@@ -118,9 +118,6 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
     for name in ("intent_labels", "target_labels", "state_labels"):
         if np.any(data[name] < -1):
             raise ValueError(f"{name} may use only -1 as the unannotated sentinel")
-    for name in ("intent_labels", "target_labels", "state_labels"):
-        if np.any(data[name] < -1):
-            raise ValueError(f"{name} may use only -1 as unannotated sentinel")
     abstain = data["abstain_labels"]
     if np.any((abstain < -1) | (abstain > 1)):
         raise ValueError("abstain_labels values must be -1, 0 or 1")
