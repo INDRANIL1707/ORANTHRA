@@ -28,7 +28,7 @@ The model therefore needs two separate action representations:
 
 \[a_t^{\\mathrm{exec}}\\in\\mathbb R^{d_e},\\qquad a_{t+h}^{\\mathrm{cand}}\\in\\mathbb R^{d_c},\\qquad d_e\\ne d_c\\ \text{is allowed}.\]
 
-The model's recurrent history path consumes realized action/effect features. Its future predictor consumes semantic candidate-request features. The outcome of the candidate action is predicted, not supplied.
+The model has three distinct action paths. Its recurrent history path consumes past realized action/effect features. A training-only transition-action GRU consumes the realized action sequence that actually caused the future observation target. A separate candidate-action GRU consumes semantic request features during prospective inference. The two future-action encoders map into the same prediction space, but the candidate path never receives future admission/scanout/metrology facts. The outcome of the candidate action is predicted, not supplied.
 
 ---
 
@@ -138,10 +138,13 @@ RTJEPAWSMConfig now accepts executed_action_dim and candidate_action_dim. The le
 | joint logits | [B,C_o,C_s] | current task-specific discrete observation/successor proxy |
 
 Model structure:
-- the recurrent context GRU receives the online fused representation plus d_e executed-effect inputs;
-- the action-sequence GRU receives d_c candidate semantic-request inputs;
-- both action paths produce their own learned embeddings before prediction fusion;
+- the recurrent context GRU receives the online fused representation plus d_e past executed-effect inputs;
+- the executed-transition GRU receives d_e realized actions during training and causal replay;
+- the candidate-action GRU receives d_c semantic candidate requests during prospective inference;
+- the executed-transition and candidate-action GRUs map to the same memory_dim predictor input;
 - no future realized-effect fields enter the candidate action path.
+
+This third pathway is essential. The supervised transition target was caused by an executed action, not by an unadmitted semantic request. Conversely, planning must consider a semantic candidate before its admission and physical outcome are known. Reusing one action GRU for both is not valid when the schemas and dimensions differ.
 
 The current legacy synthetic spatial trainer still uses shared numeric action dimension 2. The new model dimension split and the typed encoder are available, but the typed presentation-action benchmark and P0-derived training set are not yet integrated.
 
@@ -187,13 +190,13 @@ The 61-dimensional executed effect is not a universal action ontology. It is a v
 
 ## 8. Immediate build sequence
 
-1. Run unit tests for presentation_actions.py and the separate-dimension model path.
-2. Add a synthetic presentation-interaction environment whose user/gaze/task response is causally influenced by the actual realized presentation.
-3. Train a small RT-JEPA–WSM v0.3 instance with d_e=61 and d_c=32 on simulator-only streams.
-4. Compare correct, zero, shuffled and delayed action conditioning.
-5. Add candidate rollouts for visual/nonvisual, foveal/peripheral, world/head-locked choices.
+1. Run unit tests for presentation_actions.py, the two future-action GRUs and the split-dimension model path.
+2. Execute training/rt_jepa_wsm/train_presentation.py on the synthetic presentation-interaction environment.
+3. Inspect the run manifest and verify disjoint episode/configuration IDs, checkpoint hash, model contract, action-ablation metrics and candidate-rollout sensitivity.
+4. Compare correct, zero, shuffled and delayed realized-action conditioning; compare candidate visual/nonvisual and foveal/peripheral rollout outputs.
+5. Add a static/rules baseline and a matched model without the realized-action channel; retain persistence and a simple recurrent predictor.
 6. Link the synthetic event stream to the presentation lifecycle ledger; preserve SYNTHETIC_MODEL_ONLY.
 7. Replace synthetic proxy transitions with P0 artificial-eye/motion-stage/photodiode records when physical experiments are available.
-8. Keep the current v0.2/legacy shared-action model as a baseline; do not silently replace its checkpoints or metrics.
+8. Keep the legacy shared-action model as a baseline; do not silently replace its checkpoints or metrics.
 
 **Acceptance rule:** the typed action interface is useful only when it improves action-faithful forecasting and interaction selection against a matched model that does not receive the correct realized action, while maintaining causal integrity and a calibrated uncertainty/abstention policy.
