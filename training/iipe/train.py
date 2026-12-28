@@ -1,0 +1,442 @@
+"""Reproducible trainer for the ORANTHRA IIPE event-sequence baseline.
+
+The input NPZ contains adapter features and protocol labels, not raw biosignals.
+The split manifest is audited before any training. No permission or licence is
+inferred by this script; a reviewed source manifest is mandatory.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import random
+import subprocess
+import time
+
+import numpy as np
+import torch
+
+from training.iipe.model import IIPEConfig, IIPEStreamModel, compute_iipe_loss
+from training.iipe.split_audit import audit_sequence_records, read_tsv
+
+
+ARRAY_KEYS = (
+    "sequence_id", "participant_id", "session_id", "task_id",
+    "features", "source_ids", "event_type_ids", "role_ids",
+    "quality", "time_features", "valid_mask",
+    "intent_labels", "target_labels", "state_labels", "abstain_labels",
+)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def source_commit() -> str:
+    try:
+        value = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if len(value) >= 7:
+            return value
+    except Exception:
+        pass
+    value = os.environ.get("GIT_COMMIT", "").strip()
+    if len(value) < 7:
+        raise RuntimeError("source commit unavailable; run from a Git checkout or set GIT_COMMIT")
+    return value
+
+
+def load_archive(path: Path) -> dict[str, np.ndarray]:
+    with np.load(path, allow_pickle=False) as archive:
+        missing = sorted(set(ARRAY_KEYS) - set(archive.files))
+        if missing:
+            raise ValueError("NPZ is missing arrays: " + ", ".join(missing))
+        data = {key: np.array(archive[key], copy=True) for key in ARRAY_KEYS}
+
+    sequence_count = len(data["sequence_id"])
+    if sequence_count < 3:
+        raise ValueError("at least three sequences are required")
+    for key in ("participant_id", "session_id", "task_id"):
+        if data[key].shape != (sequence_count,):
+            raise ValueError(f"{key} must have shape [N]")
+    features = data["features"]
+    if features.ndim != 3 or features.shape[0] != sequence_count:
+        raise ValueError("features must have shape [N,T,F]")
+    batch, steps = features.shape[:2]
+    for key in ("source_ids", "event_type_ids", "role_ids", "valid_mask",
+                "intent_labels", "target_labels", "state_labels", "abstain_labels"):
+        if data[key].shape != (batch, steps):
+            raise ValueError(f"{key} must have shape [N,T]")
+    if data["quality"].ndim != 3 or data["quality"].shape[:2] != (batch, steps):
+        raise ValueError("quality must have shape [N,T,Q]")
+    if data["time_features"].ndim != 3 or data["time_features"].shape[:2] != (batch, steps):
+        raise ValueError("time_features must have shape [N,T,K]")
+    if len(set(map(str, data["sequence_id"].tolist()))) != sequence_count:
+        raise ValueError("sequence_id values must be unique")
+    if data["valid_mask"].dtype != np.bool_:
+        raise ValueError("valid_mask must be a boolean array")
+    for key in ("features", "quality", "time_features"):
+        if not np.issubdtype(data[key].dtype, np.number) or not np.isfinite(data[key]).all():
+            raise ValueError(f"{key} must be finite numeric data")
+    for key in ("source_ids", "event_type_ids", "role_ids",
+                "intent_labels", "target_labels", "state_labels", "abstain_labels"):
+        if not np.issubdtype(data[key].dtype, np.integer):
+            raise ValueError(f"{key} must be an integer array")
+    abstain = data["abstain_labels"]
+    if np.any((abstain < -1) | (abstain > 1)):
+        raise ValueError("abstain_labels values must be -1, 0 or 1")
+    return data
+
+
+def validate_split_manifest(
+    data: dict[str, np.ndarray],
+    manifest_path: Path,
+    *,
+    mode: str,
+    stimulus_disjoint: bool,
+) -> dict[str, object]:
+    records = read_tsv(manifest_path)
+    report = audit_sequence_records(
+        records,
+        mode=mode,
+        stimulus_disjoint=stimulus_disjoint,
+    )
+    metadata = {
+        str(data["sequence_id"][i]): {
+            "participant_id": str(data["participant_id"][i]),
+            "session_id": str(data["session_id"][i]),
+            "task_id": str(data["task_id"][i]),
+        }
+        for i in range(len(data["sequence_id"]))
+    }
+    if len(records) != len(metadata):
+        raise ValueError("split manifest row count does not match NPZ sequence count")
+    for record in records:
+        sequence_id = str(record["sequence_id"])
+        if sequence_id not in metadata:
+            raise ValueError(f"split manifest contains unknown sequence: {sequence_id}")
+        expected = metadata[sequence_id]
+        for field in ("participant_id", "session_id", "task_id"):
+            if str(record[field]) != expected[field]:
+                raise ValueError(f"split manifest {field} mismatch for {sequence_id}")
+    split_by_sequence = {
+        str(record["sequence_id"]): str(record["split"])
+        for record in records
+    }
+    if set(split_by_sequence) != set(metadata):
+        raise ValueError("split manifest sequence IDs do not exactly match the NPZ archive")
+    report["split_manifest_sha256"] = sha256_file(manifest_path)
+    return report
+
+
+def tensor_batch(data: dict[str, np.ndarray], indices: np.ndarray, device: torch.device):
+    def tensor(name: str, dtype=None):
+        array = np.ascontiguousarray(data[name][indices])
+        result = torch.from_numpy(array)
+        if dtype is not None:
+            result = result.to(dtype=dtype)
+        return result.to(device)
+
+    inputs = {
+        "features": tensor("features", torch.float32),
+        "source_ids": tensor("source_ids", torch.long),
+        "event_type_ids": tensor("event_type_ids", torch.long),
+        "role_ids": tensor("role_ids", torch.long),
+        "quality": tensor("quality", torch.float32),
+        "time_features": tensor("time_features", torch.float32),
+        "valid_mask": tensor("valid_mask", torch.bool),
+    }
+    labels = {
+        "intent": tensor("intent_labels", torch.long),
+        "target": tensor("target_labels", torch.long),
+        "state": tensor("state_labels", torch.long),
+        "abstain": tensor("abstain_labels", torch.long),
+    }
+    return inputs, labels
+
+
+def evaluate(
+    model: IIPEStreamModel,
+    data: dict[str, np.ndarray],
+    indices: np.ndarray,
+    *,
+    device: torch.device,
+    batch_size: int,
+) -> dict[str, float]:
+    model.eval()
+    loss_sums = {"total": 0.0, "intent": 0.0, "target": 0.0, "state": 0.0, "abstain": 0.0}
+    counts = {"intent": 0, "target": 0, "state": 0, "abstain": 0}
+    correct = {"intent": 0, "target": 0, "state": 0, "abstain": 0}
+    with torch.inference_mode():
+        for start in range(0, len(indices), batch_size):
+            selected = indices[start:start + batch_size]
+            inputs, labels = tensor_batch(data, selected, device)
+            output = model(**inputs)
+            losses = compute_iipe_loss(output, labels)
+            weight = len(selected)
+            for key, value in losses.items():
+                loss_sums[key] += float(value.detach().cpu()) * weight
+            pairs = (
+                ("intent", output.intent_logits, labels["intent"]),
+                ("target", output.target_logits, labels["target"]),
+                ("state", output.state_logits, labels["state"]),
+            )
+            for key, logits, target in pairs:
+                active = output.valid_mask & (target >= 0)
+                counts[key] += int(active.sum().item())
+                if torch.any(active):
+                    correct[key] += int((logits.argmax(-1)[active] == target[active]).sum().item())
+            active = output.valid_mask & (labels["abstain"] >= 0)
+            counts["abstain"] += int(active.sum().item())
+            if torch.any(active):
+                predicted = output.abstain_logits >= 0.0
+                correct["abstain"] += int((predicted[active] == labels["abstain"][active].bool()).sum().item())
+
+    report = {
+        "loss_" + key: value / max(1, len(indices))
+        for key, value in loss_sums.items()
+    }
+    for key in counts:
+        report[key + "_label_count"] = float(counts[key])
+        report[key + "_accuracy"] = (
+            correct[key] / counts[key] if counts[key] else float("nan")
+        )
+    return report
+
+
+def run(args) -> dict[str, object]:
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+
+    device = torch.device(
+        "cuda" if args.device == "auto" and torch.cuda.is_available()
+        else "cpu" if args.device == "auto" else args.device
+    )
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but unavailable")
+
+    data = load_archive(args.dataset)
+    split_report = validate_split_manifest(
+        data, args.splits, mode=args.split_mode,
+        stimulus_disjoint=args.stimulus_disjoint,
+    )
+    records = read_tsv(args.splits)
+    split_ids = {
+        split: [str(row["sequence_id"]) for row in records if row["split"] == split]
+        for split in ("train", "validation", "test")
+    }
+    index_by_id = {str(value): i for i, value in enumerate(data["sequence_id"])}
+    split_indices = {
+        split: np.asarray([index_by_id[value] for value in ids], dtype=np.int64)
+        for split, ids in split_ids.items()
+    }
+    if any(len(values) == 0 for values in split_indices.values()):
+        raise ValueError("train, validation and test must all contain sequences")
+
+    config_data = json.loads(args.config.read_text(encoding="utf-8"))
+    if not isinstance(config_data, dict):
+        raise ValueError("model config must be a JSON object")
+    vocabularies = config_data.pop("vocabularies", {})
+    config = IIPEConfig(**config_data)
+    if config.feature_dim != data["features"].shape[-1]:
+        raise ValueError("model feature_dim does not match NPZ feature dimension")
+    if config.quality_dim != data["quality"].shape[-1]:
+        raise ValueError("model quality_dim does not match NPZ quality dimension")
+    if config.time_dim != data["time_features"].shape[-1]:
+        raise ValueError("model time_dim does not match NPZ time feature dimension")
+
+    source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
+    required_source = ("dataset_id", "version", "license_ref", "permission_ref")
+    missing = [key for key in required_source if not source_manifest.get(key)]
+    if missing:
+        raise ValueError("dataset manifest missing: " + ", ".join(missing))
+    if source_manifest.get("permission_status") != "reviewed_for_training":
+        raise PermissionError("dataset manifest permission_status must be reviewed_for_training")
+
+    model = IIPEStreamModel(config).to(device)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=args.learning_rate,
+        weight_decay=args.weight_decay,
+    )
+    best_validation = float("inf")
+    best_state = None
+    history = []
+    rng = np.random.default_rng(args.seed)
+
+    for epoch in range(args.epochs):
+        model.train()
+        order = rng.permutation(split_indices["train"])
+        train_loss = 0.0
+        seen = 0
+        for start in range(0, len(order), args.batch_size):
+            selected = order[start:start + args.batch_size]
+            inputs, labels = tensor_batch(data, selected, device)
+            optimizer.zero_grad(set_to_none=True)
+            output = model(**inputs)
+            losses = compute_iipe_loss(output, labels)
+            if not torch.isfinite(losses["total"]):
+                raise RuntimeError("non-finite training loss")
+            losses["total"].backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step()
+            train_loss += float(losses["total"].detach().cpu()) * len(selected)
+            seen += len(selected)
+
+        validation = evaluate(
+            model, data, split_indices["validation"],
+            device=device, batch_size=args.batch_size,
+        )
+        row = {
+            "epoch": epoch + 1,
+            "train_loss": train_loss / max(1, seen),
+            "validation": validation,
+        }
+        history.append(row)
+        if validation["loss_total"] < best_validation:
+            best_validation = validation["loss_total"]
+            best_state = {
+                key: value.detach().cpu().clone()
+                for key, value in model.state_dict().items()
+            }
+        if best_state is not None and len(history) > args.patience:
+            recent = [x["validation"]["loss_total"] for x in history[-args.patience:]]
+            if min(recent) > best_validation:
+                break
+
+    if best_state is None:
+        raise RuntimeError("no valid checkpoint produced")
+    model.load_state_dict(best_state)
+    test_metrics = evaluate(
+        model, data, split_indices["test"],
+        device=device, batch_size=args.batch_size,
+    )
+
+    output_dir = args.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = output_dir / "iipe_event_sequence.pt"
+    torch.save({
+        "model_id": args.model_id,
+        "model_version": args.model_version,
+        "config": config.__dict__,
+        "vocabularies": vocabularies,
+        "state_dict": model.state_dict(),
+        "authority": "none",
+        "training_data_class": "adapter_feature_sequences",
+    }, checkpoint_path)
+
+    report = {
+        "model_id": args.model_id,
+        "model_version": args.model_version,
+        "device": str(device),
+        "python_version": platform.python_version(),
+        "torch_version": torch.__version__,
+        "numpy_version": np.__version__,
+        "seed": args.seed,
+        "config": config.__dict__,
+        "vocabularies": vocabularies,
+        "split_audit": split_report,
+        "split_counts": {name: len(values) for name, values in split_indices.items()},
+        "train_history": history,
+        "test_diagnostic_metrics": test_metrics,
+        "metric_caveat": "Diagnostic accuracy/loss only; calibration, false activation/hour, risk-coverage and task-level human study remain separate gates.",
+        "raw_participant_recordings_included": False,
+    }
+    report_path = output_dir / "metrics_report.json"
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+
+    model_source = Path(__file__).with_name("model.py")
+    code_digest = sha256_bytes(Path(__file__).read_bytes() + model_source.read_bytes())
+    config_digest = sha256_bytes(args.config.read_bytes())
+    split_digest = sha256_file(args.splits)
+    report_digest = sha256_file(report_path)
+    weights_digest = sha256_file(checkpoint_path)
+    dataset_manifest_digest = sha256_file(args.dataset_manifest)
+    now = time.time_ns()
+    run_manifest = {
+        "run_id": f"iipe-{now}-{args.seed}",
+        "model_id": args.model_id,
+        "model_version": args.model_version,
+        "model_role": "iipe",
+        "source_commit": source_commit(),
+        "architecture_config_sha256": config_digest,
+        "training_code_sha256": code_digest,
+        "dataset_sources": [{
+            "dataset_id": source_manifest["dataset_id"],
+            "version": source_manifest["version"],
+            "license_ref": source_manifest["license_ref"],
+            "permission_ref": source_manifest["permission_ref"],
+            "manifest_sha256": dataset_manifest_digest,
+        }],
+        "split_manifest_sha256": split_digest,
+        "seed": args.seed,
+        "environment_ref": (
+            f"python={platform.python_version()};torch={torch.__version__};"
+            f"numpy={np.__version__};device={device}"
+        ),
+        "metrics_report_sha256": report_digest,
+        "weights_sha256": weights_digest,
+        "permission_refs": [source_manifest["permission_ref"]],
+        "status": "completed",
+        "created_at_ns": now,
+        "completed_at_ns": time.time_ns(),
+    }
+    run_manifest_path = output_dir / "model_training_run_manifest.json"
+    run_manifest_path.write_text(
+        json.dumps(run_manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "checkpoint": str(checkpoint_path),
+        "checkpoint_sha256": weights_digest,
+        "report": str(report_path),
+        "run_manifest": str(run_manifest_path),
+        "test_diagnostic_metrics": test_metrics,
+        "split_audit": split_report,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--splits", type=Path, required=True)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--dataset-manifest", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/iipe"))
+    parser.add_argument("--split-mode", choices=("participant_disjoint", "session_forward"), default="participant_disjoint")
+    parser.add_argument("--stimulus-disjoint", action="store_true")
+    parser.add_argument("--model-id", default="oranthra.iipe.event_sequence")
+    parser.add_argument("--model-version", default="0.1.0")
+    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--patience", type=int, default=6)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--seed", type=int, default=41)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    args = parser.parse_args()
+    if min(args.epochs, args.batch_size, args.patience) < 1:
+        raise ValueError("epochs, batch_size and patience must be positive")
+    result = run(args)
+    print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
