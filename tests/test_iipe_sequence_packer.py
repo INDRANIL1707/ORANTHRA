@@ -156,3 +156,28 @@ def test_sequence_cannot_merge_distinct_interaction_candidates():
             split_mode="participant_disjoint",
             stimulus_disjoint=False,
         )
+
+
+def test_one_candidate_cannot_be_split_into_two_sequence_ids():
+    first = event("seq-1", 0, 100)
+    second_sequence = event("seq-2", 0, 100)
+    second_sequence["candidate_id"] = first["candidate_id"]
+    second_sequence["participant_id"] = "participant-2"
+    second_sequence["session_id"] = "session-2"
+    second_sequence["stimulus_id"] = "stimulus-b"
+    split_rows = [
+        {"sequence_id": "seq-1", "split": "train", "participant_id": "participant-1",
+         "session_id": "session-1", "task_id": "task-window",
+         "candidate_id": "candidate-seq-1", "stimulus_id": "stimulus-a"},
+        {"sequence_id": "seq-2", "split": "test", "participant_id": "participant-2",
+         "session_id": "session-2", "task_id": "task-window",
+         "candidate_id": "candidate-seq-1", "stimulus_id": "stimulus-b"},
+    ]
+    with pytest.raises(ValueError, match="appears in multiple sequences"):
+        pack_sequences(
+            [first, second_sequence],
+            split_rows,
+            vocab(),
+            split_mode="participant_disjoint",
+            stimulus_disjoint=False,
+        )
