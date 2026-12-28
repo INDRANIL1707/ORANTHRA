@@ -9,7 +9,7 @@ This package contains the first trainable, causal interaction-event baseline. It
 - ABSTAIN is a separate binary head.
 - A label value of -1 means unannotated/ignored, not a negative example.
 - Invalid event steps preserve recurrent state and are excluded from supervised loss.
-- Input events must already be causally ordered and carry source, event-type, role, quality, time and provenance in the upstream data product.
+- Input events must already be causally ordered and carry a registered source-type ID (not a raw device UUID), event-type, evidence role, quality, time, feature-schema revision and provenance. Every source adapter projects into the same configured feature dimension; source identity remains explicit.
 - Calibration is performed after training on a distinct calibration partition; this baseline does not claim calibrated probabilities.
 
 The reference model is a GRUCell event encoder with separate intent, target, interaction-state and abstention heads. A causal TCN and causal Transformer/state-space challenger should be evaluated on the same split and compute budget before the architecture is changed.
@@ -23,6 +23,8 @@ Required keys:
 - session_order is stored in the split TSV for the session-forward regime;
 - features: float32 [N,T,F];
 - source_ids, event_type_ids, role_ids: int64 [N,T];
+- event_ids, calibration_refs, provenance_refs: Unicode [N,T];
+- event_time_ns, timestamp_uncertainty_ns: int64 [N,T];
 - quality: float32 [N,T,5];
 - time_features: float32 [N,T,3];
 - valid_mask: bool [N,T];
@@ -33,9 +35,15 @@ Rows are padded to a common T. Padding has valid_mask=false and label=-1. Do not
 
 Suggested quality dimensions are valid_fraction, artifact_fraction, SNR-normalized, freshness and clock-uncertainty-normalized. The exact feature and vocabulary mapping is versioned in the dataset manifest.
 
-Suggested time dimensions are log1p(event_delta_seconds), log1p(timestamp_uncertainty_seconds), and log1p(event_age_seconds). They must derive from capture time and causal history, not packet arrival or future events.
+Time dimensions emitted by the v0.1 packer are log1p(delta_seconds), log1p(timestamp_uncertainty_seconds), and log1p(sequence_elapsed_seconds). They derive from capture time and causal sequence history, never packet arrival or future events.
 
-## Split audit
+## Event conversion and split audit
+
+The event contract is defined by schemas/iipe_training_event_v1.schema.json. Convert permission-reviewed adapter event JSONL plus a sequence-level split TSV into the NPZ pack:
+
+    python -m training.iipe.pack_sequences --events /secure/data/adapter_events.jsonl --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --output /secure/data/iipe_features.npz --report /secure/manifests/iipe_pack_report.json --split-mode participant_disjoint
+
+The packer preserves event IDs, timestamps, calibration references and provenance references in the NPZ alongside model tensors. It fails on inconsistent metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
 
 Create a TSV with one row per sequence and columns:
 sequence_id, split, participant_id, session_id, task_id, stimulus_id.
