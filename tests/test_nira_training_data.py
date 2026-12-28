@@ -4,7 +4,12 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from training.nira.train import load_archive, validate_splits
+from oranthra.nira.model import NIRAConfig
+from training.nira.train import (
+    load_archive,
+    validate_interaction_evidence_eligibility,
+    validate_splits,
+)
 
 
 def write_archive(path):
@@ -70,4 +75,103 @@ def test_nira_participant_leakage_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="participant leakage"):
         validate_splits(
             data, splits, mode="participant_disjoint", stimulus_disjoint=False
+        )
+
+
+def interaction_eligibility_fixture():
+    data = {
+        "channel_mask": np.ones((6, 1), dtype=np.bool_),
+        "sample_mask": np.ones((6, 8), dtype=np.bool_),
+        "class_labels": np.asarray([0, 1, 0, 1, 0, 1], dtype=np.int64),
+        "abstain_labels": np.asarray([0, 1, 0, 1, 0, 1], dtype=np.int64),
+    }
+    indices = {
+        "train": np.asarray([0, 1], dtype=np.int64),
+        "validation": np.asarray([2, 3], dtype=np.int64),
+        "test": np.asarray([4, 5], dtype=np.int64),
+    }
+    config = NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1",),
+        sampling_rate_hz=512,
+        bandpass_hz=(20, 210),
+        preprocessing_ref="reviewed-no-control-and-abstention-v1",
+        class_names=("NO_CONTROL", "command"),
+        observed_class_ids=(0, 1),
+        interaction_evidence_eligible=True,
+        hidden_dim=8,
+        kernel_size=3,
+        dilations=(1,),
+    )
+    preprocessing = {
+        "interaction_evidence_gate": {
+            "review_status": "reviewed_for_interaction_evidence",
+            "source_protocol_ref": "ORA-INTERACTION-01/protocol-v1",
+            "no_control_sample_count": 120_000,
+            "no_control_exposure_s": 60.0,
+            "abstention_label_counts": {"0": 400, "1": 120},
+        }
+    }
+    return data, indices, config, preprocessing
+
+
+def test_interaction_eligibility_requires_reviewed_timed_null_and_both_abstention_labels():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    report = validate_interaction_evidence_eligibility(
+        data, indices, config, preprocessing
+    )
+    assert report["eligible"] is True
+    assert report["no_control_exposure_s"] == 60.0
+    assert report["split_support"]["train"] == {
+        "no_control_count": 1,
+        "abstain_0_count": 1,
+        "abstain_1_count": 1,
+    }
+
+
+def test_task_only_model_cannot_claim_interaction_eligibility_from_config_or_metadata():
+    data, indices, config, _ = interaction_eligibility_fixture()
+    task_only = NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1",),
+        sampling_rate_hz=512,
+        bandpass_hz=(20, 210),
+        preprocessing_ref="segmented-target-word-classification-v1",
+        class_names=("NO_CONTROL", "word-001"),
+        observed_class_ids=(1,),
+        interaction_evidence_eligible=False,
+        hidden_dim=8,
+        kernel_size=3,
+        dilations=(1,),
+    )
+    report = validate_interaction_evidence_eligibility(
+        data, indices, task_only, {}
+    )
+    assert report["eligible"] is False
+
+
+def test_interaction_eligibility_fails_without_class_zero_in_each_split():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    data["class_labels"][4] = 1
+    with pytest.raises(ValueError, match="test split has no valid NO_CONTROL"):
+        validate_interaction_evidence_eligibility(
+            data, indices, config, preprocessing
+        )
+
+
+def test_interaction_eligibility_fails_without_both_abstention_outcomes_per_split():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    data["abstain_labels"][5] = 0
+    with pytest.raises(ValueError, match="both abstention outcomes"):
+        validate_interaction_evidence_eligibility(
+            data, indices, config, preprocessing
+        )
+
+
+def test_interaction_eligibility_fails_without_timed_no_control_exposure_manifest():
+    data, indices, config, preprocessing = interaction_eligibility_fixture()
+    preprocessing["interaction_evidence_gate"]["no_control_exposure_s"] = 0
+    with pytest.raises(ValueError, match="timed NO_CONTROL exposure"):
+        validate_interaction_evidence_eligibility(
+            data, indices, config, preprocessing
         )
