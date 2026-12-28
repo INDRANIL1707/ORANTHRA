@@ -49,6 +49,7 @@ jobs:
             tests/test_nira_nemar_profiles.py \
             tests/test_nira_model.py \
             tests/test_nira_training_data.py \
+            tests/test_nira_semg_preparation.py \
             tests/test_nira_runtime.py \
             tests/test_nira_iipe_adapter.py \
             tests/test_intent_runtime.py \
