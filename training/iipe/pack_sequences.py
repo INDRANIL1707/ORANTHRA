@@ -103,10 +103,11 @@ def pack_sequences(
         raise ValueError("v0.1 packer requires quality_dim=5 and time_dim=3")
 
     required = (
-        "event_id", "sequence_id", "participant_id", "session_id", "task_id",
-        "sequence_index", "source_id", "event_type", "evidence_role",
-        "event_time_ns", "timestamp_uncertainty_ns", "features", "feature_mask",
-        "quality", "labels", "stimulus_id",
+        "schema_version", "event_id", "sequence_id", "participant_id", "session_id",
+        "task_id", "stimulus_id", "sequence_index", "source_id", "event_type",
+        "evidence_role", "event_time_ns", "clock_domain", "clock_epoch",
+        "timestamp_uncertainty_ns", "feature_schema_id", "features", "feature_mask",
+        "quality", "calibration_ref", "provenance_ref", "privacy_class", "labels",
     )
     grouped: dict[str, list[dict[str, Any]]] = {}
     metadata: dict[str, dict[str, str]] = {}
@@ -116,6 +117,13 @@ def pack_sequences(
         missing = [key for key in required if key not in event]
         if missing:
             raise ValueError(f"event row {row_number}: missing {', '.join(missing)}")
+        if event["schema_version"] != "oranthra.iipe-training-event.v1":
+            raise ValueError(f"event row {row_number}: unsupported schema_version")
+        if event["privacy_class"] not in {"personal", "sensitive", "biometric"}:
+            raise ValueError(f"event row {row_number}: unsupported privacy_class")
+        for field in ("clock_domain", "clock_epoch", "feature_schema_id", "calibration_ref", "provenance_ref"):
+            if not isinstance(event[field], str) or not event[field].strip():
+                raise ValueError(f"event row {row_number}: {field} must be non-empty")
         event_id = str(event["event_id"]).strip()
         sequence_id = str(event["sequence_id"]).strip()
         if not event_id or not sequence_id:
@@ -136,6 +144,8 @@ def pack_sequences(
             raise ValueError(f"sequence metadata changes within {sequence_id}")
         metadata[sequence_id] = current_meta
 
+        if any(isinstance(event[key], bool) for key in ("sequence_index", "event_time_ns", "timestamp_uncertainty_ns")):
+            raise ValueError(f"event row {row_number}: index/time fields cannot be booleans")
         try:
             sequence_index = int(event["sequence_index"])
             event_time_ns = int(event["event_time_ns"])
@@ -162,11 +172,19 @@ def pack_sequences(
         quality = event["quality"]
         if not isinstance(quality, dict):
             raise ValueError(f"event row {row_number}: quality must be an object")
+        quality_values = [
+            quality.get("valid_fraction"),
+            quality.get("artifact_fraction"),
+            quality.get("snr_normalized"),
+            quality.get("freshness"),
+        ]
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in quality_values):
+            raise ValueError(f"event row {row_number}: normalized quality values must be numeric")
         quality_vector = [
-            float(quality.get("valid_fraction", 0.0)),
-            float(quality.get("artifact_fraction", 0.0)),
-            float(quality.get("snr_normalized", 0.0)),
-            float(quality.get("freshness", 0.0)),
+            float(quality_values[0]),
+            float(quality_values[1]),
+            float(quality_values[2]),
+            float(quality_values[3]),
             uncertainty_ns / 1_000_000_000.0,
         ]
         if any(not math.isfinite(value) or value < 0 for value in quality_vector):
@@ -180,6 +198,12 @@ def pack_sequences(
         labels = event["labels"]
         if not isinstance(labels, dict):
             raise ValueError(f"event row {row_number}: labels must be an object")
+        label_fields = ("intent_class", "target_class", "interaction_state", "abstain", "annotation_ref")
+        if any(field not in labels for field in label_fields):
+            raise ValueError(f"event row {row_number}: labels must include all declared fields")
+        has_label = any(labels.get(field) is not None for field in label_fields[:-1])
+        if has_label and not labels.get("annotation_ref"):
+            raise ValueError(f"event row {row_number}: labelled events require annotation_ref")
         abstain = labels.get("abstain")
         if abstain is None:
             abstain_value = -1
@@ -191,6 +215,11 @@ def pack_sequences(
         event["_packed"] = {
             "sequence_index": sequence_index,
             "event_time_ns": event_time_ns,
+            "timestamp_uncertainty_ns": uncertainty_ns,
+            "event_id": event_id,
+            "calibration_ref": str(event["calibration_ref"]),
+            "provenance_ref": str(event["provenance_ref"]),
+            "feature_schema_id": str(event["feature_schema_id"]),
             "source_id": _label(str(event["source_id"]), vocab["source"], "source"),
             "event_type_id": _label(str(event["event_type"]), vocab["event_type"], "event_type"),
             "role_id": _label(str(event["evidence_role"]), vocab["evidence_role"], "evidence_role"),
@@ -228,9 +257,19 @@ def pack_sequences(
     )
 
     ordered: dict[str, list[dict[str, Any]]] = {}
+    schema_by_source: dict[str, str] = {}
     maximum = 0
     for sequence_id, rows in grouped.items():
         rows.sort(key=lambda row: row["_packed"]["sequence_index"])
+        for row in rows:
+            source_name = str(row["source_id"])
+            schema_name = row["_packed"]["feature_schema_id"]
+            previous_schema = schema_by_source.get(source_name)
+            if previous_schema is not None and previous_schema != schema_name:
+                raise ValueError(
+                    f"source {source_name!r} mixes feature schemas {previous_schema!r} and {schema_name!r}"
+                )
+            schema_by_source[source_name] = schema_name
         indices = [row["_packed"]["sequence_index"] for row in rows]
         times = [row["_packed"]["event_time_ns"] for row in rows]
         if len(indices) != len(set(indices)):
@@ -253,6 +292,11 @@ def pack_sequences(
     target_out = np.full((count, maximum), -1, dtype=np.int64)
     state_out = np.full((count, maximum), -1, dtype=np.int64)
     abstain_out = np.full((count, maximum), -1, dtype=np.int64)
+    event_ids_out = np.full((count, maximum), "", dtype=np.str_)
+    calibration_refs_out = np.full((count, maximum), "", dtype=np.str_)
+    provenance_refs_out = np.full((count, maximum), "", dtype=np.str_)
+    event_time_out = np.zeros((count, maximum), dtype=np.int64)
+    uncertainty_out = np.zeros((count, maximum), dtype=np.int64)
 
     for sequence_number, sequence_id in enumerate(sequence_ids):
         rows = ordered[sequence_id]
@@ -264,6 +308,11 @@ def pack_sequences(
             elapsed_s = (packed["event_time_ns"] - first_time) / 1_000_000_000.0
             uncertainty_s = row["timestamp_uncertainty_ns"] / 1_000_000_000.0
             features_out[sequence_number, time_index] = packed["features"]
+            event_ids_out[sequence_number, time_index] = packed["event_id"]
+            calibration_refs_out[sequence_number, time_index] = packed["calibration_ref"]
+            provenance_refs_out[sequence_number, time_index] = packed["provenance_ref"]
+            event_time_out[sequence_number, time_index] = packed["event_time_ns"]
+            uncertainty_out[sequence_number, time_index] = packed["timestamp_uncertainty_ns"]
             source_out[sequence_number, time_index] = packed["source_id"]
             event_out[sequence_number, time_index] = packed["event_type_id"]
             role_out[sequence_number, time_index] = packed["role_id"]
@@ -287,6 +336,11 @@ def pack_sequences(
         "task_id": np.asarray([metadata[x]["task_id"] for x in sequence_ids], dtype=np.str_),
         "stimulus_id": np.asarray([metadata[x]["stimulus_id"] for x in sequence_ids], dtype=np.str_),
         "features": features_out,
+        "event_ids": event_ids_out,
+        "calibration_refs": calibration_refs_out,
+        "provenance_refs": provenance_refs_out,
+        "event_time_ns": event_time_out,
+        "timestamp_uncertainty_ns": uncertainty_out,
         "source_ids": source_out,
         "event_type_ids": event_out,
         "role_ids": role_out,
@@ -318,6 +372,8 @@ def pack_sequences(
             "log1p(timestamp_uncertainty_seconds)",
             "log1p(sequence_elapsed_seconds)",
         ],
+        "feature_schema_by_source": schema_by_source,
+        "provenance_arrays": ["event_ids", "calibration_refs", "provenance_refs", "event_time_ns", "timestamp_uncertainty_ns"],
         "raw_sensor_samples_included": False,
     }
     return arrays, report
