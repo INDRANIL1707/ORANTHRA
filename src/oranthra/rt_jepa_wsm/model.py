@@ -211,15 +211,32 @@ class RTJEPAWSM(nn.Module):
     def model_contract(self) -> dict[str, object]:
         return {
             "architecture_id": "rt-jepa-wsm-multimodal-reference",
-            "architecture_version": "0.2.0",
+            "architecture_version": "0.3.0",
             "modality_names": list(self.modalities),
             "action_dim": self.config.action_dim,
             "executed_action_dim": self.config.effective_executed_action_dim,
             "candidate_action_dim": self.config.effective_candidate_action_dim,
             "action_semantics": {
-                "history": "realized_executed_effect",
-                "future": "semantic_candidate_request",
-                "schema_version": "oranthra.presentation.action-features.v1"
+                "history": (
+                    "realized_executed_effect"
+                    if self.config.executed_action_dim is not None
+                    else "legacy_shared_numeric_action"
+                ),
+                "future": (
+                    "semantic_candidate_request"
+                    if self.config.candidate_action_dim is not None
+                    else "legacy_shared_numeric_action"
+                ),
+                "executed_schema_id": (
+                    "oranthra.presentation.executed-effect-features.v1"
+                    if self.config.executed_action_dim is not None
+                    else "oranthra.action.numeric.v1"
+                ),
+                "candidate_schema_id": (
+                    "oranthra.presentation.candidate-features.v1"
+                    if self.config.candidate_action_dim is not None
+                    else "oranthra.action.numeric.v1"
+                )
             },
             "quality_dim": self.config.quality_dim,
             "time_feature_dim": self.config.time_feature_dim,
