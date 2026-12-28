@@ -138,6 +138,7 @@ def nira_window(window_id="window-1", *, sequence=0, event_time_ns=100):
         calibration_ref="calibration-1",
         provenance_ref=f"protected:{window_id}",
         quality_state="valid",
+        quality_feature_names=("finite_fraction", "artifact_proxy", "snr_proxy", "saturation_proxy"),
         signal=torch.randn(3, 64),
         channel_mask=(True, True, True),
         sample_mask=tuple(True for _ in range(64)),
