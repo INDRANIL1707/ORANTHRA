@@ -241,7 +241,7 @@ def run(args) -> dict[str, object]:
             "optical": 2,
         },
         action_dim=2,  # compatibility fallback; explicit typed dimensions override it
-        executed_action_dim=61,
+        executed_action_dim=62,
         candidate_action_dim=32,
         quality_dim=4,
         time_feature_dim=2,
