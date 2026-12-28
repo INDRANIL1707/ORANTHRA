@@ -27,6 +27,8 @@ class NIRAConfig:
     bandpass_hz: tuple[float, float]
     preprocessing_ref: str
     class_names: tuple[str, ...]
+    observed_class_ids: tuple[int, ...] = ()
+    interaction_evidence_eligible: bool = False
     quality_dim: int = 4
     quality_feature_names: tuple[str, ...] = ()
     hidden_dim: int = 96
@@ -46,6 +48,21 @@ class NIRAConfig:
             quality_names = tuple(
                 f"quality_{index}" for index in range(self.quality_dim)
             )
+        observed_classes = tuple(self.observed_class_ids)
+        if not observed_classes:
+            observed_classes = tuple(range(len(classes)))
+        if not isinstance(self.interaction_evidence_eligible, bool):
+            raise ValueError("interaction_evidence_eligible must be boolean")
+        if (
+            not observed_classes
+            or any(
+                isinstance(value, bool) or not isinstance(value, int)
+                or value < 0 or value >= len(classes)
+                for value in observed_classes
+            )
+            or len(set(observed_classes)) != len(observed_classes)
+        ):
+            raise ValueError("observed_class_ids must be unique valid class indices")
         if not names or any(not isinstance(x, str) or not x.strip() for x in names):
             raise ValueError("channel_names must contain non-empty names")
         if len(set(names)) != len(names):
@@ -85,6 +102,7 @@ class NIRAConfig:
         object.__setattr__(self, "bandpass_hz", (float(band[0]), float(band[1])))
         object.__setattr__(self, "dilations", dilations)
         object.__setattr__(self, "quality_feature_names", quality_names)
+        object.__setattr__(self, "observed_class_ids", tuple(sorted(observed_classes)))
 
     @property
     def channel_count(self) -> int:
@@ -122,6 +140,7 @@ class CausalResidualBlock(nn.Module):
 @dataclass
 class NIRAOutput:
     class_logits: torch.Tensor
+    observed_class_mask: torch.Tensor
     abstain_logits: torch.Tensor
     embedding: torch.Tensor
     valid_window: torch.Tensor
@@ -161,6 +180,9 @@ class NIRAWindowModel(nn.Module):
         self.embedding_norm = nn.LayerNorm(hidden)
         self.class_head = nn.Linear(hidden, config.class_count)
         self.abstain_head = nn.Linear(hidden, 1)
+        observed_mask = torch.zeros(config.class_count, dtype=torch.bool)
+        observed_mask[list(config.observed_class_ids)] = True
+        self.register_buffer("observed_class_mask", observed_mask)
 
     def encode_temporal(
         self,
@@ -224,9 +246,14 @@ class NIRAWindowModel(nn.Module):
         embedding = (weights.unsqueeze(-1) * tokens).sum(dim=1)
         embedding = self.embedding_norm(embedding)
         class_logits = self.class_head(embedding)
+        class_logits = class_logits.masked_fill(
+            ~self.observed_class_mask.unsqueeze(0),
+            torch.finfo(class_logits.dtype).min,
+        )
         abstain_logits = self.abstain_head(embedding).squeeze(-1)
         return NIRAOutput(
             class_logits=class_logits,
+            observed_class_mask=self.observed_class_mask,
             abstain_logits=abstain_logits,
             embedding=embedding,
             valid_window=valid_window,
@@ -251,6 +278,10 @@ def compute_nira_loss(
     if torch.any((abstain_labels < -1) | (abstain_labels > 1)):
         raise ValueError("abstain label must be -1, 0 or 1")
     active_class = output.valid_window & (class_labels >= 0)
+    if torch.any(active_class):
+        selected_labels = class_labels[active_class].long()
+        if torch.any(~output.observed_class_mask[selected_labels]):
+            raise ValueError("class label is outside the model's observed class support")
     active_abstain = output.valid_window & (abstain_labels >= 0)
     class_loss = (
         F.cross_entropy(output.class_logits[active_class], class_labels[active_class].long())
