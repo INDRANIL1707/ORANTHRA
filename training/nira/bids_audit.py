@@ -43,7 +43,7 @@ def _matching_sidecar(recording: Path, modality: str) -> Path | None:
 
 def _matching_channels(recording: Path, modality: str) -> Path | None:
     name = recording.name
-    pattern = rf"_{modality}(\\.[^.]+)$"
+    pattern = rf"_{modality}(\.[^.]+)$"
     match = re.search(pattern, name)
     if not match:
         return None
@@ -52,7 +52,7 @@ def _matching_channels(recording: Path, modality: str) -> Path | None:
 
 def _read_channels(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle, delimiter="\\t")
+        reader = csv.DictReader(handle, delimiter="\t")
         fields = set(reader.fieldnames or ())
         rows = list(reader)
     issues: list[str] = []
