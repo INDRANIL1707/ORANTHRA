@@ -17,6 +17,7 @@ def event(
     episode: str = "episode-1",
     trace: str = "trace-1",
     plan: str = "plan-1",
+    modality: str = "VISUAL",
 ):
     record = {
         "schema_version": "oranthra.presentation.event.v1",
@@ -47,7 +48,7 @@ def event(
     }
     if kind == "PRESENTATION_PROPOSED":
         record["semantic_action"] = {
-            "modality": "VISUAL",
+            "modality": modality,
             "content_ref": "content:reticle",
             "anchor_mode": "WORLD_LOCKED",
             "target_frame_id": "world",
@@ -264,3 +265,116 @@ def test_unknown_privacy_or_evidence_class_is_rejected():
     record["privacy_class"] = "UNDECLARED"
     with pytest.raises(ValueError, match="privacy_class"):
         ledger.append(record)
+
+
+def test_nonvisual_provider_output_has_own_receipt_and_response_path():
+    ledger = PresentationLifecycleLedger()
+    proposal = event(
+        "audio-proposal", "PRESENTATION_PROPOSED", "PROPOSED",
+        "INTERACTION_COMPILER", "DECISION_TIME", modality="AUDIO",
+    )
+    admission = event(
+        "audio-admission", "PRESENTATION_ADMITTED", "ADMITTED",
+        "INTERACTION_OUTPUT_PROVIDER", "DECISION_TIME",
+        parent_ids=("audio-proposal",),
+    )
+    admission["provider_configuration_sha256"] = "c" * 64
+    admission["provider_calibration_refs"] = ["cal:audio-output:1"]
+    output = event(
+        "audio-output", "NONVISUAL_OUTPUT_RECEIPT", "OUTPUT_REPORTED",
+        "INTERACTION_OUTPUT_PROVIDER", "OUTPUT_TIME",
+        parent_ids=("audio-admission",),
+    )
+    output["physical_effect"] = {
+        "modality": "AUDIO",
+        "provider_receipt_ref": "audio-receipt:1",
+        "output_status": "REPORTED",
+    }
+    response = event(
+        "audio-response", "SUBSEQUENT_RESPONSE", "RESPONSE_OBSERVED",
+        "OIS", "CAPTURE_TIME",
+        parent_ids=("audio-output",),
+    )
+    response["response_refs"] = ["response:audio-following-gaze:1"]
+
+    for record in (proposal, admission, output, response):
+        ledger.append(record)
+
+    assert ledger.count == 4
+    assert [row["event_kind"] for row in ledger.events_for_plan("episode-1", "plan-1")] == [
+        "PRESENTATION_PROPOSED",
+        "PRESENTATION_ADMITTED",
+        "NONVISUAL_OUTPUT_RECEIPT",
+        "SUBSEQUENT_RESPONSE",
+    ]
+
+
+def test_nonvisual_output_cannot_mismatch_proposed_modality():
+    ledger = PresentationLifecycleLedger()
+    proposal = event(
+        "visual-proposal", "PRESENTATION_PROPOSED", "PROPOSED",
+        "INTERACTION_COMPILER", "DECISION_TIME", modality="VISUAL",
+    )
+    admission = event(
+        "visual-admission", "PRESENTATION_ADMITTED", "ADMITTED",
+        "ODE_ADMISSION", "DECISION_TIME",
+        parent_ids=("visual-proposal",),
+    )
+    ledger.append(proposal)
+    ledger.append(admission)
+    receipt = event(
+        "wrong-audio", "NONVISUAL_OUTPUT_RECEIPT", "OUTPUT_REPORTED",
+        "INTERACTION_OUTPUT_PROVIDER", "OUTPUT_TIME",
+        parent_ids=("visual-admission",),
+    )
+    receipt["physical_effect"] = {
+        "modality": "AUDIO",
+        "provider_receipt_ref": "audio-receipt:wrong",
+        "output_status": "REPORTED",
+    }
+    with pytest.raises(ValueError, match="does not match"):
+        ledger.append(receipt)
+
+
+def test_nonvisual_output_cannot_follow_rejected_plan():
+    ledger = PresentationLifecycleLedger()
+    proposal = event(
+        "audio-proposal", "PRESENTATION_PROPOSED", "PROPOSED",
+        "INTERACTION_COMPILER", "DECISION_TIME", modality="AUDIO",
+    )
+    rejected = event(
+        "audio-rejected", "PRESENTATION_REJECTED", "DENIED",
+        "INTERACTION_OUTPUT_PROVIDER", "DECISION_TIME",
+        parent_ids=("audio-proposal",),
+    )
+    ledger.append(proposal)
+    ledger.append(rejected)
+    receipt = event(
+        "audio-output", "NONVISUAL_OUTPUT_RECEIPT", "OUTPUT_REPORTED",
+        "INTERACTION_OUTPUT_PROVIDER", "OUTPUT_TIME",
+        parent_ids=("audio-rejected",),
+    )
+    receipt["physical_effect"] = {
+        "modality": "AUDIO",
+        "provider_receipt_ref": "audio-receipt:denied",
+        "output_status": "REPORTED",
+    }
+    with pytest.raises(ValueError, match="missing required causal presentation parent"):
+        ledger.append(receipt)
+
+
+def test_visual_admission_accepts_interaction_provider_receipt_config_too():
+    ledger = PresentationLifecycleLedger()
+    proposal = event(
+        "visual-proposal", "PRESENTATION_PROPOSED", "PROPOSED",
+        "INTERACTION_COMPILER", "DECISION_TIME", modality="VISUAL",
+    )
+    admission = event(
+        "visual-admission", "PRESENTATION_ADMITTED", "ADMITTED",
+        "ODE_ADMISSION", "DECISION_TIME",
+        parent_ids=("visual-proposal",),
+    )
+    # An optical provider can continue to use the legacy optical-specific fields.
+    ledger.append(proposal)
+    ledger.append(admission)
+    assert ledger.count == 2
