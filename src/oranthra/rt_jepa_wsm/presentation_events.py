@@ -21,6 +21,7 @@ class PresentationEventKind(str, Enum):
     PRESENTATION_REJECTED = "PRESENTATION_REJECTED"
     COMPOSITOR_COMMITTED = "COMPOSITOR_COMMITTED"
     SCANOUT_RECEIPT = "SCANOUT_RECEIPT"
+    NONVISUAL_OUTPUT_RECEIPT = "NONVISUAL_OUTPUT_RECEIPT"
     OPTICAL_MEASUREMENT = "OPTICAL_MEASUREMENT"
     SUBSEQUENT_RESPONSE = "SUBSEQUENT_RESPONSE"
     OUTCOME_ASSESSMENT = "OUTCOME_ASSESSMENT"
@@ -32,6 +33,7 @@ _EXPECTED_TIME = {
     PresentationEventKind.PRESENTATION_REJECTED: "DECISION_TIME",
     PresentationEventKind.COMPOSITOR_COMMITTED: "COMMIT_TIME",
     PresentationEventKind.SCANOUT_RECEIPT: "SCANOUT_TIME",
+    PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT: "OUTPUT_TIME",
     PresentationEventKind.OPTICAL_MEASUREMENT: "MEASUREMENT_TIME",
     PresentationEventKind.SUBSEQUENT_RESPONSE: "CAPTURE_TIME",
     PresentationEventKind.OUTCOME_ASSESSMENT: "ASSESSMENT_TIME",
@@ -43,7 +45,7 @@ _FORBIDDEN = {
 }
 _COMPONENTS = {
     "IIPE", "INTERACTION_COMPILER", "ODE_ADMISSION", "COMPOSITOR",
-    "DISPLAY_CONTROLLER", "OPTICAL_METROLOGY", "OIS",
+    "DISPLAY_CONTROLLER", "INTERACTION_OUTPUT_PROVIDER", "OPTICAL_METROLOGY", "OIS",
     "TASK_OUTCOME_ASSESSOR",
 }
 _EVIDENCE_CLASSES = {
@@ -57,6 +59,7 @@ _STAGE_PRODUCERS = {
     PresentationEventKind.PRESENTATION_REJECTED: {"ODE_ADMISSION"},
     PresentationEventKind.COMPOSITOR_COMMITTED: {"COMPOSITOR"},
     PresentationEventKind.SCANOUT_RECEIPT: {"DISPLAY_CONTROLLER"},
+    PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT: {"INTERACTION_OUTPUT_PROVIDER"},
     PresentationEventKind.OPTICAL_MEASUREMENT: {"OPTICAL_METROLOGY"},
     PresentationEventKind.SUBSEQUENT_RESPONSE: {"OIS"},
     PresentationEventKind.OUTCOME_ASSESSMENT: {"TASK_OUTCOME_ASSESSOR"},
@@ -171,6 +174,7 @@ class PresentationLifecycleLedger:
             PresentationEventKind.PRESENTATION_REJECTED: {"DENIED", "DEFERRED"},
             PresentationEventKind.COMPOSITOR_COMMITTED: {"COMMITTED"},
             PresentationEventKind.SCANOUT_RECEIPT: {"SCANNED_OUT", "UNKNOWN"},
+            PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT: {"OUTPUT_REPORTED", "UNKNOWN"},
             PresentationEventKind.OPTICAL_MEASUREMENT: {"MEASURED", "UNKNOWN"},
             PresentationEventKind.SUBSEQUENT_RESPONSE: {"RESPONSE_OBSERVED", "UNKNOWN"},
             PresentationEventKind.OUTCOME_ASSESSMENT: {"OUTCOME_ASSESSED"},
@@ -242,6 +246,20 @@ class PresentationLifecycleLedger:
                 raise ValueError("SCANNED_OUT requires REPORTED or PARTIAL output status")
             if effect == "UNKNOWN" and output_status not in {"UNKNOWN", "NOT_PRESENTED"}:
                 raise ValueError("UNKNOWN scanout requires UNKNOWN or NOT_PRESENTED output status")
+        if kind is PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT:
+            physical = event.get("physical_effect")
+            if not isinstance(physical, Mapping):
+                raise ValueError("nonvisual output receipt requires physical_effect")
+            modality = physical.get("modality")
+            if modality not in {"AUDIO", "HAPTIC", "CONVENTIONAL"}:
+                raise ValueError("nonvisual output receipt requires AUDIO, HAPTIC or CONVENTIONAL modality")
+            if not isinstance(physical.get("provider_receipt_ref"), str) or not physical["provider_receipt_ref"].strip():
+                raise ValueError("nonvisual output receipt requires provider_receipt_ref")
+            output_status = physical.get("output_status")
+            if effect == "OUTPUT_REPORTED" and output_status not in {"REPORTED", "PARTIAL"}:
+                raise ValueError("OUTPUT_REPORTED requires REPORTED or PARTIAL output status")
+            if effect == "UNKNOWN" and output_status != "UNKNOWN":
+                raise ValueError("UNKNOWN nonvisual receipt requires UNKNOWN output status")
         if kind is PresentationEventKind.SUBSEQUENT_RESPONSE and not event.get("response_refs"):
             raise ValueError("subsequent response requires observation/evidence references")
         if kind is PresentationEventKind.OUTCOME_ASSESSMENT:
@@ -311,10 +329,12 @@ class PresentationLifecycleLedger:
                 PresentationEventKind.PRESENTATION_REJECTED: {PresentationEventKind.PRESENTATION_PROPOSED.value},
                 PresentationEventKind.COMPOSITOR_COMMITTED: {PresentationEventKind.PRESENTATION_ADMITTED.value},
                 PresentationEventKind.SCANOUT_RECEIPT: {PresentationEventKind.COMPOSITOR_COMMITTED.value},
+                PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT: {PresentationEventKind.PRESENTATION_ADMITTED.value},
                 PresentationEventKind.OPTICAL_MEASUREMENT: {PresentationEventKind.SCANOUT_RECEIPT.value},
                 PresentationEventKind.SUBSEQUENT_RESPONSE: {
                     PresentationEventKind.SCANOUT_RECEIPT.value,
                     PresentationEventKind.OPTICAL_MEASUREMENT.value,
+                    PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT.value,
                 },
                 PresentationEventKind.OUTCOME_ASSESSMENT: {
                     PresentationEventKind.SUBSEQUENT_RESPONSE.value,
@@ -326,6 +346,7 @@ class PresentationLifecycleLedger:
             if kind in {
                 PresentationEventKind.COMPOSITOR_COMMITTED,
                 PresentationEventKind.SCANOUT_RECEIPT,
+                PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT,
                 PresentationEventKind.OPTICAL_MEASUREMENT,
             } and PresentationEventKind.PRESENTATION_REJECTED.value in parent_kinds:
                 raise ValueError("rejected presentation cannot proceed to physical output")
