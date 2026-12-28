@@ -58,7 +58,13 @@ The model implementation is training/iipe/model.py. Training is permitted only a
 4. vocabularies and feature normalizers are fit on training data only;
 5. no-intent and abstention examples are verified against protocol ground truth.
 
-A training driver is intentionally not promoted until the dataset pack, vocabularies and manifest schema are fixed and reviewed. Do not invent placeholder labels or report random-weight outputs as model performance.
+A reproducible trainer is provided in training/iipe/train.py. Example invocation:
+
+    python -m training.iipe.train --dataset /secure/data/iipe_features.npz --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --dataset-manifest /secure/manifests/source_permission.json --split-mode participant_disjoint --output-dir /secure/runs/iipe-baseline
+
+The source_permission.json file must identify dataset_id, version, license_ref, permission_ref and permission_status="reviewed_for_training". Its exact bytes are hashed into the model run manifest. This is an explicit human review gate, not an automated legal determination.
+
+The NPZ archive must use the arrays listed above, and its sequence IDs/participant/session/task metadata must exactly match the TSV. The trainer writes a checkpoint, diagnostic metrics report and model_training_run_manifest_v1-compatible provenance record. Test metrics are diagnostic accuracy/loss only; they do not satisfy calibration, false-activation/hour, risk-coverage, user-study or model-promotion gates. Do not invent placeholder labels or report random-weight outputs as model performance.
 
 ## Evaluation required before shadow deployment
 
