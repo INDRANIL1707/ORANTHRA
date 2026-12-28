@@ -446,6 +446,23 @@ def run(args) -> dict[str, object]:
             raise ValueError(f"{name} contains a class outside the configured vocabulary")
 
     source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
+    preprocessing_manifest_hash = source_manifest.get("preprocessing_manifest_sha256")
+    if args.preprocessing_manifest is not None:
+        preprocessing_record = json.loads(
+            args.preprocessing_manifest.read_text(encoding="utf-8")
+        )
+        if not isinstance(preprocessing_record, dict):
+            raise ValueError("preprocessing manifest must contain a JSON object")
+        output_hash = (
+            preprocessing_record.get("output_sha256")
+            or preprocessing_record.get("output_data_sha256")
+        )
+        if output_hash != sha256_file(args.dataset):
+            raise ValueError("preprocessing manifest output hash does not match training NPZ")
+        manifest_split_hash = preprocessing_record.get("split_manifest_sha256")
+        if manifest_split_hash != sha256_file(args.splits):
+            raise ValueError("preprocessing manifest split hash does not match training split")
+        preprocessing_manifest_hash = sha256_file(args.preprocessing_manifest)
     if source_manifest.get("schema_version") != "oranthra.dataset-source-permission.v1":
         raise ValueError("dataset manifest has unsupported schema_version")
     required_source = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
@@ -553,6 +570,7 @@ def run(args) -> dict[str, object]:
         "test_diagnostic_metrics": test_metrics,
         "metric_caveat": "Diagnostic accuracy/loss only; calibration, false activation/hour, risk-coverage and task-level human study remain separate gates.",
         "training_data_sha256": sha256_file(args.dataset),
+        "preprocessing_manifest_sha256": preprocessing_manifest_hash,
         "raw_participant_recordings_included": False,
     }
     report_path = output_dir / "metrics_report.json"
@@ -599,7 +617,7 @@ def run(args) -> dict[str, object]:
         "metrics_report_sha256": report_digest,
         "weights_sha256": weights_digest,
         "training_data_sha256": sha256_file(args.dataset),
-        "preprocessing_manifest_sha256": source_manifest.get("preprocessing_manifest_sha256"),
+        "preprocessing_manifest_sha256": preprocessing_manifest_hash,
         "permission_refs": [source_manifest["permission_ref"]],
         "status": "completed",
         "created_at_ns": now,
@@ -626,6 +644,7 @@ def main() -> None:
     parser.add_argument("--splits", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--dataset-manifest", type=Path, required=True)
+    parser.add_argument("--preprocessing-manifest", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/iipe"))
     parser.add_argument("--split-mode", choices=("participant_disjoint", "session_forward"), default="participant_disjoint")
     parser.add_argument("--stimulus-disjoint", action="store_true")
