@@ -85,6 +85,8 @@ class NIRAIIPEFeatureAdapter:
             for value in quality
         ):
             raise ValueError("NIRA assessment must carry five finite non-negative quality features")
+        if not isinstance(assessment.provenance_ref, str) or not assessment.provenance_ref.strip():
+            raise ValueError("NIRA assessment must retain a direct provenance reference")
         if len(assessment.evidence_refs) < 4 or not all(
             isinstance(reference, str) and reference.strip()
             for reference in assessment.evidence_refs
@@ -115,7 +117,7 @@ class NIRAIIPEFeatureAdapter:
             quality=tuple(float(value) for value in quality),
             quality_state=assessment.quality_state,
             calibration_ref=assessment.calibration_ref,
-            provenance_ref=assessment.evidence_refs[1],
+            provenance_ref=assessment.provenance_ref,
             expires_at_ns=assessment.expires_at_ns,
         )
 
