@@ -95,3 +95,14 @@ The canonical runtime implementations live under src/oranthra/iipe and src/orant
 Run focused tests from the repository root:
 
     PYTHONPATH=src:. python -m pytest -q tests/test_iipe_stream_model.py tests/test_iipe_streaming.py tests/test_iipe_hypothesis.py tests/test_iipe_sequence_packer.py
+
+
+## NIRA-to-IIPE evidence adaptation
+
+The canonical bridge is \`src/oranthra/iipe/nira_adapter.py\`. It wraps a NIRA shadow assessment as an IIPE input event with the fixed evidence role \`neural_evidence\`. It does not publish \`command\`, \`target\` or \`activation\`, and it cannot authorize an action.
+
+The bridge accepts an explicit \`projected_features\` vector and \`feature_mask\`. That vector must come from a versioned, tested NIRA-to-common-IIPE projection with exactly the configured IIPE feature dimension. The bridge rejects a dimension mismatch; it does not pad, truncate, or silently reinterpret NIRA class probabilities as common features.
+
+The emitted event retains candidate ID, source clock domain/epoch, clock mapping, timestamp uncertainty, calibration, preprocessing feature-schema ID, provenance, acquisition quality and expiry. IIPE can then evaluate how neural/somatic evidence changes its interaction hypothesis while retaining its source and epistemic role.
+
+A NIRA class prediction is not an OS intent. The separate OS interaction evidence path must still obtain a semantically grounded command, a calibrated spatial target and explicit activation input under its own policy. Neural evidence alone is insufficient to construct a command request.
