@@ -224,6 +224,8 @@ def audit_nemar_release(
     per_recording: list[dict[str, Any]] = []
     event_errors: list[str] = []
     marker_counts: list[int] = []
+    total_trial_count = 0
+    missing_expected_marker_files: list[str] = []
 
     for recording in recordings:
         subject, session = _subject_and_session(recording["recording_path"])
@@ -294,6 +296,12 @@ def audit_nemar_release(
         )
         if marker_count is not None:
             marker_counts.append(marker_count)
+        if (
+            profile.get("brainvision_marker_file_expected")
+            and not recording["brainvision_marker_file_present"]
+        ):
+            missing_expected_marker_files.append(recording["recording_path"])
+            errors.append("BRAINVISION_MARKER_FILE_MISSING:" + recording["recording_path"])
         if profile.get("brainvision_marker_entries_expected") is not None:
             if marker_count is not None and marker_count != int(profile["brainvision_marker_entries_expected"]):
                 errors.append(
@@ -349,6 +357,15 @@ def audit_nemar_release(
     if profile["events_tsv_expected"]:
         if event_errors:
             errors.extend(event_errors)
+        for recording in recordings:
+            event_info = recording.get("events")
+            if event_info:
+                total_trial_count += int(event_info["event_count"])
+        expected_total = profile.get("expected_total_trials")
+        if expected_total is not None and total_trial_count != int(expected_total):
+            errors.append(
+                f"total_trial_count_mismatch:expected={expected_total}:observed={total_trial_count}"
+            )
     else:
         if any(recording["events_present"] for recording in recordings):
             warnings.append("unexpected_events_tsv_present_for_profile")
@@ -408,7 +425,10 @@ def audit_nemar_release(
         "participant_session_count": len(session_pairs),
         "session_id_count": len(session_ids),
         "event_validation_error_count": len(event_errors),
+        "total_trial_count": total_trial_count,
+        "expected_total_trial_count": profile.get("expected_total_trials"),
         "brainvision_marker_entry_counts": sorted(marker_counts),
+        "recordings_missing_expected_marker_files": missing_expected_marker_files,
         "signal_objects_present_and_materialized": not missing_or_annexed,
         "signal_object_count": len(signal_files),
         "signal_objects_not_materialized": missing_or_annexed,
