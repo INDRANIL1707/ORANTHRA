@@ -141,3 +141,53 @@ def test_surrogate_input_dimensions_are_explicit_and_not_a_vjepa_claim():
     model=RTJEPAWSM(config())
     assert model.model_contract["architecture_id"]=="rt-jepa-wsm-multimodal-reference"
     assert model.model_contract["prediction_is_canonical_state"] is False
+
+
+def test_candidate_and_executed_action_dimensions_can_differ():
+    batch = make_synthetic_spatial_batch(
+        episodes=3, horizon=6, seed=41, max_horizons=2,
+    )
+    cfg = RTJEPAWSMConfig(
+        modality_dims={"vision":4,"gaze":2,"imu":2,"gesture":2,"optical":2},
+        action_dim=2,
+        executed_action_dim=61,
+        candidate_action_dim=32,
+        quality_dim=4,
+        time_feature_dim=2,
+        latent_dim=16,
+        memory_dim=24,
+        width=32,
+        max_horizons=2,
+        observation_classes=4,
+        successor_state_classes=4,
+        ema_tau=0.2,
+    )
+    model = RTJEPAWSM(cfg)
+    past_effects = torch.zeros(3, 6, 61)
+    candidate_requests = torch.zeros(3, 2, 32)
+    forecasts = model.predict(
+        batch.modalities,
+        batch.valid_masks,
+        batch.quality_features,
+        batch.time_features,
+        past_effects,
+        candidate_requests,
+    )
+    assert len(forecasts) == 2
+    assert model.model_contract["executed_action_dim"] == 61
+    assert model.model_contract["candidate_action_dim"] == 32
+
+    training_inputs = batch.agent_inputs()
+    training_inputs["past_actions"] = past_effects
+    training_inputs["executed_actions"] = torch.zeros(3, 5, 61)
+    result = model.training_loss(**training_inputs)
+    assert torch.isfinite(result.total_loss)
+
+
+def test_legacy_shared_action_dim_remains_compatible():
+    cfg = config()
+    model = RTJEPAWSM(cfg)
+    assert cfg.effective_executed_action_dim == cfg.action_dim
+    assert cfg.effective_candidate_action_dim == cfg.action_dim
+    assert model.model_contract["executed_action_dim"] == cfg.action_dim
+    assert model.model_contract["candidate_action_dim"] == cfg.action_dim
