@@ -1,0 +1,464 @@
+"""Reproducible training entry point for one NIRA modality/task.
+
+Input NPZ contains provenance-bearing preprocessed windows. EEG and sEMG are
+trained independently; this code does not mix modalities or infer permission.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import random
+import subprocess
+import time
+
+import numpy as np
+import torch
+
+from training.nira.model import NIRAConfig, NIRAWindowModel, compute_nira_loss
+from training.iipe.split_audit import audit_sequence_records, read_tsv
+
+
+ARRAY_KEYS = (
+    "window_id", "participant_id", "session_id", "task_id", "stimulus_id",
+    "recording_ref", "window_start_sample", "window_end_sample",
+    "signal", "channel_mask", "sample_mask", "quality",
+    "class_labels", "abstain_labels",
+)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def source_commit() -> str:
+    try:
+        value = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if len(value) >= 7:
+            return value
+    except Exception:
+        pass
+    value = os.environ.get("GIT_COMMIT", "").strip()
+    if len(value) >= 7:
+        return value
+    raise RuntimeError("source commit unavailable; run from a Git checkout or set GIT_COMMIT")
+
+
+def load_archive(path: Path) -> dict[str, np.ndarray]:
+    with np.load(path, allow_pickle=False) as archive:
+        missing = sorted(set(ARRAY_KEYS) - set(archive.files))
+        if missing:
+            raise ValueError("NPZ is missing arrays: " + ", ".join(missing))
+        data = {key: np.array(archive[key], copy=True) for key in ARRAY_KEYS}
+
+    count = len(data["window_id"])
+    if count < 3:
+        raise ValueError("at least three windows are required")
+    for key in ("participant_id", "session_id", "task_id", "stimulus_id", "recording_ref"):
+        if data[key].shape != (count,):
+            raise ValueError(f"{key} must have shape [N]")
+    if len(set(map(str, data["window_id"].tolist()))) != count:
+        raise ValueError("window_id values must be unique")
+
+    signal = data["signal"]
+    if signal.ndim != 3 or signal.shape[0] != count:
+        raise ValueError("signal must have shape [N,C,T]")
+    _, channels, samples = signal.shape
+    if data["channel_mask"].shape != (count, channels) or data["channel_mask"].dtype != np.bool_:
+        raise ValueError("channel_mask must be bool [N,C]")
+    if data["sample_mask"].shape != (count, samples) or data["sample_mask"].dtype != np.bool_:
+        raise ValueError("sample_mask must be bool [N,T]")
+    if data["quality"].ndim != 2 or data["quality"].shape[0] != count:
+        raise ValueError("quality must have shape [N,Q]")
+    for key in ("class_labels", "abstain_labels", "window_start_sample", "window_end_sample"):
+        if data[key].shape != (count,):
+            raise ValueError(f"{key} must have shape [N]")
+    if not np.issubdtype(signal.dtype, np.number) or not np.isfinite(signal).all():
+        raise ValueError("signal must be finite numeric data")
+    if not np.issubdtype(data["quality"].dtype, np.number) or not np.isfinite(data["quality"]).all():
+        raise ValueError("quality must be finite numeric data")
+    for key in ("class_labels", "abstain_labels", "window_start_sample", "window_end_sample"):
+        if not np.issubdtype(data[key].dtype, np.integer):
+            raise ValueError(f"{key} must be an integer array")
+    if np.any(data["class_labels"] < -1):
+        raise ValueError("class_labels may use only -1 as unannotated sentinel")
+    if np.any((data["abstain_labels"] < -1) | (data["abstain_labels"] > 1)):
+        raise ValueError("abstain_labels values must be -1, 0 or 1")
+    if np.any(data["window_start_sample"] < 0) or np.any(data["window_end_sample"] <= data["window_start_sample"]):
+        raise ValueError("window sample intervals must be positive and ordered")
+    return data
+
+
+def validate_splits(
+    data: dict[str, np.ndarray],
+    split_path: Path,
+    *,
+    mode: str,
+    stimulus_disjoint: bool,
+) -> tuple[dict[str, np.ndarray], dict[str, object]]:
+    records = read_tsv(split_path)
+    if not records or "stimulus_id" not in records[0]:
+        raise ValueError("split TSV must include stimulus_id; use an empty value when not applicable")
+    audit = audit_sequence_records(
+        records, mode=mode, stimulus_disjoint=stimulus_disjoint
+    )
+    metadata = {
+        str(data["window_id"][i]): {
+            "participant_id": str(data["participant_id"][i]),
+            "session_id": str(data["session_id"][i]),
+            "task_id": str(data["task_id"][i]),
+            "stimulus_id": str(data["stimulus_id"][i]),
+        }
+        for i in range(len(data["window_id"]))
+    }
+    if len(records) != len(metadata):
+        raise ValueError("split manifest row count does not match NPZ windows")
+    split_names = ("train", "validation", "test")
+    split_map = {}
+    for row in records:
+        window_id = str(row["sequence_id"])
+        if window_id not in metadata:
+            raise ValueError(f"split manifest contains unknown window: {window_id}")
+        for field in ("participant_id", "session_id", "task_id", "stimulus_id"):
+            if str(row.get(field, "")) != metadata[window_id][field]:
+                raise ValueError(f"split manifest {field} mismatch for {window_id}")
+        split = str(row["split"]).lower()
+        if split not in split_names:
+            raise ValueError(f"unsupported split {split!r}")
+        split_map[window_id] = split
+    if set(split_map) != set(metadata):
+        raise ValueError("split manifest window IDs do not exactly match NPZ")
+    indices = {
+        split: np.asarray(
+            [i for i, value in enumerate(data["window_id"]) if split_map[str(value)] == split],
+            dtype=np.int64,
+        )
+        for split in split_names
+    }
+    if any(len(index) == 0 for index in indices.values()):
+        raise ValueError("train, validation and test must all contain windows")
+    for split, index in indices.items():
+        if not np.any(data["class_labels"][index] >= 0):
+            raise ValueError(f"{split} split has no labelled task windows")
+    audit["split_manifest_sha256"] = sha256_file(split_path)
+    return indices, audit
+
+
+def to_batch(data: dict[str, np.ndarray], indices: np.ndarray, device: torch.device):
+    def tensor(name: str, dtype=None):
+        value = torch.from_numpy(np.ascontiguousarray(data[name][indices]))
+        return value.to(device=device, dtype=dtype) if dtype is not None else value.to(device)
+
+    inputs = {
+        "signal": tensor("signal", torch.float32),
+        "channel_mask": tensor("channel_mask", torch.bool),
+        "sample_mask": tensor("sample_mask", torch.bool),
+        "quality": tensor("quality", torch.float32),
+    }
+    labels = {
+        "class": tensor("class_labels", torch.long),
+        "abstain": tensor("abstain_labels", torch.long),
+    }
+    return inputs, labels
+
+
+def evaluate(
+    model: NIRAWindowModel,
+    data: dict[str, np.ndarray],
+    indices: np.ndarray,
+    *,
+    device: torch.device,
+    batch_size: int,
+) -> dict[str, object]:
+    model.eval()
+    loss_total = 0.0
+    loss_class = 0.0
+    loss_abstain = 0.0
+    weighted = 0
+    labels_all, predictions_all = [], []
+    abstain_labels_all, abstain_predictions_all = [], []
+    with torch.inference_mode():
+        for start in range(0, len(indices), batch_size):
+            batch_indices = indices[start:start + batch_size]
+            inputs, labels = to_batch(data, batch_indices, device)
+            output = model(**inputs)
+            losses = compute_nira_loss(output, labels["class"], labels["abstain"])
+            n = len(batch_indices)
+            loss_total += float(losses["total"].cpu()) * n
+            loss_class += float(losses["class"].cpu()) * n
+            loss_abstain += float(losses["abstain"].cpu()) * n
+            weighted += n
+            active = output.valid_window & (labels["class"] >= 0)
+            if torch.any(active):
+                labels_all.extend(labels["class"][active].cpu().tolist())
+                predictions_all.extend(output.class_logits.argmax(-1)[active].cpu().tolist())
+            active_abstain = output.valid_window & (labels["abstain"] >= 0)
+            if torch.any(active_abstain):
+                abstain_labels_all.extend(labels["abstain"][active_abstain].cpu().tolist())
+                abstain_predictions_all.extend(
+                    (output.abstain_logits[active_abstain] >= 0).long().cpu().tolist()
+                )
+
+    if labels_all:
+        y = np.asarray(labels_all, dtype=np.int64)
+        pred = np.asarray(predictions_all, dtype=np.int64)
+        class_count = model.config.class_count
+        confusion = np.zeros((class_count, class_count), dtype=np.int64)
+        for truth, guess in zip(y, pred):
+            confusion[truth, guess] += 1
+        f1_values = []
+        for class_id in range(class_count):
+            tp = int(confusion[class_id, class_id])
+            fp = int(confusion[:, class_id].sum() - tp)
+            fn = int(confusion[class_id, :].sum() - tp)
+            denominator = 2 * tp + fp + fn
+            if denominator > 0:
+                f1_values.append(2 * tp / denominator)
+        accuracy = float(np.mean(y == pred))
+        macro_f1 = float(np.mean(f1_values)) if f1_values else None
+    else:
+        confusion = np.zeros((model.config.class_count, model.config.class_count), dtype=np.int64)
+        accuracy = None
+        macro_f1 = None
+
+    abstain_accuracy = (
+        float(np.mean(np.asarray(abstain_labels_all) == np.asarray(abstain_predictions_all)))
+        if abstain_labels_all else None
+    )
+    return {
+        "loss_total": loss_total / max(1, weighted),
+        "loss_class": loss_class / max(1, weighted),
+        "loss_abstain": loss_abstain / max(1, weighted),
+        "class_label_count": len(labels_all),
+        "class_accuracy": accuracy,
+        "class_macro_f1": macro_f1,
+        "class_confusion_matrix": confusion.tolist(),
+        "abstain_label_count": len(abstain_labels_all),
+        "abstain_accuracy": abstain_accuracy,
+    }
+
+
+def run(args) -> dict[str, object]:
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    device = torch.device(
+        "cuda" if args.device == "auto" and torch.cuda.is_available()
+        else "cpu" if args.device == "auto" else args.device
+    )
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but unavailable")
+
+    data = load_archive(args.dataset)
+    indices, split_audit = validate_splits(
+        data, args.splits, mode=args.split_mode,
+        stimulus_disjoint=args.stimulus_disjoint,
+    )
+    cfg = json.loads(args.config.read_text(encoding="utf-8"))
+    model_fields = {
+        "modality", "channel_names", "sampling_rate_hz", "bandpass_hz",
+        "preprocessing_ref", "class_names", "quality_dim", "hidden_dim",
+        "kernel_size", "dilations", "dropout",
+    }
+    model_config_data = {key: cfg[key] for key in model_fields if key in cfg}
+    model_config = NIRAConfig(**model_config_data)
+    if data["signal"].shape[1] != model_config.channel_count:
+        raise ValueError("NPZ channel count does not match ordered config channel_names")
+    if data["quality"].shape[1] != model_config.quality_dim:
+        raise ValueError("NPZ quality dimension does not match NIRA config")
+    if np.any(data["class_labels"] >= model_config.class_count):
+        raise ValueError("class label outside configured NIRA vocabulary")
+
+    source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
+    required = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
+    missing = [key for key in required if not source_manifest.get(key)]
+    if source_manifest.get("schema_version") != "oranthra.dataset-source-permission.v1" or missing:
+        raise ValueError("dataset permission manifest has missing or unsupported fields")
+    if source_manifest.get("permission_status") != "reviewed_for_training":
+        raise PermissionError("dataset permission manifest is not reviewed for model training")
+    purposes = source_manifest.get("permitted_purposes", [])
+    if not isinstance(purposes, list) or "model_training" not in purposes:
+        raise PermissionError("dataset manifest does not explicitly permit model_training")
+    if args.commercial_training and (
+        source_manifest.get("commercial_training_status") != "allowed"
+        or "commercial_training" not in purposes
+    ):
+        raise PermissionError("commercial training is not explicitly permitted")
+
+    model = NIRAWindowModel(model_config).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
+    best_validation = float("inf")
+    best_state = None
+    history = []
+    rng = np.random.default_rng(args.seed)
+
+    for epoch in range(args.epochs):
+        model.train()
+        order = rng.permutation(indices["train"])
+        train_total = 0.0
+        seen = 0
+        for start in range(0, len(order), args.batch_size):
+            selected = order[start:start + args.batch_size]
+            inputs, labels = to_batch(data, selected, device)
+            optimizer.zero_grad(set_to_none=True)
+            output = model(**inputs)
+            losses = compute_nira_loss(output, labels["class"], labels["abstain"])
+            if not torch.isfinite(losses["total"]):
+                raise RuntimeError("non-finite NIRA loss")
+            losses["total"].backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step()
+            train_total += float(losses["total"].detach().cpu()) * len(selected)
+            seen += len(selected)
+
+        validation = evaluate(
+            model, data, indices["validation"],
+            device=device, batch_size=args.batch_size,
+        )
+        history.append({
+            "epoch": epoch + 1,
+            "train_loss": train_total / max(1, seen),
+            "validation": validation,
+        })
+        if validation["loss_total"] < best_validation:
+            best_validation = validation["loss_total"]
+            best_state = {
+                key: value.detach().cpu().clone()
+                for key, value in model.state_dict().items()
+            }
+        if best_state is not None and len(history) > args.patience:
+            recent = [entry["validation"]["loss_total"] for entry in history[-args.patience:]]
+            if min(recent) > best_validation:
+                break
+
+    if best_state is None:
+        raise RuntimeError("NIRA training produced no checkpoint")
+    model.load_state_dict(best_state)
+    test_metrics = evaluate(model, data, indices["test"], device=device, batch_size=args.batch_size)
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = args.output_dir / f"nira_{model_config.modality}_window.pt"
+    torch.save({
+        "model_id": args.model_id,
+        "model_version": args.model_version,
+        "config": {
+            **model_config.__dict__,
+            "channel_names": list(model_config.channel_names),
+            "class_names": list(model_config.class_names),
+            "bandpass_hz": list(model_config.bandpass_hz),
+            "dilations": list(model_config.dilations),
+        },
+        "state_dict": model.state_dict(),
+        "authority": "none",
+        "evidence_class": "PREPROCESSED_PUBLIC_OR_CONSENTED_WINDOWS",
+    }, checkpoint_path)
+
+    report = {
+        "model_id": args.model_id,
+        "model_version": args.model_version,
+        "modality": model_config.modality,
+        "sampling_rate_hz": model_config.sampling_rate_hz,
+        "bandpass_hz": list(model_config.bandpass_hz),
+        "preprocessing_ref": model_config.preprocessing_ref,
+        "device": str(device),
+        "python_version": platform.python_version(),
+        "torch_version": torch.__version__,
+        "numpy_version": np.__version__,
+        "seed": args.seed,
+        "channel_names": list(model_config.channel_names),
+        "class_names": list(model_config.class_names),
+        "split_audit": split_audit,
+        "split_counts": {key: int(len(value)) for key, value in indices.items()},
+        "history": history,
+        "test_diagnostic_metrics": test_metrics,
+        "metric_caveat": "Window accuracy and macro-F1 are diagnostics only; event-level FAR/hour, calibration, cross-session study and online latency are separate gates.",
+        "raw_participant_recordings_included": False,
+    }
+    report_path = args.output_dir / "metrics_report.json"
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+
+    model_source = Path(__file__).with_name("model.py")
+    code_hash = hashlib.sha256(Path(__file__).read_bytes() + model_source.read_bytes()).hexdigest()
+    config_hash = hashlib.sha256(args.config.read_bytes()).hexdigest()
+    dataset_manifest_hash = sha256_file(args.dataset_manifest)
+    split_hash = sha256_file(args.splits)
+    report_hash = sha256_file(report_path)
+    weights_hash = sha256_file(checkpoint_path)
+    now = time.time_ns()
+    run_manifest = {
+        "run_id": f"nira-{model_config.modality}-{now}-{args.seed}",
+        "model_id": args.model_id,
+        "model_version": args.model_version,
+        "model_role": "nira",
+        "source_commit": source_commit(),
+        "architecture_config_sha256": config_hash,
+        "training_code_sha256": code_hash,
+        "dataset_sources": [{
+            "dataset_id": source_manifest["dataset_id"],
+            "version": source_manifest["version"],
+            "license_ref": source_manifest["license_ref"],
+            "permission_ref": source_manifest["permission_ref"],
+            "manifest_sha256": dataset_manifest_hash,
+        }],
+        "split_manifest_sha256": split_hash,
+        "seed": args.seed,
+        "environment_ref": f"python={platform.python_version()};torch={torch.__version__};numpy={np.__version__};device={device}",
+        "metrics_report_sha256": report_hash,
+        "weights_sha256": weights_hash,
+        "permission_refs": [source_manifest["permission_ref"]],
+        "status": "completed",
+        "created_at_ns": now,
+        "completed_at_ns": time.time_ns(),
+    }
+    run_manifest_path = args.output_dir / "model_training_run_manifest.json"
+    run_manifest_path.write_text(json.dumps(run_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return {
+        "checkpoint": str(checkpoint_path),
+        "checkpoint_sha256": weights_hash,
+        "metrics_report": str(report_path),
+        "run_manifest": str(run_manifest_path),
+        "test_diagnostic_metrics": test_metrics,
+        "split_audit": split_audit,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--splits", type=Path, required=True)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--dataset-manifest", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/nira"))
+    parser.add_argument("--split-mode", choices=("participant_disjoint", "session_forward"), default="participant_disjoint")
+    parser.add_argument("--stimulus-disjoint", action="store_true")
+    parser.add_argument("--model-id", default="oranthra.nira.window_encoder")
+    parser.add_argument("--model-version", default="0.1.0")
+    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--patience", type=int, default=6)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--seed", type=int, default=59)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--commercial-training", action="store_true")
+    args = parser.parse_args()
+    if min(args.epochs, args.batch_size, args.patience) < 1:
+        raise ValueError("epochs, batch_size and patience must be positive")
+    print(json.dumps(run(args), indent=2, sort_keys=True, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
