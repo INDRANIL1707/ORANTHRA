@@ -169,8 +169,11 @@ class IIPEStreamModel(nn.Module):
         quality: torch.Tensor,
         time_features: torch.Tensor,
     ) -> torch.Tensor:
+        masked_features = torch.where(
+            feature_mask, features, torch.zeros_like(features)
+        )
         pieces = (
-            self.feature_encoder(features),
+            self.feature_encoder(masked_features),
             self.feature_mask_encoder(feature_mask.to(dtype=features.dtype)),
             self.source_embedding(source_ids),
             self.event_embedding(event_type_ids),
