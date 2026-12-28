@@ -60,6 +60,7 @@ class NIRAEmbeddingProjector(Protocol):
 
     feature_dim: int
     feature_schema_id: str
+    projection_ref: str
 
     def project(self, embedding: Sequence[float]) -> ProjectedNIRAFeatures:
         ...
