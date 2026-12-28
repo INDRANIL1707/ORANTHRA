@@ -151,11 +151,9 @@ def test_nm001437_release_audit_blocks_missing_trial_rows(tmp_path):
         encoding="utf-8",
     )
     report = audit_nemar_release(root, dataset_id="nm001437")
-    assert report["metadata_status"] == "PASS"
+    assert report["metadata_status"] == "BLOCKED"
     assert report["event_validation_error_count"] == 1
-    assert report["training_gate"]["status"] == (
-        "CONDITIONAL_AFTER_SIGNAL_QC_AND_PURPOSE_PERMISSION_REVIEW"
-    )
+    assert report["training_gate"]["status"] == "BLOCKED_SOURCE_PROFILE_VALIDATION"
 
 
 def test_nemar_audit_detects_unmaterialized_git_annex_signal_objects(tmp_path):
