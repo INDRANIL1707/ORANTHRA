@@ -1,0 +1,62 @@
+flowchart LR
+    subgraph INPUT["Acquisition and evidence"]
+      S1["World cameras / IMU"]
+      S2["Eye sensing / gaze"]
+      S3["Voice / audio"]
+      S4["Gesture / movement"]
+      S5["Optional physiological / neural"]
+      T["Capture time, clock map,<br/>calibration, quality, provenance"]
+    end
+
+    subgraph LOCAL["Node A local deterministic path"]
+      P["Pose / spatial state"]
+      L["Presentation admission"]
+      DISP["ODE display / scanout"]
+      SAFE["Independent source disable<br/>watchdog and safe-state"]
+    end
+
+    subgraph RUNTIME["ORANTHRA interaction runtime"]
+      F["Evidence association and state"]
+      I["Intent hypothesis and disambiguation"]
+      TASK["Task continuity and user correction"]
+      CAP["Capability resolution"]
+      AUTH["Policy / user authorization"]
+      OUT["Outcome receipt and reconciliation"]
+    end
+
+    subgraph COMPUTE["Compute and ecosystem"]
+      PUCK["Compute puck / host"]
+      APPS["Applications and providers"]
+      DEV["External devices / machines"]
+    end
+
+    S1 --> T
+    S2 --> T
+    S3 --> T
+    S4 --> T
+    S5 --> T
+    T --> P
+    P --> L
+    L --> DISP
+    SAFE --> DISP
+    T --> F
+    F --> I
+    I <--> TASK
+    I --> CAP
+    CAP --> AUTH
+    AUTH --> APPS
+    AUTH --> DEV
+    APPS --> OUT
+    DEV --> OUT
+    OUT --> TASK
+    PUCK <--> F
+    PUCK <--> I
+    PUCK <--> TASK
+    TASK --> L
+
+    classDef local fill:#e8f5e9,stroke:#3c7742,color:#17391b;
+    classDef runtime fill:#e8f0ff,stroke:#315b9a,color:#13243a;
+    classDef authority fill:#fff0d9,stroke:#9a6420,color:#3b2608;
+    class AUTH,CAP authority;
+    class P,L,DISP,SAFE local;
+    class F,I,TASK,OUT runtime;
