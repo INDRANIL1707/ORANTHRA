@@ -185,7 +185,15 @@ class RTJEPAWSM(nn.Module):
             hidden_size=config.memory_dim,
             batch_first=True,
         )
-        self.action_gru = nn.GRU(
+        # Training transitions consume realized effect vectors; prospective
+        # rollout consumes semantic candidate requests. Their input widths and
+        # semantics differ, but both map into the same memory_dim prediction space.
+        self.executed_action_gru = nn.GRU(
+            input_size=config.effective_executed_action_dim,
+            hidden_size=config.memory_dim,
+            batch_first=True,
+        )
+        self.candidate_action_gru = nn.GRU(
             input_size=config.effective_candidate_action_dim,
             hidden_size=config.memory_dim,
             batch_first=True,
@@ -236,7 +244,9 @@ class RTJEPAWSM(nn.Module):
                     "oranthra.presentation.candidate-features.v1"
                     if self.config.candidate_action_dim is not None
                     else "oranthra.action.numeric.v1"
-                )
+                ),
+                "training_transition_input": "executed_action_gru",
+                "prospective_rollout_input": "candidate_action_gru"
             },
             "quality_dim": self.config.quality_dim,
             "time_feature_dim": self.config.time_feature_dim,
@@ -375,16 +385,26 @@ class RTJEPAWSM(nn.Module):
     def _predict_one(
         self,
         context_state: torch.Tensor,
-        candidate_actions: torch.Tensor,
+        action_sequence: torch.Tensor,
         horizon_index: int,
+        *,
+        action_kind: str,
     ) -> WSMForecast:
-        if candidate_actions.ndim != 3 or candidate_actions.shape[1] < 1:
-            raise ValueError("candidate_actions must have shape [B,H,A] with H>=1")
-        if candidate_actions.shape[-1] != self.config.effective_candidate_action_dim:
-            raise ValueError("candidate action dimension mismatch")
+        if action_sequence.ndim != 3 or action_sequence.shape[1] < 1:
+            raise ValueError("action_sequence must have shape [B,H,A] with H>=1")
+        if action_kind == "executed":
+            expected_dim = self.config.effective_executed_action_dim
+            action_encoder = self.executed_action_gru
+        elif action_kind == "candidate":
+            expected_dim = self.config.effective_candidate_action_dim
+            action_encoder = self.candidate_action_gru
+        else:
+            raise ValueError("action_kind must be 'executed' or 'candidate'")
+        if action_sequence.shape[-1] != expected_dim:
+            raise ValueError(f"{action_kind} action dimension mismatch")
         if not 0 <= horizon_index < self.config.max_horizons:
             raise ValueError("horizon_index exceeds configured maximum")
-        _, hidden = self.action_gru(candidate_actions)
+        _, hidden = action_encoder(action_sequence)
         action_state = hidden[-1]
         horizon = self.horizon_embedding.weight[horizon_index].unsqueeze(0).expand(context_state.shape[0], -1)
         predicted = self.predictor(torch.cat((context_state, action_state, horizon), dim=-1))
@@ -443,7 +463,7 @@ class RTJEPAWSM(nn.Module):
         count = min(candidate_action_sequences.shape[1], self.config.max_horizons)
         context_state = hidden[-1]
         return tuple(
-            self._predict_one(context_state, candidate_action_sequences[:, :h], h - 1)
+            self._predict_one(context_state, candidate_action_sequences[:, :h], h - 1, action_kind="candidate")
             for h in range(1, count + 1)
         )
 
@@ -474,7 +494,7 @@ class RTJEPAWSM(nn.Module):
             raise ValueError("candidate action sequence must be non-empty and finite")
         horizon = min(candidate_action_sequences.shape[1], self.config.max_horizons)
         return tuple(
-            self._predict_one(context, candidate_action_sequences[:, :h], h - 1)
+            self._predict_one(context, candidate_action_sequences[:, :h], h - 1, action_kind="candidate")
             for h in range(1, horizon + 1)
         )
 
@@ -537,7 +557,7 @@ class RTJEPAWSM(nn.Module):
             context = context_states[:, t]
             for h in range(1, max_h + 1):
                 action_prefix = executed_actions[:, t:t+h]
-                forecast = self._predict_one(context, action_prefix, h - 1)
+                forecast = self._predict_one(context, action_prefix, h - 1, action_kind="executed")
                 target_modalities = {
                     name: tensor[:, t+h:t+h+1]
                     for name, tensor in target_encoder_inputs.items()
