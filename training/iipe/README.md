@@ -75,7 +75,7 @@ The source_permission.json file must conform to schemas/dataset_source_permissio
 
 Use config.example.json as a structural template and replace every vocabulary placeholder with a frozen, versioned mapping. Class zero is NO_INTENT for the intent head and NO_TARGET for the target head. The source-permission example is deliberately pending and is rejected by the trainer until a real review is recorded.
 
-The NPZ archive must use the arrays listed above, and its sequence IDs/participant/session/task metadata must exactly match the TSV. The trainer writes a checkpoint, diagnostic metrics report and model_training_run_manifest_v1-compatible provenance record. Test metrics are diagnostic accuracy/loss only; they do not satisfy calibration, false-activation/hour, risk-coverage, user-study or model-promotion gates. Do not invent placeholder labels or report random-weight outputs as model performance.
+The NPZ archive must use the arrays listed above, and its sequence IDs/participant/session/task metadata must exactly match the TSV. The trainer writes a checkpoint, diagnostic metrics report and model_training_run_manifest_v1-compatible provenance record. It reports fixed-vocabulary confusion matrices, per-class precision/recall/F1 and macro metrics over classes with ground-truth support for intent, target, interaction-state and abstention heads. Loss components are weighted by their labelled-event counts. These are diagnostics only; they do not satisfy calibration, false-activation/hour, risk-coverage, user-study or model-promotion gates. Do not invent placeholder labels or report random-weight outputs as model performance.
 
 ## Evaluation required before shadow deployment
 
