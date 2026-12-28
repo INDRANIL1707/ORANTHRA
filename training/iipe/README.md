@@ -24,8 +24,8 @@ Required keys:
 - features: float32 [N,T,F];
 - feature_mask: bool [N,T,F], preserving feature-level missingness independently of event validity;
 - source_ids, event_type_ids, role_ids: int64 [N,T];
-- event_ids, calibration_refs, provenance_refs: Unicode [N,T];
-- event_time_ns, timestamp_uncertainty_ns: int64 [N,T];
+- event_ids, clock_domains, clock_epochs, calibration_refs, provenance_refs, feature_schema_ids, annotation_refs, privacy_classes: Unicode [N,T];
+- event_time_ns, timestamp_uncertainty_ns, valid_until_ns: int64 [N,T]; (valid_until=-1 means no declared expiry)
 - quality: float32 [N,T,5];
 - time_features: float32 [N,T,3];
 - valid_mask: bool [N,T];
@@ -44,7 +44,7 @@ The event contract is defined by schemas/iipe_training_event_v1.schema.json. Con
 
     python -m training.iipe.pack_sequences --events /secure/data/adapter_events.jsonl --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --output /secure/data/iipe_features.npz --report /secure/manifests/iipe_pack_report.json --split-mode participant_disjoint
 
-The packer preserves event IDs, timestamps, calibration references and provenance references in the NPZ alongside model tensors. It fails on inconsistent metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
+The packer preserves event IDs, source clock domains/epochs, capture timestamps and uncertainty, event expiry, feature-schema revisions, calibration/provenance references, privacy class and annotation references in the NPZ alongside model tensors. It reports sequence-index gaps explicitly; it never fabricates missing events. It fails on inconsistent metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
 
 Create a TSV with one row per sequence and columns:
 sequence_id, split, participant_id, session_id, task_id, stimulus_id.
