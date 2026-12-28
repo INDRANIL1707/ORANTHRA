@@ -89,6 +89,10 @@ def test_nira_adapter_emits_only_neural_evidence_with_provenance():
     assert event.calibration_ref == "cal-1"
     assert event.provenance_ref == "protected-recording-1"
     assert event.features == (0.1, 0.2, 0.3, 0.4)
+    assert event.quality_schema_id.startswith("oranthra.nira.eeg.quality.")
+    assert event.quality_feature_names == (
+        "finite_fraction", "artifact_proxy", "snr_proxy", "saturation_proxy"
+    )
 
 
 def test_nira_adapter_masks_invalid_dimensions_without_zero_value_ambiguity():
