@@ -272,7 +272,8 @@ def run(args) -> dict[str, object]:
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     model_fields = {
         "modality", "channel_names", "sampling_rate_hz", "bandpass_hz",
-        "preprocessing_ref", "class_names", "quality_dim", "quality_feature_names", "hidden_dim",
+        "preprocessing_ref", "class_names", "observed_class_ids",
+        "interaction_evidence_eligible", "quality_dim", "quality_feature_names", "hidden_dim",
         "kernel_size", "dilations", "dropout",
     }
     model_config_data = {key: cfg[key] for key in model_fields if key in cfg}
@@ -283,6 +284,12 @@ def run(args) -> dict[str, object]:
         raise ValueError("NPZ quality dimension does not match NIRA config")
     if np.any(data["class_labels"] >= model_config.class_count):
         raise ValueError("class label outside configured NIRA vocabulary")
+    observed_class_ids = np.asarray(model_config.observed_class_ids, dtype=np.int64)
+    if np.any(
+        (data["class_labels"] >= 0)
+        & ~np.isin(data["class_labels"], observed_class_ids)
+    ):
+        raise ValueError("training labels include a class not declared as observed in NIRA config")
     if not np.any(data["channel_mask"].any(axis=1) & data["sample_mask"].any(axis=1) & (data["class_labels"] >= 0)):
         raise ValueError("training archive has no valid labelled NIRA windows")
 
@@ -389,6 +396,8 @@ def run(args) -> dict[str, object]:
             **model_config.__dict__,
             "channel_names": list(model_config.channel_names),
             "class_names": list(model_config.class_names),
+            "observed_class_ids": list(model_config.observed_class_ids),
+            "interaction_evidence_eligible": model_config.interaction_evidence_eligible,
             "bandpass_hz": list(model_config.bandpass_hz),
             "dilations": list(model_config.dilations),
             "quality_feature_names": list(model_config.quality_feature_names),
@@ -412,6 +421,13 @@ def run(args) -> dict[str, object]:
         "seed": args.seed,
         "channel_names": list(model_config.channel_names),
         "class_names": list(model_config.class_names),
+        "observed_class_ids": list(model_config.observed_class_ids),
+        "unobserved_class_names": [
+            model_config.class_names[index]
+            for index in range(model_config.class_count)
+            if index not in model_config.observed_class_ids
+        ],
+        "interaction_evidence_eligible": model_config.interaction_evidence_eligible,
         "quality_feature_names": list(model_config.quality_feature_names),
         "split_audit": split_audit,
         "split_counts": {key: int(len(value)) for key, value in indices.items()},
