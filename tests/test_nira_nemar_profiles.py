@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import csv
 import json
 from pathlib import Path
 
@@ -124,6 +125,7 @@ def test_nm001812_release_audit_blocks_supervised_trials_without_fif_annotations
     assert report["participant_count"] == 15
     assert report["signal_objects_present_and_materialized"] is True
     assert report["brainvision_marker_entry_counts"] == [0] * 15
+    assert report["recordings_missing_expected_marker_files"] == []
     assert report["training_gate"]["status"] == "BLOCKED"
     assert "upstream FIF" in report["training_gate"]["reason"]
 
@@ -135,6 +137,8 @@ def test_nm001437_release_audit_accepts_exact_100_trial_sessions(tmp_path):
     assert report["recording_count"] == 100
     assert report["participant_count"] == 20
     assert report["participant_session_count"] == 100
+    assert report["total_trial_count"] == 10_000
+    assert report["expected_total_trial_count"] == 10_000
     assert report["signal_objects_present_and_materialized"] is True
     assert report["event_validation_error_count"] == 0
     assert report["training_gate"]["status"] == (
@@ -166,3 +170,31 @@ def test_nemar_audit_detects_unmaterialized_git_annex_signal_objects(tmp_path):
     report = audit_nemar_release(root, dataset_id="nm001812")
     assert report["signal_objects_present_and_materialized"] is False
     assert report["warnings"]
+
+
+def test_nm001812_release_audit_detects_missing_marker_file(tmp_path):
+    root = make_eeg_release(tmp_path)
+    marker = next(root.glob("sub-01/eeg/*.vmrk"))
+    marker.unlink()
+    report = audit_nemar_release(root, dataset_id="nm001812")
+    assert report["metadata_status"] == "BLOCKED"
+    assert report["recordings_missing_expected_marker_files"]
+
+
+def test_nm001437_release_audit_rejects_non_contiguous_trial_onsets(tmp_path):
+    root = make_semg_release(tmp_path)
+    events = next(root.glob("sub-01/ses-01/emg/*_events.tsv"))
+    rows = _read_tsv_for_test(events)
+    rows[20]["onset"] = "81.0"
+    with events.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), delimiter="\\t")
+        writer.writeheader()
+        writer.writerows(rows)
+    report = audit_nemar_release(root, dataset_id="nm001437")
+    assert report["metadata_status"] == "BLOCKED"
+    assert report["event_validation_error_count"] == 1
+
+
+def _read_tsv_for_test(path):
+    with path.open("r", newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle, delimiter="\\t"))
