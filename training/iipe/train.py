@@ -25,7 +25,7 @@ from training.iipe.split_audit import audit_sequence_records, read_tsv
 
 ARRAY_KEYS = (
     "sequence_id", "participant_id", "session_id", "task_id", "stimulus_id",
-    "features", "source_ids", "event_type_ids", "role_ids",
+    "features", "feature_mask", "source_ids", "event_type_ids", "role_ids",
     "quality", "time_features", "valid_mask",
     "intent_labels", "target_labels", "state_labels", "abstain_labels",
 )
@@ -89,6 +89,8 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
         raise ValueError("sequence_id values must be unique")
     if data["valid_mask"].dtype != np.bool_:
         raise ValueError("valid_mask must be a boolean array")
+    if data["feature_mask"].shape != features.shape or data["feature_mask"].dtype != np.bool_:
+        raise ValueError("feature_mask must be boolean [N,T,F] and match features")
     for key in ("features", "quality", "time_features"):
         if not np.issubdtype(data[key].dtype, np.number) or not np.isfinite(data[key]).all():
             raise ValueError(f"{key} must be finite numeric data")
@@ -96,6 +98,9 @@ def load_archive(path: Path) -> dict[str, np.ndarray]:
                 "intent_labels", "target_labels", "state_labels", "abstain_labels"):
         if not np.issubdtype(data[key].dtype, np.integer):
             raise ValueError(f"{key} must be an integer array")
+    for name in ("intent_labels", "target_labels", "state_labels"):
+        if np.any(data[name] < -1):
+            raise ValueError(f"{name} may use only -1 as the unannotated sentinel")
     abstain = data["abstain_labels"]
     if np.any((abstain < -1) | (abstain > 1)):
         raise ValueError("abstain_labels values must be -1, 0 or 1")
@@ -157,6 +162,7 @@ def tensor_batch(data: dict[str, np.ndarray], indices: np.ndarray, device: torch
 
     inputs = {
         "features": tensor("features", torch.float32),
+        "feature_mask": tensor("feature_mask", torch.bool),
         "source_ids": tensor("source_ids", torch.long),
         "event_type_ids": tensor("event_type_ids", torch.long),
         "role_ids": tensor("role_ids", torch.long),
@@ -282,13 +288,17 @@ def run(args) -> dict[str, object]:
             raise ValueError(f"{name} contains a class outside the configured vocabulary")
 
     source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
-    required_source = ("dataset_id", "version", "license_ref", "permission_ref")
+    if source_manifest.get("schema_version") != "oranthra.dataset-source-permission.v1":
+        raise ValueError("dataset manifest has unsupported schema_version")
+    required_source = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
     missing = [key for key in required_source if not source_manifest.get(key)]
     if missing:
         raise ValueError("dataset manifest missing: " + ", ".join(missing))
     if source_manifest.get("permission_status") != "reviewed_for_training":
         raise PermissionError("dataset manifest permission_status must be reviewed_for_training")
     purposes = source_manifest.get("permitted_purposes", [])
+    if not isinstance(purposes, list) or any(not isinstance(x, str) for x in purposes):
+        raise ValueError("permitted_purposes must be a string array")
     if "model_training" not in purposes:
         raise PermissionError("dataset manifest does not explicitly permit model_training")
     if args.commercial_training and (
