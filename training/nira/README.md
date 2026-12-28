@@ -47,9 +47,9 @@ Copy \`config.template.json\`, then replace channel names with the exact ordered
 
 After the file/event audit and a separate signal/annotation/permission review, prepare the NPZ and split manifest, then run:
 
-    python -m training.nira.train --dataset /secure/data/nira_windows.npz --splits /secure/manifests/nira_splits.tsv --config /secure/manifests/nira_config.json --dataset-manifest /secure/manifests/source_permission.json --split-mode participant_disjoint --output-dir /secure/runs/nira-eeg-baseline
+    python -m training.nira.train --dataset /secure/data/nira_windows.npz --splits /secure/manifests/nira_splits.tsv --config /secure/manifests/nira_config.json --dataset-manifest /secure/manifests/source_permission.json --preprocessing-manifest /secure/manifests/nira_window_conversion_report.json --split-mode participant_disjoint --output-dir /secure/runs/nira-eeg-baseline
 
-The source permission record must conform to \`schemas/dataset_source_permission_v1.schema.json\`, explicitly permit \`model_training\`, and have a human-reviewed status. Use \`--commercial-training\` only with explicit commercial-training permission.
+The preprocessing manifest is mandatory and must carry the exact output NPZ hash, split-manifest hash and preprocessing_code_sha256. The trainer validates these values before fitting. The source permission record must conform to \`schemas/dataset_source_permission_v1.schema.json\`, explicitly permit \`model_training\`, and have a human-reviewed status. Use \`--commercial-training\` only with explicit commercial-training permission.
 
 ## Required comparisons
 
