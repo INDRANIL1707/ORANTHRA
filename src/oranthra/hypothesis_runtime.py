@@ -105,6 +105,7 @@ class IntentHypothesis:
         _text(self.action, "action", optional=True)
         _text(self.target_ref, "target_ref", optional=True)
         _text(self.parent_intent_id, "parent_intent_id", optional=True)
+        _text(self.producer_layer, "producer_layer")
         if self.producer_layer not in {
             "interaction_model", "kernelized_intelligence", "os_adapter"
         }:
