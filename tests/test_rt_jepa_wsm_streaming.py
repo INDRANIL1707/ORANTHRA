@@ -94,7 +94,12 @@ def test_streaming_service_checks_freshness_and_cross_modal_skew():
     service.create_session("session-1","world:visor")
     service.submit_observation(packet("vision",(0.1,0.2,0.0,0.0),time_ns=100),now_ns=110)
     service.submit_observation(packet("gaze",(0.1,0.2),time_ns=90),now_ns=110)
-    frame=service.assembler.assemble(as_of_ns=110)
+    # The production path drains causal records before assembly. Exercise
+    # that same ordering here instead of reading an empty assembler directly.
+    pending=service.runtime.drain_causal_inputs(110,max_items=16)
+    for record in pending:
+        service.assembler.ingest(record)
+    frame=service.assembler.assemble(as_of_ns=110,episode_id="session-1")
     assert frame is not None
     assert frame.anchor_time_ns==100
     assert frame.valid_masks["vision"].item() is True
