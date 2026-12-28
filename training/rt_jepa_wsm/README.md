@@ -50,3 +50,50 @@ artifacts/rt_jepa_wsm. Raw participant recordings are not downloaded or stored.
 - Report multi-horizon task-space error, joint NLL/Brier, factorized-null NLL,
   calibration, false intervention claims, latency, memory and compute.
 - Never call a synthetic modality proxy a BCI signal or an optical hardware measurement.
+
+## RT-JEPA–WSM reference revision 0.2
+
+The v0.27 research branch has extended the target branch to a full EMA copy of:
+- modality-specific encoders;
+- quality and time projections;
+- modality attention-scoring modules;
+- fusion query and missing-observation token.
+
+The target branch remains stop-gradient. The online/context branch is the trainable path. The update_target_encoders method updates the complete target representation/fusion stack after an optimizer step.
+
+The model now trains its positive latent-scale head using a validity-masked diagonal Gaussian negative log-likelihood. The reported scale_nll is a training objective in the learned latent space. **It is not yet calibrated uncertainty about physical eye pose, optical image error, user intent or world-state error.** Those require held-out reliability tests and physical measurement correspondence.
+
+Future target windows with no valid modality are excluded from latent, scale and joint-outcome loss. The training report includes:
+- total, latent, joint and scale NLL;
+- valid future-target count;
+- per-dimension latent standard deviation;
+- fraction of active latent dimensions;
+- covariance effective rank and normalized effective rank;
+- test-set representation-geometry report.
+
+These metrics are collapse and training-health diagnostics, not evidence that the latent representation is semantically sufficient. A high effective rank is not proof that the representation encodes the correct world/task variables.
+
+## ODE interaction data lineage
+
+The v0.27 branch also adds a semantic presentation lifecycle:
+
+Presentation proposal → admission/rejection → compositor commitment → scanout receipt → optical measurement → subsequent response → outcome assessment.
+
+The schema and append-only ledger separate:
+- proposal from realized output;
+- event/capture time from ingestion time;
+- scanout receipt from independent optical measurement;
+- subsequent user response from task outcome;
+- measured evidence from simulated/system-recorded evidence.
+
+Rejected or unscanned presentations must not be encoded as if they were visible actions in the RT-JEPA training sequence. The ledger contains no low-level source-enable, current, phase or register controls.
+
+## Required next training gates
+
+1. Run the current model, streaming, event-ledger and diagnostics tests across the supported Python matrix.
+2. Reproduce a synthetic baseline training run and store the exact checkpoint hash and training manifest.
+3. Compare the complete target EMA stack with the former partial-target implementation, using the same seeds and compute budget.
+4. Compare point-only latent regression against the trained scale-NLL variant; report NLL and interval calibration on held-out episodes.
+5. Add explicit representation-collapse ablations (unregularized, variance-floor, covariance/SIGReg-style alternatives) rather than treating diagnostics alone as prevention.
+6. Compare action-shuffled, action-zero and action-delayed controls to verify that the predictor uses executed actions.
+7. Keep all claims at SYNTHETIC_MODEL_ONLY until real optical/interaction evidence enters the data pipeline.
