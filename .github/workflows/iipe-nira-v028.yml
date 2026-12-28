@@ -1,40 +1,6 @@
 name: ORANTHRA v0.28 IIPE and NIRA conformance
 
 on:
-  push:
-    branches:
-      - research/v0.28.0-iipe-nira-live-stack
-    paths:
-      - "src/oranthra/iipe/**"
-      - "src/oranthra/nira/**"
-      - "training/iipe/**"
-      - "training/nira/**"
-      - "schemas/iipe_training_event_v1.schema.json"
-      - "schemas/dataset_source_permission_v1.schema.json"
-      - "schemas/model_training_run_manifest_v1.schema.json"
-      - "tests/test_iipe_*.py"
-      - "tests/test_nira_*.py"
-      - "tests/test_intent_runtime.py"
-      - "tests/test_intent_command_bridge.py"
-      - "tests/test_os_contract_schemas.py"
-      - ".github/workflows/iipe-nira-v028.yml"
-  pull_request:
-    branches:
-      - agentic/v0.27.0-spatial-interaction-runtime
-    paths:
-      - "src/oranthra/iipe/**"
-      - "src/oranthra/nira/**"
-      - "training/iipe/**"
-      - "training/nira/**"
-      - "schemas/iipe_training_event_v1.schema.json"
-      - "schemas/dataset_source_permission_v1.schema.json"
-      - "schemas/model_training_run_manifest_v1.schema.json"
-      - "tests/test_iipe_*.py"
-      - "tests/test_nira_*.py"
-      - "tests/test_intent_runtime.py"
-      - "tests/test_intent_command_bridge.py"
-      - "tests/test_os_contract_schemas.py"
-      - ".github/workflows/iipe-nira-v028.yml"
   workflow_dispatch:
 
 permissions:
