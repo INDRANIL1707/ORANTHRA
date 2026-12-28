@@ -42,6 +42,8 @@ def make_pipeline(*, sink=None, projector_dim=8, projector=None, iipe_queue_size
         bandpass_hz=(0.5, 40.0),
         preprocessing_ref="eeg-preprocess-v1",
         class_names=("NO_CONTROL", "left", "right"),
+        observed_class_ids=(0, 1, 2),
+        interaction_evidence_eligible=True,
         quality_dim=4,
         hidden_dim=8,
         kernel_size=5,
@@ -168,6 +170,8 @@ def test_pipeline_rejects_projector_dimension_mismatch_before_session_creation()
         bandpass_hz=(0.5, 40.0),
         preprocessing_ref="eeg-preprocess-v1",
         class_names=("NO_CONTROL", "left"),
+        observed_class_ids=(0, 1),
+        interaction_evidence_eligible=True,
         hidden_dim=8,
         kernel_size=5,
         dilations=(1,),
@@ -321,3 +325,68 @@ def test_iipe_backpressure_is_retained_and_watermark_cannot_skip_pending_neural_
 
     later = pipeline.advance("session-1", watermark_ns=202)
     assert len(later.iipe_result.assessments) == 1
+
+
+def test_pipeline_rejects_nira_model_marked_non_interaction_eligible():
+    nira_model = NIRAWindowModel(NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1",),
+        sampling_rate_hz=512.0,
+        bandpass_hz=(20.0, 210.0),
+        preprocessing_ref="segmented-sem-windows-v1",
+        class_names=("NO_CONTROL", "word-001"),
+        observed_class_ids=(1,),
+        interaction_evidence_eligible=False,
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1,),
+    ))
+    nira = NIRAInferenceService(
+        model=nira_model,
+        model_id="oranthra.nira.segmented-word",
+        model_version="test-1",
+        checkpoint_sha256="e" * 64,
+    )
+    vocab = {
+        "source": ("UNKNOWN", "nira_semg"),
+        "event_type": ("UNKNOWN", "nira_semg_window"),
+        "evidence_role": ("UNKNOWN", "neural_evidence"),
+        "intent": ("NO_INTENT", "window.open"),
+        "target": ("NO_TARGET", "window-a"),
+        "interaction_state": ("IDLE", "TARGETING"),
+    }
+    iipe_model = IIPEStreamModel(IIPEConfig(
+        feature_dim=8,
+        source_count=2,
+        event_type_count=2,
+        role_count=2,
+        intent_count=2,
+        target_count=2,
+        state_count=2,
+        quality_dim=5,
+        time_dim=3,
+        hidden_dim=8,
+    ))
+    iipe = IIPEStreamingService(
+        model=iipe_model,
+        vocabularies=vocab,
+        model_id="oranthra.iipe",
+        model_version="test-1",
+        checkpoint_sha256="f" * 64,
+    )
+    with pytest.raises(ValueError, match="not approved for IIPE"):
+        ORANTHRAInteractionPipeline(
+            nira_services={"semg": nira},
+            projectors={"semg": IdentityNIRAEmbeddingProjector(
+                feature_dim=8,
+                feature_schema_id="nira.sem-g.identity.v1",
+            )},
+            iipe_service=iipe,
+            hypothesis_adapter=IIPEIntentHypothesisAdapter(
+                {"window.open": IIPEIntentBinding(
+                    "window.open", "Open window", "window.open"
+                )},
+                target_refs={"window-a": "spatial:window:a"},
+            ),
+            run_id="run-ineligible",
+        )
