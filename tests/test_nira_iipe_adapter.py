@@ -4,7 +4,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
+from oranthra.iipe.model import IIPEConfig, IIPEStreamModel
 from oranthra.iipe.nira_adapter import NIRAIIPEFeatureAdapter
+from oranthra.iipe.streaming import IIPEStreamingService
 from oranthra.nira.model import NIRAConfig, NIRAWindowModel
 from oranthra.nira.runtime import NIRAInferenceService, NIRAResultStatus, NIRAWindowInput
 
@@ -127,3 +129,55 @@ def test_nira_adapter_rejects_unversioned_dimensions_or_invalid_projection():
             projected_features=(0.1, float("nan"), 0.3),
             feature_mask=(True, True, True),
         )
+
+
+def test_nira_neural_evidence_enters_iipe_stream_without_becoming_command():
+    assessment = make_nira_assessment()
+    bridge = NIRAIIPEFeatureAdapter(
+        source_label="nira_eeg",
+        event_type_label="nira_signal_window",
+        feature_schema_id="nira-to-iipe.eeg-projection.v1",
+        feature_dim=4,
+    )
+    event = bridge.adapt(
+        assessment,
+        projected_features=(0.1, 0.2, 0.3, 0.4),
+        feature_mask=(True, True, True, True),
+    )
+    vocab = {
+        "source": ("UNKNOWN", "nira_eeg"),
+        "event_type": ("UNKNOWN", "nira_signal_window"),
+        "evidence_role": ("UNKNOWN", "neural_evidence"),
+        "intent": ("NO_INTENT", "window.open"),
+        "target": ("NO_TARGET", "window-a"),
+        "interaction_state": ("IDLE", "TARGETING"),
+    }
+    model = IIPEStreamModel(IIPEConfig(
+        feature_dim=4,
+        source_count=2,
+        event_type_count=2,
+        role_count=2,
+        intent_count=2,
+        target_count=2,
+        state_count=2,
+        quality_dim=5,
+        time_dim=3,
+        hidden_dim=8,
+        dropout=0.0,
+    ))
+    iipe = IIPEStreamingService(
+        model=model,
+        vocabularies=vocab,
+        model_id="oranthra.iipe",
+        model_version="test-1",
+        checkpoint_sha256="d" * 64,
+        max_event_age_ns=1_000_000,
+        max_clock_uncertainty_ns=10,
+    )
+    iipe.create_session("session-1", started_at_ns=0)
+    assert event.evidence_role == "neural_evidence"
+    assert iipe.ingest(event) == "accepted"
+    result = iipe.advance("session-1", watermark_ns=102)
+    assert len(result.assessments) == 1
+    assert result.assessments[0].candidate_id == "candidate-1"
+    assert result.assessments[0].authority == "none"
