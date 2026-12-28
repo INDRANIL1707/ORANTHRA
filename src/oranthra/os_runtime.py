@@ -53,6 +53,13 @@ from .spatial_runtime import (
 )
 from .spatial_sdk import LocalizationEstimate
 from .system_fabric import SystemFabric
+from .rt_jepa_wsm.contracts import (
+    ActionRecord as PredictiveActionRecord,
+    CanonicalWorldUpdate,
+    ObservationPacket as PredictiveObservationPacket,
+    ObservedOutcome,
+)
+from .rt_jepa_wsm.runtime import RTJEPAWSMRuntime
 
 
 def _text(value: str, name: str) -> None:
@@ -213,6 +220,7 @@ class ORANTHRAOSRuntime:
         tasks: TaskContinuityStore | None = None,
         intent_bridge: IntentCommandBridge | None = None,
         journal: DurableJournal | None = None,
+        predictive_runtime: RTJEPAWSMRuntime | None = None,
     ) -> None:
         if not isinstance(os_layer, OranthraOSLayer):
             raise ValueError("os_layer must be OranthraOSLayer")
@@ -224,6 +232,7 @@ class ORANTHRAOSRuntime:
         self.tasks = tasks or TaskContinuityStore()
         self.intent_bridge = intent_bridge
         self.journal = journal
+        self.predictive_runtime = predictive_runtime or RTJEPAWSMRuntime()
 
     def _record(self, event_type: str, payload: dict[str, object], *, now_ns: int) -> None:
         """Audit metadata only; never copy raw biometric payloads into the journal."""
@@ -535,6 +544,151 @@ class ORANTHRAOSRuntime:
             request_ttl_ns=request_ttl_ns,
             local_only=local_only,
         )
+
+    def submit_predictive_observation(
+        self,
+        packet: PredictiveObservationPacket,
+        *,
+        now_ns: int,
+    ):
+        result = self.predictive_runtime.submit_observation(packet, now_ns=now_ns)
+        self._record(
+            "OS_RTJEPA_OBSERVATION_INGRESS",
+            {
+                "event_id": packet.event_id,
+                "episode_id": packet.episode_id,
+                "stream_id": packet.stream_id,
+                "source_id": packet.source_id,
+                "modality": packet.modality.value,
+                "event_time_ns": packet.event_time_ns,
+                "timestamp_uncertainty_ns": packet.timestamp_uncertainty_ns,
+                "feature_schema_id": packet.feature_schema_id,
+                "privacy_class": packet.privacy_class,
+                "status": result.status.value,
+            },
+            now_ns=now_ns,
+        )
+        return result
+
+    def submit_predictive_action(
+        self,
+        action: PredictiveActionRecord,
+        *,
+        now_ns: int,
+    ):
+        result = self.predictive_runtime.submit_action(action, now_ns=now_ns)
+        self._record(
+            "OS_RT_JEPA_ACTION_INGRESS",
+            {
+                "action_id": action.action_id,
+                "episode_id": action.episode_id,
+                "sequence": action.sequence,
+                "action_kind": action.action_kind.value,
+                "intent_ref": action.intent_ref,
+                "execution_receipt_ref": action.execution_receipt_ref,
+                "status": result.status.value,
+            },
+            now_ns=now_ns,
+        )
+        return result
+
+    def drain_predictive_inputs(self, *, watermark_ns: int, max_items: int = 256):
+        return self.predictive_runtime.drain_causal_inputs(watermark_ns, max_items=max_items)
+
+    def apply_canonical_world_update(
+        self,
+        update: CanonicalWorldUpdate,
+        *,
+        expected_version: int,
+        now_ns: int,
+    ):
+        snapshot = self.predictive_runtime.apply_canonical_observation(
+            update, expected_version=expected_version
+        )
+        self._record(
+            "OS_CANONICAL_WORLD_STATE_UPDATED",
+            {
+                "subject_id": snapshot.subject_id,
+                "state_version": snapshot.version,
+                "topology_epoch": snapshot.topology_epoch,
+                "last_event_time_ns": snapshot.last_event_time_ns,
+                "last_update_id": snapshot.last_update_id,
+                "evidence_refs": list(update.evidence_refs),
+                "source_kind": update.source_kind.value,
+            },
+            now_ns=now_ns,
+        )
+        return snapshot
+
+    def predict_world_state(
+        self,
+        adapter,
+        *,
+        subject_id: str,
+        now_ns: int,
+        **predictor_inputs,
+    ):
+        prediction, admission = self.predictive_runtime.predict_and_admit(
+            adapter,
+            subject_id=subject_id,
+            now_ns=now_ns,
+            **predictor_inputs,
+        )
+        self._record(
+            "OS_RT_JEPA_WSM_PREDICTION",
+            {
+                "prediction_id": prediction.prediction_id,
+                "model_id": prediction.model_id,
+                "model_version": prediction.model_version,
+                "canonical_state_version": prediction.canonical_state_version,
+                "topology_epoch": prediction.topology_epoch,
+                "horizons_ns": [x.horizon_ns for x in prediction.horizons],
+                "admitted": admission.accepted,
+                "reason": admission.reason,
+                "canonical_state_mutated": False,
+            },
+            now_ns=now_ns,
+        )
+        return prediction, admission
+
+    def score_world_prediction(
+        self,
+        outcome: ObservedOutcome,
+        *,
+        model_id: str,
+        calibration_limit: float,
+        sensor_quality_valid: bool,
+        timing_valid: bool,
+        action_execution_verified: bool,
+        topology_epoch_matches: bool,
+        now_ns: int,
+    ):
+        score, diagnosis = self.predictive_runtime.score_observed_outcome(
+            outcome,
+            model_id=model_id,
+            residual_metric_name="joint_negative_log_likelihood",
+            calibration_limit=calibration_limit,
+            sensor_quality_valid=sensor_quality_valid,
+            timing_valid=timing_valid,
+            action_execution_verified=action_execution_verified,
+            topology_epoch_matches=topology_epoch_matches,
+        )
+        self._record(
+            "OS_RT_JEPA_WSM_OUTCOME_SCORE",
+            {
+                "prediction_id": score.prediction_id,
+                "outcome_id": score.outcome_id,
+                "horizon_ns": score.horizon_ns,
+                "joint_nll": score.joint_nll,
+                "factorized_null_nll": score.factorized_null_nll,
+                "joint_brier": score.joint_brier,
+                "log_score_gain_over_factorized": score.log_score_gain_over_factorized,
+                "diagnosis": [[kind.value, probability] for kind, probability in diagnosis.diagnoses],
+                "structural_revision_allowed": False,
+            },
+            now_ns=now_ns,
+        )
+        return score, diagnosis
 
     def route_provider(
         self,

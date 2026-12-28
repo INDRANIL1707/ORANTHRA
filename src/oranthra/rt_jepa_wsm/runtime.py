@@ -55,12 +55,22 @@ class RTJEPAWSMRuntime:
     ) -> CanonicalWorldSnapshot:
         return self.canonical.apply(update, expected_version=expected_version)
 
-    def admit_prediction(self, prediction: PredictionRecord) -> PredictionAdmission:
+    def admit_prediction(self, prediction: PredictionRecord, *, now_ns: int) -> PredictionAdmission:
         if not isinstance(prediction, PredictionRecord):
             raise ValueError("prediction must be PredictionRecord")
+        if isinstance(now_ns, bool) or not isinstance(now_ns, int) or now_ns < 0:
+            raise ValueError("now_ns must be non-negative")
+        if now_ns < prediction.generated_at_ns or now_ns >= prediction.valid_until_ns:
+            return PredictionAdmission(False, "prediction is not currently valid", prediction.prediction_id)
         current = self.canonical.snapshot(prediction.subject_id)
-        current_version = current.version if current is not None else 0
-        current_topology = current.topology_epoch if current is not None else prediction.topology_epoch
+        if current is None:
+            return PredictionAdmission(False, "canonical world state must be seeded before prediction", prediction.prediction_id)
+        current_version = current.version
+        current_topology = current.topology_epoch
+        if prediction.generated_at_ns < current.last_event_time_ns:
+            return PredictionAdmission(False, "prediction predates the current canonical state", prediction.prediction_id)
+        if not set(prediction.context_evidence_refs).issubset(set(current.evidence_refs)):
+            return PredictionAdmission(False, "prediction references evidence not present in canonical snapshot", prediction.prediction_id)
         if prediction.canonical_state_version != current_version:
             return PredictionAdmission(False, "prediction references stale canonical state version", prediction.prediction_id)
         if prediction.topology_epoch != current_topology:
@@ -68,6 +78,22 @@ class RTJEPAWSMRuntime:
         inserted = self.predictions.append(prediction)
         return PredictionAdmission(True, "prediction recorded in predictive ledger only" if inserted else
                                    "identical prediction replay ignored", prediction.prediction_id)
+
+    def predict_and_admit(
+        self,
+        adapter,
+        *,
+        subject_id: str,
+        now_ns: int,
+        **predictor_inputs,
+    ):
+        """Run a compatible model adapter against one current canonical snapshot."""
+        snapshot = self.canonical.snapshot(subject_id)
+        if snapshot is None:
+            raise RuntimeError("canonical world state must be seeded before RT-JEPA prediction")
+        prediction = adapter.predict_from_snapshot(snapshot, generated_at_ns=now_ns, **predictor_inputs)
+        admission = self.admit_prediction(prediction, now_ns=now_ns)
+        return prediction, admission
 
     def score_observed_outcome(
         self,

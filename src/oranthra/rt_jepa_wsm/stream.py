@@ -4,7 +4,7 @@ from collections import deque
 from dataclasses import dataclass
 from enum import Enum
 import threading
-from .contracts import ActionRecord, ObservationPacket
+from .contracts import ActionKind, ActionRecord, ObservationPacket
 
 
 class StreamStatus(str, Enum):
@@ -71,11 +71,15 @@ class CausalStreamBuffer:
 
     @staticmethod
     def _time(record):
-        return record.event_time_ns if isinstance(record, ObservationPacket) else record.created_at_ns
+        if isinstance(record, ObservationPacket):
+            return record.event_time_ns
+        return record.executed_at_ns if record.executed_at_ns is not None else record.created_at_ns
 
     def publish(self, record, *, now_ns: int) -> StreamResult:
         if not isinstance(record, (ObservationPacket, ActionRecord)) or now_ns < 0:
             raise ValueError("invalid stream record or now_ns")
+        if isinstance(record, ActionRecord) and record.action_kind is ActionKind.CANDIDATE_COUNTERFACTUAL:
+            raise ValueError("counterfactual candidate actions are model inputs, not causal stream events")
         identity, fingerprint, event_time = self._id(record), self._fingerprint(record), self._time(record)
         with self._lock:
             previous = self._ids.get(identity)
@@ -114,7 +118,8 @@ class CausalStreamBuffer:
             ready, pending = [], []
             for record in self._queue:
                 upper = (record.event_time_ns + record.timestamp_uncertainty_ns
-                         if isinstance(record, ObservationPacket) else record.created_at_ns)
+                         if isinstance(record, ObservationPacket)
+                         else (record.executed_at_ns if record.executed_at_ns is not None else record.created_at_ns))
                 (ready if upper <= watermark_ns else pending).append(record)
             ready.sort(key=lambda x: (self._time(x), self._id(x)))
             selected = ready[:max_items]
