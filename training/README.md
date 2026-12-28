@@ -18,7 +18,7 @@ This directory is for reproducible NIRA, IIPE and related engine-training source
 ## v0.28 executable workbenches
 
 - IIPE interaction-event model, split audit and trainer: [training/iipe/README.md](iipe/README.md).
-- NIRA BIDS EEG/EMG metadata and event preflight: [training/nira/README.md](nira/README.md).
+- NIRA BIDS EEG/EMG metadata and event preflight, causal window model and permission-gated trainer: [training/nira/README.md](nira/README.md).
 - IIPE architecture: [docs/69_IIPE_REALTIME_INTERACTION_INTELLIGENCE_v0.28.md](../docs/69_IIPE_REALTIME_INTERACTION_INTELLIGENCE_v0.28.md).
 - NIRA real-data pipeline: [docs/70_NIRA_REAL_DATA_PIPELINE_AND_DATASET_AUDIT_v0.28.md](../docs/70_NIRA_REAL_DATA_PIPELINE_AND_DATASET_AUDIT_v0.28.md).
 - ORA-INTERACTION-01 collection protocol: [datasets/ORA_INTERACTION_01_PROTOCOL_v0.1.md](../datasets/ORA_INTERACTION_01_PROTOCOL_v0.1.md).
@@ -33,4 +33,4 @@ This directory is for reproducible NIRA, IIPE and related engine-training source
 6. ML-026-08: R0/R1 end-to-end serving and offload benchmark.
 7. ML-026-09: independent red-team.
 
-No trained weights or actual GPU run are implied by the presence of this workbench. The v0.28 IIPE trainer is a reference implementation; do not run it until a real-data feature pack, reviewed source-permission manifest and leakage-audited sequence split exist.
+No trained weights or actual GPU run are implied by the presence of this workbench. The v0.28 IIPE and NIRA trainers are reference implementations; do not run them until real-data packs, reviewed source-permission manifests and leakage-audited splits exist.
