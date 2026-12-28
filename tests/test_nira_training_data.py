@@ -229,6 +229,7 @@ def test_nira_evaluation_loss_is_invariant_to_batch_partition_and_counts_only_la
         preprocessing_ref="test-evaluation-v1",
         class_names=("NO_CONTROL", "word-001"),
         observed_class_ids=(0, 1),
+        quality_feature_names=("q0", "q1", "q2", "q3"),
         hidden_dim=8,
         kernel_size=3,
         dilations=(1,),
