@@ -785,3 +785,53 @@ Where an input is unavailable, preserve a parametric study and record the missin
 ### Evidence statement
 
 Literature claims must be stored with DOI, publication date, device topology, measurement plane, FOV definition, eye-box definition, wavelength, polarization, luminance/efficiency definition, prototype type, sample count and caveats. A preprint, paper simulation, fabricated component, integrated bench prototype, wearable prototype and validated commercial product are different evidence categories.
+
+
+---
+
+## 16. Additional verified research updates — 28 December 2026
+
+This section extends the literature scan after the initial research-plan commit. These results have different device topologies and must remain separate from one another in the evidence ledger.
+
+### 16.1 Continuous active pupil steering: a narrow-FOV result, not a free eyebox upgrade
+
+Dashdavaa et al., *Optics and Lasers in Engineering* 196 (January 2026), DOI 10.1016/j.optlaseng.2025.109407, report a holographic near-eye architecture using an electrically tunable liquid-crystal active beam deflector. The authors report continuous exit-pupil steering with approximately 11.8 mm eyebox expansion at 4.5 degrees steering and approximately 9 degrees horizontal FOV.
+
+The important design distinction is between **moving an exit pupil** and **creating a large, simultaneous static 2D eye-box**. Active steering time-multiplexes where the optical energy is directed. Its success depends on eye-tracker observability, steering response, frame timing, actuator transition, illumination and fault behavior. ORANTHRA should compare total time-available coverage and gaze-to-photon latency against a passive pupil-expanded baseline. The reported 11.8 mm must not be read as a static 11.8 mm eye-box at the same time as a wide FOV.
+
+### 16.2 MicroLED source-side beam shaping
+
+A January 2026 *Advanced Science* paper, DOI 10.1002/advs.202523254, reports a pixelated on-chip silicon micro-reflector for microLED AR projection. The authors report reducing source divergence from ±70.5 degrees to ±39.4 degrees, increasing luminous flux within ±20 degrees by approximately 64%, and pixel crosstalk of 4.75%.
+
+This is useful because it treats the source's angular distribution as something to engineer before asking the projector to collect and relay it. For ORANTHRA, compare a source-integrated micro-reflector with a separate collection optic in the same radiometric budget. The paper is not evidence that a complete waveguide engine or wearable has achieved those values. Add the reflector only if it improves eye-plane radiance, system efficiency, or package volume after including its own aperture, alignment and manufacturing cost.
+
+### 16.3 Curved-waveguide retinal projection
+
+Lyu et al., *Optics Express* 34 (2026), DOI 10.1364/OE.596116, report a freeform holographic curved-waveguide retinal-projection near-eye prototype. Its reported FOV is 61.75 degrees and its depth of field is 0.25 m to 3 m, with a see-through path described as high-transparency and low-distortion.
+
+This is a distinct topology from an ordinary waveguide forming a virtual image at a conventional exit pupil. Retinal projection/Maxwellian-like approaches relax some accommodation demands by concentrating the delivered bundle, but that creates different pupil-tracking, exposure and fault-sensitivity questions. Keep this as a separate research branch with its own source and ocular-safety review. It must not be used to claim that a conventional non-retinal waveguide has already reached the same combination of FOV and depth range.
+
+### 16.4 Curved-substrate freeform HOE with adaptive eyebox
+
+Wang et al., *Laser & Photonics Reviews* (2026), DOI 10.1002/lpor.71683, report a curved-substrate freeform holographic optical element architecture with adaptive eyebox expansion for retinal-projection AR. This is relevant to the possibility of using the combiner's curvature and holographic wavefront shaping together, but the architecture remains a retinal-projection path, not a drop-in substitute for a planar OST waveguide. Extract the detailed FOV, eyebox, wavelength, optical power and safety conditions from the full paper before including it in any quantitative comparison.
+
+### 16.5 Anamorphic freeform / holographic combiner
+
+Han et al., *Scientific Reports* (27 October 2026), DOI 10.1038/s41598-026-77098-0, report an off-axis multiplexed holographic optical element combiner and anamorphic freeform design for a glasses-type full-colour AR display. The abstract reports 60 degrees diagonal FOV and 21 mm eye relief.
+
+The immediate question for ORANTHRA is how the anisotropic freeform prescription distributes aberration and pupil tolerance in the horizontal and vertical axes. A large diagonal FOV and long eye relief do not establish eye-box size, brightness, MTF, see-through quality or wearable packaging. These values need the full paper's measurement conditions and an independently reproducible eye-plane test.
+
+### 16.6 Integrated photonics as a light-engine toolbox
+
+The 2026 *Nature* review “Augmenting reality with integrated photonics,” DOI 10.1038/s41586-026-11146-7, surveys integrated-photonics opportunities in AR display components and light engines. Treat PIC integration as a means of compacting, routing, splitting or conditioning light where its interfaces and losses are beneficial. It is not by itself a complete near-eye display architecture; coupling from the photonic circuit to free-space/guide modes, source integration, thermal stability, packaging and eye-plane performance still need to close.
+
+### 16.7 Updated source-side and pupil-side comparison
+
+The new findings sharpen three separate subproblems:
+
+1. **Source phase-space control:** microLED pixel reflectors and freeform projectors can reshape the angular/spatial distribution before the guide.
+2. **Guide light-routing degrees of freedom:** interwoven metasurfaces, stacked holograms, PVG/SRG hybrids and geometric guide paths distribute light through the slab and across the pupil.
+3. **Eye-position adaptation:** active deflectors or OIS-aware pupil steering can move optical energy toward a tracked pupil.
+
+These mechanisms solve different parts of the system. Combining one source-side improvement, one guide-side improvement and one active steering result does not yield a validated integrated system. Their losses, bandwidths, timing, tolerance, polarization, spectral and thermal constraints must be composed through a common forward model and then tested at the same artificial eye plane.
+
