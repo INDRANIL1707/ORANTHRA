@@ -1,0 +1,40 @@
+flowchart TB
+    subgraph ORA["ORANTHRA — one coordinated human–computer environment"]
+      subgraph A["Node A — Eyewear visor"]
+        A1["ODE<br/>optical presentation"]
+        A2["OIS<br/>eye and world sensing"]
+        A3["Local timing, pose and deterministic presentation"]
+      end
+      subgraph B["Node B — Body modules"]
+        B1["Physiological / neuromotor acquisition"]
+        B2["Optional haptics and peripheral sensing"]
+      end
+      subgraph C["Node C — Compute puck / reservoir"]
+        C1["Task and application coordination"]
+        C2["Heavier local computation and persistent services"]
+      end
+      subgraph D["Node D — External ecosystem"]
+        D1["Phones and desktops"]
+        D2["Workstations and displays"]
+        D3["Instruments, machines and authorized services"]
+      end
+      RT["Shared interaction runtime<br/>state, time, capability, policy and outcome"]
+    end
+
+    A1 --> RT
+    A2 --> RT
+    A3 <--> RT
+    B1 --> RT
+    B2 <--> RT
+    C1 <--> RT
+    C2 <--> RT
+    D1 <--> RT
+    D2 <--> RT
+    D3 <--> RT
+
+    A3 -. "local safety and presentation must not depend on remote inference" .-> A1
+
+    classDef node fill:#f3f6fa,stroke:#63758b,color:#172432;
+    classDef runtime fill:#e8f0ff,stroke:#315b9a,color:#13243a;
+    class RT runtime;
+    class A1,A2,A3,B1,B2,C1,C2,D1,D2,D3 node;
