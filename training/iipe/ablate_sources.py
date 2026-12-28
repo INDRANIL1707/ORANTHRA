@@ -82,6 +82,12 @@ def load_npz(path: Path) -> dict[str, np.ndarray]:
         raise ValueError("time_features must be [N,T,3]")
     if data["quality"].ndim != 3 or data["quality"].shape[-1] != 5:
         raise ValueError("quality must be [N,T,5]")
+    if not np.issubdtype(data["source_ids"].dtype, np.integer):
+        raise ValueError("source_ids must be integer indices")
+    if not np.issubdtype(data["event_time_ns"].dtype, np.integer):
+        raise ValueError("event_time_ns must be integer nanoseconds")
+    if not np.issubdtype(data["timestamp_uncertainty_ns"].dtype, np.integer):
+        raise ValueError("timestamp_uncertainty_ns must be integer nanoseconds")
     if not np.isfinite(data["features"]).all() or not np.isfinite(data["quality"]).all():
         raise ValueError("feature and quality arrays must be finite")
     if not np.issubdtype(data["event_time_ns"].dtype, np.integer):
@@ -91,16 +97,19 @@ def load_npz(path: Path) -> dict[str, np.ndarray]:
     return data
 
 
-def _empty_array_like(source: np.ndarray, count: int, steps: int) -> np.ndarray:
+def _empty_array_like(
+    source: np.ndarray,
+    field: str,
+    count: int,
+    steps: int,
+) -> np.ndarray:
     shape = (count, steps, *source.shape[2:])
     if source.dtype.kind in {"U", "S"}:
         return np.full(shape, "", dtype=source.dtype)
     if source.dtype == np.bool_:
         return np.zeros(shape, dtype=source.dtype)
     if source.dtype.kind in {"i", "u"}:
-        fill = -1 if source.dtype.kind == "i" and source.ndim == 2 and (
-            source is not None
-        ) else 0
+        fill = -1 if field in LABEL_FIELDS or field == "valid_until_ns" else 0
         return np.full(shape, fill, dtype=source.dtype)
     return np.zeros(shape, dtype=source.dtype)
 
@@ -131,10 +140,14 @@ def create_non_neural_pack(
         raise ValueError("padded slot cannot be marked valid")
     candidate_ids = data["candidate_ids"]
     sequence_candidates = data["candidate_id"].astype(str)
+    if len(set(sequence_candidates.tolist())) != len(sequence_candidates):
+        raise ValueError("candidate IDs must be unique across input sequences")
     if np.any(candidate_ids[event_present] != np.repeat(
         sequence_candidates[:, None], event_ids.shape[1], axis=1
     )[event_present]):
         raise ValueError("input NPZ violates one-candidate-per-sequence invariant")
+    if np.any(candidate_ids[~event_present] != ""):
+        raise ValueError("padded event slots must have empty candidate IDs")
 
     drop_indices = {source_index[name] for name in drop_sources}
     observed_drop_counts = {name: 0 for name in drop_sources}
@@ -165,7 +178,9 @@ def create_non_neural_pack(
         for field in SEQUENCE_FIELDS
     }
     for field in STEP_FIELDS:
-        result[field] = _empty_array_like(data[field], len(kept_indices), maximum)
+        result[field] = _empty_array_like(
+            data[field], field, len(kept_indices), maximum
+        )
 
     for sequence_index, indices in enumerate(kept_indices):
         length = len(indices)
@@ -194,6 +209,16 @@ def create_non_neural_pack(
 
     dropped_count = sum(observed_drop_counts.values())
     kept_count = sum(len(indices) for indices in kept_indices)
+    labelled_intent_counts = [
+        int(np.sum(
+            (result["intent_labels"][sequence_index, :len(indices)] >= 0)
+            & result["valid_mask"][sequence_index, :len(indices)]
+        ))
+        for sequence_index, indices in enumerate(kept_indices)
+    ]
+    sequences_without_usable_intent_labels = sum(
+        count == 0 for count in labelled_intent_counts
+    )
     report = {
         "schema": "oranthra.iipe-non-neural-ablation.v1",
         "baseline_id": "oranthra.iipe.non_neural_multimodal",
@@ -202,6 +227,8 @@ def create_non_neural_pack(
         "dropped_event_count": dropped_count,
         "retained_event_count": kept_count,
         "sequence_count": len(kept_indices),
+        "usable_intent_label_count": sum(labelled_intent_counts),
+        "sequences_without_usable_intent_labels": sequences_without_usable_intent_labels,
         "sequence_ids_sha256": hashlib.sha256(
             "\n".join(map(str, result["sequence_id"])).encode("utf-8")
         ).hexdigest(),
