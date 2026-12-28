@@ -41,6 +41,7 @@ jobs:
             tests/test_iipe_stream_model.py \
             tests/test_iipe_streaming.py \
             tests/test_iipe_hypothesis.py \
+            tests/test_iipe_pipeline.py \
             tests/test_nira_bids_audit.py \
             tests/test_nira_model.py \
             tests/test_nira_training_data.py \
