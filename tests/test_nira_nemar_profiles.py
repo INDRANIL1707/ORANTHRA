@@ -187,7 +187,7 @@ def test_nm001437_release_audit_rejects_non_contiguous_trial_onsets(tmp_path):
     rows = _read_tsv_for_test(events)
     rows[20]["onset"] = "81.0"
     with events.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), delimiter="\\t")
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), delimiter="\t")
         writer.writeheader()
         writer.writerows(rows)
     report = audit_nemar_release(root, dataset_id="nm001437")
@@ -197,4 +197,4 @@ def test_nm001437_release_audit_rejects_non_contiguous_trial_onsets(tmp_path):
 
 def _read_tsv_for_test(path):
     with path.open("r", newline="", encoding="utf-8") as handle:
-        return list(csv.DictReader(handle, delimiter="\\t"))
+        return list(csv.DictReader(handle, delimiter="\t"))
