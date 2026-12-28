@@ -213,10 +213,75 @@ def validate_interaction_evidence_eligibility(
             )
 
     observed_class_ids = set(model_config.observed_class_ids)
+    if "recording_ref" not in data or "window_start_sample" not in data or "window_end_sample" not in data:
+        raise ValueError(
+            "interaction eligibility requires recording references and sample-accurate window intervals"
+        )
+    recording_refs = np.asarray(data["recording_ref"]).astype(str)
+    starts = np.asarray(data["window_start_sample"], dtype=np.int64)
+    ends = np.asarray(data["window_end_sample"], dtype=np.int64)
+    all_indices = np.concatenate(
+        [np.asarray(indices[name], dtype=np.int64) for name in ("train", "validation", "test")]
+    )
+    valid_all = (
+        data["channel_mask"][all_indices].any(axis=1)
+        & data["sample_mask"][all_indices].any(axis=1)
+    )
+    class_all = data["class_labels"][all_indices]
+    abstain_all = data["abstain_labels"][all_indices]
+
+    intervals_by_recording: dict[str, list[tuple[int, int]]] = {}
+    for index, valid_window, class_label in zip(all_indices, valid_all, class_all):
+        if valid_window and int(class_label) == 0:
+            start = int(starts[index])
+            end = int(ends[index])
+            if start < 0 or end <= start:
+                raise ValueError("NO_CONTROL window has invalid sample interval")
+            intervals_by_recording.setdefault(recording_refs[index], []).append((start, end))
+
+    no_control_union_samples = 0
+    for recording_ref, intervals in intervals_by_recording.items():
+        intervals.sort()
+        current_start, current_end = intervals[0]
+        for start, end in intervals[1:]:
+            if start <= current_end:
+                current_end = max(current_end, end)
+            else:
+                no_control_union_samples += current_end - current_start
+                current_start, current_end = start, end
+        no_control_union_samples += current_end - current_start
+
+    if no_control_union_samples != no_control_samples:
+        raise ValueError(
+            "preprocessing manifest NO_CONTROL sample count does not match "
+            "the union of class-0 sample intervals in the training archive"
+        )
+    derived_exposure_s = no_control_union_samples / float(model_config.sampling_rate_hz)
+    if not math.isclose(
+        derived_exposure_s, float(exposure_s), rel_tol=0.0, abs_tol=1e-6
+    ):
+        raise ValueError(
+            "preprocessing manifest NO_CONTROL exposure does not match sample intervals"
+        )
+
+    actual_abstention_counts = {
+        "0": int(np.sum(valid_all & (abstain_all == 0))),
+        "1": int(np.sum(valid_all & (abstain_all == 1))),
+    }
+    if actual_abstention_counts != {
+        "0": int(abstain_counts["0"]),
+        "1": int(abstain_counts["1"]),
+    }:
+        raise ValueError(
+            "preprocessing manifest abstention counts do not match training archive"
+        )
+
     report: dict[str, object] = {
         "eligible": True,
         "no_control_sample_count": no_control_samples,
-        "no_control_exposure_s": float(exposure_s),
+        "no_control_exposure_s": derived_exposure_s,
+        "no_control_interval_recording_count": len(intervals_by_recording),
+        "no_control_exposure_counting": "union-of-sample-intervals-by-recording",
         "abstention_label_counts": {
             "0": int(abstain_counts["0"]),
             "1": int(abstain_counts["1"]),
