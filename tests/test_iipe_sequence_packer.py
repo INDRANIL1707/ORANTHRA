@@ -67,9 +67,11 @@ def event(sequence, index, time_ns, *, label=None):
 def splits():
     return [
         {"sequence_id": "seq-1", "split": "train", "participant_id": "participant-1",
-         "session_id": "session-1", "task_id": "task-window", "stimulus_id": "stimulus-a"},
+         "session_id": "session-1", "task_id": "task-window", "candidate_id": "candidate-seq-1",
+         "stimulus_id": "stimulus-a"},
         {"sequence_id": "seq-2", "split": "test", "participant_id": "participant-2",
-         "session_id": "session-2", "task_id": "task-window", "stimulus_id": "stimulus-b"},
+         "session_id": "session-2", "task_id": "task-window", "candidate_id": "candidate-seq-2",
+         "stimulus_id": "stimulus-b"},
     ]
 
 
@@ -94,6 +96,7 @@ def test_pack_sequences_builds_fixed_shape_causal_npz_arrays():
     assert arrays["provenance_refs"][0, 1] == "prov-seq-1-1"
     assert arrays["event_time_ns"][0, 1] == 200
     assert arrays["candidate_ids"][0, 1] == "candidate-seq-1"
+    assert arrays["candidate_id"][0] == "candidate-seq-1"
     assert arrays["time_features"][0, 1, 0] > 0
     assert report["sequence_count"] == 2
     assert report["raw_sensor_samples_included"] is False
@@ -139,4 +142,17 @@ def test_unknown_vocab_value_is_rejected():
         pack_sequences(
             [item, event("seq-2", 0, 100)],
             splits(), vocab(), split_mode="participant_disjoint", stimulus_disjoint=False,
+        )
+
+
+def test_sequence_cannot_merge_distinct_interaction_candidates():
+    first = event("seq-1", 0, 100)
+    second = event("seq-1", 1, 200)
+    second["candidate_id"] = "another-candidate"
+    with pytest.raises(ValueError, match="sequence metadata changes"):
+        pack_sequences(
+            [first, second, event("seq-2", 0, 100)],
+            splits(), vocab(),
+            split_mode="participant_disjoint",
+            stimulus_disjoint=False,
         )
