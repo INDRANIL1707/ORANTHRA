@@ -71,11 +71,16 @@ class IIPEInputEvent:
             for value in self.features
         ):
             raise ValueError("features must contain finite numeric values")
-        if not self.quality or any(
-            isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value))
+        if len(self.quality) != 5 or any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
             for value in self.quality
         ):
-            raise ValueError("quality must contain finite numeric values")
+            raise ValueError("quality must contain five finite numeric values")
+        if any(not 0.0 <= float(value) <= 1.0 for value in self.quality[:4]):
+            raise ValueError("first four quality features must be normalized to [0,1]")
+        if float(self.quality[4]) < 0:
+            raise ValueError("clock uncertainty quality feature must be non-negative")
         if self.quality_state not in {"valid", "degraded", "invalid", "unknown"}:
             raise ValueError("unsupported quality_state")
 
@@ -350,13 +355,13 @@ class IIPEStreamingService:
                         rejected.append(IIPERejectedEvent(event.event_id, "event_exceeds_maximum_age"))
                         continue
                     if event.event_time_ns < working_last_event_time:
-                        self.stale_count += 1
+                        stale_delta += 1
                         rejected.append(IIPERejectedEvent(event.event_id, "late_after_processed_watermark"))
                         continue
                     sequence_key = (event.stream_id, event.source_clock_epoch)
                     last_sequence = working_sequences.get(sequence_key, -1)
                     if event.sequence <= last_sequence:
-                        self.stale_count += 1
+                        stale_delta += 1
                         rejected.append(IIPERejectedEvent(event.event_id, "sequence_not_monotonic"))
                         continue
                     if event.quality_state == "invalid" or not any(event.feature_mask):
