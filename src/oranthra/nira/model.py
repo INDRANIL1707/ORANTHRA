@@ -63,6 +63,10 @@ class NIRAConfig:
             or len(set(observed_classes)) != len(observed_classes)
         ):
             raise ValueError("observed_class_ids must be unique valid class indices")
+        if self.interaction_evidence_eligible and 0 not in observed_classes:
+            raise ValueError(
+                "interaction-eligible NIRA models must observe NO_CONTROL class index 0"
+            )
         if not names or any(not isinstance(x, str) or not x.strip() for x in names):
             raise ValueError("channel_names must contain non-empty names")
         if len(set(names)) != len(names):
