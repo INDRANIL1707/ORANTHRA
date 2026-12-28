@@ -19,7 +19,8 @@ def test_presentation_interaction_dataset_is_reproducible_and_synthetic_only():
     assert torch.equal(a.executed_actions, b.executed_actions)
     assert a.metadata["evidence_class"] == "SYNTHETIC_MODEL_ONLY"
     assert a.metadata["optical_measurement_available"] is False
-    assert a.metadata["human_participant_data_used"] if "human_participant_data_used" in a.metadata else True
+    assert a.metadata["human_participant_data_used"] is False
+    assert a.metadata["neural_data_used"] is False
 
 
 def test_training_inputs_exclude_evaluator_truth_and_candidate_rollouts():
