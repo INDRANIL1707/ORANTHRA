@@ -171,6 +171,10 @@ class ORANTHRAInteractionPipeline:
                 raise ValueError(f"NIRA service for {modality} has the wrong type")
             if service.model.config.modality != modality:
                 raise ValueError(f"NIRA service key {modality} differs from its model modality")
+            if service.model.config.interaction_evidence_eligible is not True:
+                raise ValueError(
+                    f"NIRA service {modality} is not approved for IIPE interaction evidence"
+                )
             projector = projectors[modality]
             if not callable(getattr(projector, "project", None)):
                 raise ValueError(f"projector for {modality} must expose project(embedding)")
