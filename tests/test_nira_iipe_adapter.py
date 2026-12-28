@@ -19,6 +19,8 @@ def make_nira_assessment():
         bandpass_hz=(0.5, 40.0),
         preprocessing_ref="eeg-preprocess-v1",
         class_names=("NO_CONTROL", "left", "right"),
+        observed_class_ids=(0, 1, 2),
+        interaction_evidence_eligible=True,
         quality_dim=4,
         hidden_dim=8,
         kernel_size=5,
@@ -181,3 +183,67 @@ def test_nira_neural_evidence_enters_iipe_stream_without_becoming_command():
     assert len(result.assessments) == 1
     assert result.assessments[0].candidate_id == "candidate-1"
     assert result.assessments[0].authority == "none"
+
+
+def test_nira_adapter_rejects_segmented_task_model_not_eligible_for_interaction():
+    model = NIRAWindowModel(NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1", "EMG2"),
+        sampling_rate_hz=512.0,
+        bandpass_hz=(20.0, 210.0),
+        preprocessing_ref="segmented-sem-windows-v1",
+        class_names=("NO_CONTROL", "word-001", "word-002"),
+        observed_class_ids=(1, 2),
+        interaction_evidence_eligible=False,
+        hidden_dim=8,
+        kernel_size=5,
+        dilations=(1,),
+    ))
+    service = NIRAInferenceService(
+        model=model,
+        model_id="nira.segmented.word",
+        model_version="test-1",
+        checkpoint_sha256="f" * 64,
+    )
+    service.create_session(
+        "session-1", calibration_ref="cal-1", started_at_ns=0
+    )
+    window = NIRAWindowInput(
+        window_id="semg-window-1",
+        session_id="session-1",
+        candidate_id="candidate-1",
+        source_id="test-sem",
+        stream_id="semg-stream",
+        source_clock_domain="semg-clock",
+        source_clock_epoch="epoch-1",
+        clock_mapping_ref="clock-map-1",
+        sequence=0,
+        event_time_ns=100,
+        timestamp_uncertainty_ns=2,
+        expires_at_ns=1_000_000,
+        modality="semg",
+        channel_names=("EMG1", "EMG2"),
+        sampling_rate_hz=512.0,
+        preprocessing_ref="segmented-sem-windows-v1",
+        calibration_ref="cal-1",
+        provenance_ref="protected-recording-1",
+        quality_state="valid",
+        signal=torch.randn(2, 128),
+        channel_mask=(True, True),
+        sample_mask=tuple(True for _ in range(128)),
+        quality=(1.0, 0.0, 0.01, 0.0),
+    )
+    result = service.process_window(window, now_ns=102)
+    assert result.assessment.interaction_evidence_eligible is False
+    bridge = NIRAIIPEFeatureAdapter(
+        source_label="nira_semg",
+        event_type_label="nira_semg_window",
+        feature_schema_id="nira-to-iipe.sem-g-projection.v1",
+        feature_dim=3,
+    )
+    with pytest.raises(ValueError, match="not approved as IIPE"):
+        bridge.adapt(
+            result.assessment,
+            projected_features=(0.1, 0.2, 0.3),
+            feature_mask=(True, True, True),
+        )
