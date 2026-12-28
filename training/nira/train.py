@@ -287,6 +287,23 @@ def run(args) -> dict[str, object]:
         raise ValueError("training archive has no valid labelled NIRA windows")
 
     source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
+    preprocessing_manifest_hash = source_manifest.get("preprocessing_manifest_sha256")
+    if args.preprocessing_manifest is not None:
+        preprocessing_record = json.loads(
+            args.preprocessing_manifest.read_text(encoding="utf-8")
+        )
+        if not isinstance(preprocessing_record, dict):
+            raise ValueError("preprocessing manifest must contain a JSON object")
+        output_hash = (
+            preprocessing_record.get("output_sha256")
+            or preprocessing_record.get("output_data_sha256")
+        )
+        if output_hash != sha256_file(args.dataset):
+            raise ValueError("preprocessing manifest output hash does not match training NPZ")
+        manifest_split_hash = preprocessing_record.get("split_manifest_sha256")
+        if manifest_split_hash != sha256_file(args.splits):
+            raise ValueError("preprocessing manifest split hash does not match training split")
+        preprocessing_manifest_hash = sha256_file(args.preprocessing_manifest)
     required = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
     missing = [key for key in required if not source_manifest.get(key)]
     if source_manifest.get("schema_version") != "oranthra.dataset-source-permission.v1" or missing:
@@ -431,7 +448,7 @@ def run(args) -> dict[str, object]:
         "metrics_report_sha256": report_hash,
         "weights_sha256": weights_hash,
         "training_data_sha256": sha256_file(args.dataset),
-        "preprocessing_manifest_sha256": source_manifest.get("preprocessing_manifest_sha256"),
+        "preprocessing_manifest_sha256": preprocessing_manifest_hash,
         "permission_refs": [source_manifest["permission_ref"]],
         "status": "completed",
         "created_at_ns": now,
@@ -455,6 +472,7 @@ def main() -> None:
     parser.add_argument("--splits", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--dataset-manifest", type=Path, required=True)
+    parser.add_argument("--preprocessing-manifest", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/nira"))
     parser.add_argument("--split-mode", choices=("participant_disjoint", "session_forward"), default="participant_disjoint")
     parser.add_argument("--stimulus-disjoint", action="store_true")
