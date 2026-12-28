@@ -2,9 +2,14 @@ from __future__ import annotations
 
 import pytest
 
-from oranthra.iipe.hypothesis import (
+from oranthra.hypothesis_runtime import (
+    HypothesisRisk,
     HypothesisStatus,
+    IntentHypothesis,
+)
+from oranthra.iipe.hypothesis import (
     IIPEIntentBinding,
+    IIPEIntentHypothesis,
     IIPEIntentHypothesisAdapter,
 )
 from oranthra.iipe.streaming import IIPEEventAssessment
@@ -51,6 +56,11 @@ def adapter():
 
 def test_hypothesis_is_schema_aligned_but_never_authoritative():
     result = adapter().adapt(assessment(), run_id="run-42", now_ns=120)
+    assert isinstance(result, IntentHypothesis)
+    assert isinstance(result, IIPEIntentHypothesis)
+    assert result.risk is HypothesisRisk.UNCLASSIFIED
+    assert result.producer_layer == "interaction_model"
+    assert result.producer_component_id == "oranthra.iipe"
     data = result.to_dict()
     assert data["schema_version"] == "os.intent-hypothesis.v1"
     assert data["candidate_id"] == "candidate-1"
