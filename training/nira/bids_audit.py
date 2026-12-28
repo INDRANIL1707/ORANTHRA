@@ -12,7 +12,7 @@ import json
 import math
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 
 EEG_SUFFIXES = (".vhdr", ".edf", ".bdf", ".set", ".fif")
@@ -106,7 +106,11 @@ def _optional_bids_number(value: object, *, field: str, row_number: int) -> floa
     return numeric
 
 
-def _read_events(path: Path) -> dict[str, Any]:
+def _read_events(
+    path: Path,
+    *,
+    label_columns: Sequence[str] = (),
+) -> dict[str, Any]:
     """Read BIDS events while separating BIDS validity from training readiness.
 
     BIDS allows negative onset values and uses n/a for unavailable timing.
@@ -126,9 +130,13 @@ def _read_events(path: Path) -> dict[str, Any]:
     if not rows:
         issues.append("no_event_rows")
 
-    label_columns = [
+    candidate_annotation_columns = [
         field for field in fields
         if field not in {"onset", "duration", "sample"}
+    ]
+    selected_label_columns = tuple(dict.fromkeys(label_columns))
+    missing_label_columns = [
+        field for field in selected_label_columns if field not in fields
     ]
     valid_rows = 0
     unknown_onset_count = 0
@@ -166,7 +174,8 @@ def _read_events(path: Path) -> dict[str, Any]:
             isinstance(row.get(field), str)
             and row[field].strip()
             and row[field].strip().lower() != "n/a"
-            for field in label_columns
+            for field in selected_label_columns
+            if field in fields
         )
         if has_label:
             labelled_event_count += 1
@@ -190,7 +199,9 @@ def _read_events(path: Path) -> dict[str, Any]:
         "event_count": event_count,
         "valid_event_count": valid_rows,
         "columns": fields,
-        "label_columns": label_columns,
+        "candidate_annotation_columns": candidate_annotation_columns,
+        "selected_label_columns": list(selected_label_columns),
+        "missing_selected_label_columns": missing_label_columns,
         "labelled_event_count": labelled_event_count,
         "unlabelled_event_count": unlabeled_event_count,
         "unknown_onset_count": unknown_onset_count,
@@ -209,6 +220,7 @@ def audit_bids_root(
     require_channels: bool = False,
     require_supervised_labels: bool = False,
     require_timed_labels: bool = False,
+    label_columns: Sequence[str] = (),
 ) -> dict[str, Any]:
     root = root.resolve()
     if not root.is_dir():
@@ -239,7 +251,10 @@ def audit_bids_root(
             sidecar_path = _matching_sidecar(recording, modality)
             sidecar = _read_json(sidecar_path) if sidecar_path else None
             events_path = _matching_events(recording, modality)
-            event_report = _read_events(events_path) if events_path else None
+            event_report = (
+                _read_events(events_path, label_columns=label_columns)
+                if events_path else None
+            )
             channels_path = _matching_channels(recording, modality)
             channel_report = _read_channels(channels_path) if channels_path else None
             sample_rate = None
@@ -319,7 +334,13 @@ def audit_bids_root(
         if item["events_present"] and not item["events"]["supervised_timing_ready"]
     ]
     if recordings_without_labels:
-        issues.append("EVENTS_HAVE_NO_SUPERVISED_LABEL_COLUMNS")
+        issues.append("EVENTS_HAVE_NO_SELECTED_SUPERVISED_LABEL_VALUES")
+    missing_label_column_records = [
+        item["recording_path"] for item in recordings
+        if item["events_present"] and item["events"]["missing_selected_label_columns"]
+    ]
+    if missing_label_column_records:
+        issues.append("SELECTED_EVENT_LABEL_COLUMN_MISSING")
     if recordings_without_timed_labels:
         issues.append("LABELLED_EVENTS_HAVE_UNKNOWN_ONSET")
     missing_channels = any(not item["channels_present"] for item in recordings)
@@ -356,6 +377,8 @@ def audit_bids_root(
         "channels_required": require_channels,
         "supervised_labels_required": require_supervised_labels,
         "timed_labels_required": require_timed_labels,
+        "selected_label_columns": list(dict.fromkeys(label_columns)),
+        "recordings_missing_selected_label_columns": missing_label_column_records,
         "recordings_without_supervised_labels": recordings_without_labels,
         "recordings_without_timed_labels": recordings_without_timed_labels,
         "sampling_frequency_missing_count": sum(
@@ -386,6 +409,12 @@ def main() -> None:
     parser.add_argument("--require-channels", action="store_true")
     parser.add_argument("--require-supervised-labels", action="store_true")
     parser.add_argument("--require-timed-labels", action="store_true")
+    parser.add_argument(
+        "--label-column",
+        action="append",
+        default=[],
+        help="Explicit supervised annotation column (repeat for multiple label fields)",
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = audit_bids_root(
@@ -394,6 +423,7 @@ def main() -> None:
         require_channels=args.require_channels,
         require_supervised_labels=args.require_supervised_labels,
         require_timed_labels=args.require_timed_labels,
+        label_columns=args.label_column,
     )
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
