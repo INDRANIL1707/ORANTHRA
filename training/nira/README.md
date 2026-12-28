@@ -1,13 +1,64 @@
-# ORANTHRA NIRA Dataset Preflight
+# ORANTHRA NIRA Training Workbench
 
-This package performs a metadata/event-table preflight on a local BIDS EEG or EMG release. It does not decode raw signals, prove event timing against trigger hardware, or grant dataset permission.
+This workbench provides a first causal temporal encoder and a reproducible trainer for one physiological modality and one task vocabulary at a time. EEG and sEMG must be configured and trained independently. The model is an event/window decoder, not an unrestricted thought-to-text system and not an authorization engine.
 
-Example:
+## Current components
 
-    python -m training.nira.bids_audit /data/nemar/nm001437 --require-events --output artifacts/nira/nm001437-audit.json
+- \`bids_audit.py\`: inventories EEG/EMG recordings, sidecars and event TSVs in single-session and session-nested BIDS layouts. It does not read raw samples or compare event timing with hardware triggers.
+- \`model.py\`: channel-aware causal dilated temporal encoder, with channel/sample masks, quality conditioning and separate task/abstention heads.
+- \`train.py\`: permission-gated trainer over a preprocessed window NPZ, with participant-disjoint or session-forward splits and run provenance.
+- \`../iipe/split_audit.py\`: shared sequence/window split leakage auditor.
 
-Run without --require-events to inventory event availability while reviewing a candidate corpus. Missing events are always reported. A present license file is not a permission decision; read and record the exact terms and intended use.
+## Model input
 
-The audit supports common EEG recording extensions (BrainVision, EDF, BDF, EEGLAB and FIF) under sub-*/eeg and common EMG recording extensions under sub-*/emg. Extend only through tests and a documented dataset-specific adapter. It currently uses the sidecar sampling frequency and event columns as metadata checks; it does not open the binary recording.
+The model receives a completed window:
 
-After the file-level audit, use the BIDS dataset's own source annotations and ORA-NIRA protocol to verify event meaning, units, reference, preprocessing, clock mapping and participant/session grouping. Generate split manifests before epoching or windowing.
+- \`signal\`: float32 [B,C,T], with one fixed ordered channel map and one declared sampling rate;
+- \`channel_mask\`: bool [B,C], indicating which physical channels were present/valid;
+- \`sample_mask\`: bool [B,T], indicating valid sample positions;
+- \`quality\`: float32 [B,4], with the declared quality vocabulary, initially valid fraction, artifact fraction, normalized SNR and saturation/clipping fraction.
+
+It returns task-class logits, a separate abstention logit, a learned embedding and a valid-window flag. Class zero must be \`NO_CONTROL\`; abstention is not the same as no control. The causal temporal encoder can be used on rolling windows, but this first trainer evaluates completed windows rather than claiming sample-by-sample continuous decoding.
+
+Do not pool EEG and sEMG into one training archive. The current modality ID, ordered channel names, sampling rate, bandpass and preprocessing reference belong in the frozen config and run report.
+
+## Model-ready NPZ contract
+
+Use NumPy arrays compatible with \`allow_pickle=False\`:
+
+- \`window_id\`, \`participant_id\`, \`session_id\`, \`task_id\`, \`stimulus_id\`, \`recording_ref\`: Unicode arrays [N];
+- \`window_start_sample\`, \`window_end_sample\`: int64 arrays [N], half-open interval [start,end);
+- \`signal\`: float32 [N,C,T];
+- \`channel_mask\`: bool [N,C];
+- \`sample_mask\`: bool [N,T];
+- \`quality\`: float32 [N,4];
+- \`class_labels\`: int64 [N], class zero NO_CONTROL, -1 unannotated;
+- \`abstain_labels\`: int64 [N], values 0, 1 or -1 unannotated.
+
+The training split TSV uses one row per window and columns \`sequence_id\` (equal to window_id), \`split\`, \`participant_id\`, \`session_id\`, \`task_id\`, \`stimulus_id\`; for \`session_forward\`, include integer \`session_order\`. Split windows before any augmentation or overlapping-window generation. No adjacent windows or repeated stimuli may cross an evaluation partition unless the declared experiment explicitly tests that regime.
+
+The window conversion adapter is dataset-specific and must be added only after the recording format, channel metadata, trigger/event source and label semantics are verified. This workbench deliberately does not manufacture windows from unverified cue order or fill null intervals with NO_CONTROL labels.
+
+## Configuration and invocation
+
+Copy \`config.template.json\`, then replace channel names with the exact ordered labels from the pinned dataset release, fill the exact sample rate and preprocessing lineage, and freeze the task vocabulary. \`NO_CONTROL\` must remain class zero. The config is not a dataset adapter.
+
+    python -m training.nira.bids_audit /secure/data/dataset --require-events --output /secure/audit/bids-report.json
+
+After the file/event audit and a separate signal/annotation/permission review, prepare the NPZ and split manifest, then run:
+
+    python -m training.nira.train --dataset /secure/data/nira_windows.npz --splits /secure/manifests/nira_splits.tsv --config /secure/manifests/nira_config.json --dataset-manifest /secure/manifests/source_permission.json --split-mode participant_disjoint --output-dir /secure/runs/nira-eeg-baseline
+
+The source permission record must conform to \`schemas/dataset_source_permission_v1.schema.json\`, explicitly permit \`model_training\`, and have a human-reviewed status. Use \`--commercial-training\` only with explicit commercial-training permission.
+
+## Required comparisons
+
+For EEG, compare task-appropriate conventional baselines (for example CSP/LDA or covariance/Riemannian baselines for paradigms where assumptions apply) against this compact causal temporal encoder. Do not use one paradigm's benchmark to claim performance on another.
+
+For sEMG, compare temporal/signal-feature baselines and compact sequence models; silent-articulation labels are neuromotor targets, not imagined-speech EEG targets.
+
+Report participant-held-out and future-session performance separately. Required follow-up metrics include event-level precision/recall, false activations/hour over actual NO_CONTROL exposure, abstention risk-coverage, NLL/Brier/calibration, per-participant results, latency and energy. The trainer's window accuracy/macro-F1 are diagnostic only.
+
+## Evidence boundary
+
+No participant model weights, real-data performance, clinical efficacy or hardware acquisition performance are claimed. Dataset file presence is not permission. A valid event TSV is not proof that events align to physical triggers. The first NIRA release gate requires exact dataset/version/license review, signal-unit/reference audit, event timing verification, leakage-safe splits and reproducible baseline reports.
