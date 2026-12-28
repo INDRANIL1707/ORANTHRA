@@ -49,6 +49,16 @@ def _json_value(value: object, path: str = "parameters") -> object:
     raise ValueError(f"{path} contains a non-JSON value")
 
 
+def _freeze_json_value(value: object) -> object:
+    if isinstance(value, dict):
+        return MappingProxyType({
+            key: _freeze_json_value(item) for key, item in value.items()
+        })
+    if isinstance(value, list):
+        return tuple(_freeze_json_value(item) for item in value)
+    return value
+
+
 class HypothesisRisk(str, Enum):
     LOW = "low"
     MEDIUM = "medium"
@@ -114,7 +124,9 @@ class IntentHypothesis:
         normalized_parameters = _json_value(self.parameters)
         if not isinstance(normalized_parameters, dict):
             raise ValueError("parameters must be a JSON object")
-        object.__setattr__(self, "parameters", MappingProxyType(normalized_parameters))
+        object.__setattr__(
+            self, "parameters", _freeze_json_value(normalized_parameters)
+        )
         if self.status is HypothesisStatus.PROPOSED and self.action is None:
             raise ValueError("proposed hypothesis must identify an action")
         if not isinstance(self.evidence_refs, tuple) or not self.evidence_refs:
@@ -167,9 +179,25 @@ class IntentHypothesis:
             raise ValueError("hypothesis payload must be a mapping")
         if value.get("schema_version") != "os.intent-hypothesis.v1":
             raise ValueError("unsupported hypothesis schema_version")
+        allowed_fields = {
+            "schema_version", "intent_id", "candidate_id", "parent_intent_id",
+            "goal", "action", "target_ref", "parameters", "evidence_refs",
+            "producer", "created_at_ns", "expires_at_ns", "risk", "status",
+            "reason_codes",
+        }
+        unknown_fields = set(value).difference(allowed_fields)
+        missing_fields = allowed_fields.difference(value).difference({"parent_intent_id"})
+        if unknown_fields or missing_fields:
+            raise ValueError(
+                f"hypothesis fields mismatch: unknown={sorted(unknown_fields)}, "
+                f"missing={sorted(missing_fields)}"
+            )
         producer = value.get("producer")
         if not isinstance(producer, Mapping):
             raise ValueError("producer must be an object")
+        producer_fields = {"layer", "component_id", "version", "run_id"}
+        if set(producer) != producer_fields:
+            raise ValueError("producer fields must match os.intent-hypothesis.v1")
         evidence_refs = value.get("evidence_refs")
         reason_codes = value.get("reason_codes")
         parameters = value.get("parameters")
