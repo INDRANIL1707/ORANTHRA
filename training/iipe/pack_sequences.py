@@ -104,7 +104,7 @@ def pack_sequences(
 
     required = (
         "schema_version", "event_id", "sequence_id", "participant_id", "session_id",
-        "task_id", "sequence_index", "source_id", "event_type",
+        "task_id", "candidate_id", "sequence_index", "source_id", "event_type",
         "evidence_role", "event_time_ns", "clock_domain", "clock_epoch",
         "timestamp_uncertainty_ns", "feature_schema_id", "features", "feature_mask",
         "quality", "calibration_ref", "provenance_ref", "privacy_class", "labels",
@@ -125,7 +125,7 @@ def pack_sequences(
             if not isinstance(event[field], str) or not event[field].strip():
                 raise ValueError(f"event row {row_number}: {field} must be non-empty")
         for field in ("event_id", "sequence_id", "participant_id", "session_id", "task_id",
-                      "source_id", "event_type", "evidence_role"):
+                      "candidate_id", "source_id", "event_type", "evidence_role"):
             if not isinstance(event[field], str) or not event[field].strip():
                 raise ValueError(f"event row {row_number}: {field} must be a non-empty string")
         event_id = event["event_id"].strip()
@@ -233,6 +233,7 @@ def pack_sequences(
             "event_time_ns": event_time_ns,
             "timestamp_uncertainty_ns": uncertainty_ns,
             "event_id": event_id,
+            "candidate_id": event["candidate_id"],
             "clock_domain": event["clock_domain"],
             "clock_epoch": event["clock_epoch"],
             "calibration_ref": event["calibration_ref"],
@@ -378,6 +379,7 @@ def pack_sequences(
         "valid_until_ns": valid_until_out,
         **{
             "event_ids": string_arrays["event_id"],
+            "candidate_ids": string_arrays["candidate_id"],
             "clock_domains": string_arrays["clock_domain"],
             "clock_epochs": string_arrays["clock_epoch"],
             "calibration_refs": string_arrays["calibration_ref"],
@@ -420,7 +422,7 @@ def pack_sequences(
         ],
         "feature_schema_by_source": schema_by_source,
         "provenance_arrays": [
-            "event_ids", "clock_domains", "clock_epochs", "calibration_refs",
+            "event_id", "candidate_id", "clock_domain", "clock_epoch", "calibration_ref",
             "provenance_refs", "feature_schema_ids", "annotation_refs",
             "privacy_classes", "event_time_ns", "timestamp_uncertainty_ns",
             "valid_until_ns",
