@@ -94,7 +94,7 @@ def test_unpresented_rejected_action_is_encoded_as_an_effect_not_as_scanout():
     # NOT_PRESENTED is the first output-state category in the appended block.
     output_start = CANDIDATE_ACTION_DIM + len(("ADMITTED", "REJECTED", "DEFERRED", "NOT_CHECKED"))
     assert features[output_start] == 1.0
-    assert sum(features[output_start:output_start + 5]) == pytest.approx(1.0)
+    assert sum(features[output_start:output_start + 6]) == pytest.approx(1.0)
 
 
 def test_measured_output_requires_optical_measurement_and_receipt():
