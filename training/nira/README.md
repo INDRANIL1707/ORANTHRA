@@ -134,3 +134,15 @@ MNE's internal representation for EEG/EMG is SI Volts. For the BIDS sidecars her
     signal_uV = raw.get_data(picks=ordered_channels) * 1e6
 
 Record the input unit, output unit, scale factor and the source channel table hash in the preprocessing report. For nm001437, this is a unit conversion only: do not apply the upstream filters or downsample a second time. For nm001812, do not create training windows until the FIF annotation alignment gate passes.
+
+
+### NEMAR nm001437 quality feature schema
+
+The pinned silent-articulation adapter records the following four observed proxies in this exact order:
+
+1. finite sample fraction;
+2. exact repeated-adjacent-sample fraction (flatline proxy);
+3. robust outlier fraction using absolute robust z-score greater than 8;
+4. fraction of samples belonging to repeated minimum/maximum plateaus of at least three samples.
+
+These are numeric quality covariates, not a clinically validated artifact detector, physiological SNR estimate or hardware-rail clipping detector. Their names are stored in the generated NIRA configuration and preprocessing manifest. Any new data adapter must supply its own ordered quality names and versioned semantics; it must not reuse these names by dimensional coincidence.
