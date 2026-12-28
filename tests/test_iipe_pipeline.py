@@ -22,7 +22,7 @@ from oranthra.nira.model import NIRAConfig, NIRAWindowModel
 from oranthra.nira.runtime import NIRAInferenceService, NIRAResultStatus, NIRAWindowInput
 
 
-def make_pipeline(*, sink=None, projector_dim=8):
+def make_pipeline(*, sink=None, projector_dim=8, projector=None):
     nira_model = NIRAWindowModel(NIRAConfig(
         modality="eeg",
         channel_names=("C3", "Cz", "C4"),
@@ -73,7 +73,7 @@ def make_pipeline(*, sink=None, projector_dim=8):
         max_event_age_ns=1_000_000,
         max_clock_uncertainty_ns=10,
     )
-    actual_projector = IdentityNIRAEmbeddingProjector(
+    actual_projector = projector or IdentityNIRAEmbeddingProjector(
         feature_dim=projector_dim,
         feature_schema_id="nira.eeg.identity.v1",
         projection_ref="identity:eeg-embedding-v1",
@@ -213,3 +213,46 @@ def test_pipeline_does_not_create_hypotheses_from_rejected_nira_windows():
     assert result.nira_result.status is NIRAResultStatus.REJECTED
     assert result.input_event is None
     assert result.iipe_ingest_status is None
+
+
+def test_failed_projection_is_retained_and_can_be_retried_without_replaying_nira():
+    class FailOnceProjector:
+        feature_dim = 8
+        feature_schema_id = "nira.eeg.linear-projection.v1"
+        projection_ref = "weights:linear-proj-sha256-abc"
+        calls = 0
+
+        def project(self, embedding):
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("temporary projector process failure")
+            return IdentityNIRAEmbeddingProjector(
+                feature_dim=8,
+                feature_schema_id=self.feature_schema_id,
+                projection_ref=self.projection_ref,
+            ).project(embedding)
+
+    projector = FailOnceProjector()
+    pipeline = make_pipeline(projector=projector)
+    first = pipeline.process_nira_window(nira_window(), now_ns=102)
+    assert first.nira_result.status is NIRAResultStatus.SHADOW_ASSESSMENT
+    assert first.projection_pending is True
+    assert first.projection_error == "temporary projector process failure"
+    assert pipeline.pending_projection_count == 1
+
+    retry = pipeline.retry_projection(
+        "session-1", "window-1", now_ns=103
+    )
+    assert retry.iipe_ingest_status == "accepted"
+    assert retry.projection_pending is False
+    assert pipeline.pending_projection_count == 0
+    tick = pipeline.advance("session-1", watermark_ns=103)
+    assert len(tick.iipe_result.assessments) == 1
+
+
+def test_pipeline_close_session_releases_resident_session_state():
+    pipeline = make_pipeline()
+    pipeline.close_session("session-1")
+    assert "session-1" not in pipeline._sessions
+    assert "session-1" not in pipeline.iipe_service._sessions
+    assert "session-1" not in pipeline.nira_services["eeg"]._sessions
