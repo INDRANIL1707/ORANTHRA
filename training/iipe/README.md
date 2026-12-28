@@ -19,9 +19,8 @@ The reference model is a GRUCell event encoder with separate intent, target, int
 A single NumPy NPZ archive contains one complete interaction sequence per leading row. Use allow_pickle=False-compatible arrays only.
 
 Required keys:
-- sequence_id, participant_id, session_id, task_id, split: Unicode string arrays of length N;
-- stimulus_id: Unicode string array of length N; use an empty string where not applicable;
-- session_order: integer array of length N for the session-forward regime;
+- sequence_id, participant_id, session_id, task_id, stimulus_id: Unicode string arrays of length N; use an empty stimulus_id where not applicable;
+- session_order is stored in the split TSV for the session-forward regime;
 - features: float32 [N,T,F];
 - source_ids, event_type_ids, role_ids: int64 [N,T];
 - quality: float32 [N,T,5];
@@ -40,7 +39,7 @@ Suggested time dimensions are log1p(event_delta_seconds), log1p(timestamp_uncert
 
 Create a TSV with one row per sequence and columns:
 sequence_id, split, participant_id, session_id, task_id, stimulus_id.
-For session_forward also include session_order.
+The sequence and participant/session/task/stimulus fields must exactly match the NPZ. For session_forward also include session_order.
 
 Run before windowing:
 
