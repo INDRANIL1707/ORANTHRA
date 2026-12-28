@@ -17,23 +17,27 @@ EEG, EOG, sEMG, gaze, IMU and voice remain different modalities. Do not relabel 
 
 ### 2.1 EEG — NEMAR nm001812 v1.0.2
 
-NEMAR's current record describes 64-channel scalp EEG from 15 adult participants performing overt and imagined speech interaction with a simulated robot. The command set is restricted to five commands (left, right, up, pick and push), and the recording collection is reported at approximately 21 hours. The release is v1.0.2, CC BY 4.0, with DOI 10.82901/nemar.nm001812. The current NEMAR record was published on 22 December 2026. NEMAR's landing record reports 15 participants, 64-channel 10-10 EEG and approximately 9.46 GB for the release. The version-pinned tree is `https://data.nemar.org/nm001812/v1.0.2/`; its root index exposes the 15 subject directories, but the subject/run event-file inventory has not yet been resolved.
+The exact v1.0.2 BIDS tree has been inspected at GitHub source commit 33cc5cd7b1f604136c3c0c3b15f9310180927810. It contains 15 continuous BrainVision EEG recordings, one per participant, totalling approximately 21.06 hours. The representative sidecar declares 500 Hz, 64 EEG channels plus 3 MISC auxiliary channels and RecordingType=continuous. The 64 EEG channels are in µV; the three auxiliary direction channels are MISC with units n/a. The release is v1.0.2, dataset type raw, CC BY 4.0, DOI 10.82901/nemar.nm001812. The upstream source is Zenodo DOI 10.5281/zenodo.15516012.
 
-**Use:** a candidate fixed-vocabulary overt-to-imagined EEG decoding benchmark. It is not open-vocabulary thought decoding, and 15 participants are insufficient to establish population-scale generalization.
+**Event status is no longer uncertain:** the dataset README explicitly states that the BIDS release contains no per-trial events.tsv files. The inspected participant .vmrk files contain only the BrainVision marker-file header / marker section header and zero MkN= entries. There are no per-trial command, overt/imagined condition or stimulus onsets in the current BIDS tree. The .vhdr and .eeg objects in the Git repository are Git-annex pointers; a local Git checkout must materialize the Annex objects before signal decoding. The full release is approximately 9.46 GB (32 files).
 
-**Important event-label gate:** the root directory listing exposes participant folders but does not by itself prove the presence or absence of per-run events.tsv files. The existing ORANTHRA dataset atlas records that the current BIDS conversion lacks per-trial events.tsv and calls for recovery of upstream FIF/BrainVision marker annotations. The exact v1.0.2 subject/run file tree and annotation files must be inspected before this caveat is removed. If events are not recoverable and aligned, the release is blocked for supervised trial classification; cue order must not be used to synthesize labels.
+**Use:** retain this as a fixed-vocabulary overt-to-imagined EEG research candidate, but the current BIDS conversion is not a supervised trial-classification dataset. Its five task commands are left/right/up/pick/push. Do not use participant trial order or the nominal task description to generate timing or labels.
 
-**Initial experiments:** event-integrity audit; overt/imagined domain comparison; subject-disjoint baseline; session-aware adaptation only where actual session structure supports it; artifact controls using EOG/EMG/IMU if available. Preserve original event onsets, durations and marker provenance.
+**Hard gate:** recover the original participant FIF annotations from upstream Zenodo DOI 10.5281/zenodo.15516012 (the release README identifies these as the source of event timestamps), map event onsets to the exact continuous recording sample clock, resolve any cropping/offset and sampling-rate conventions, and independently verify every recovered event against the source annotation content. The BrainVision .vmrk marker file is not a fallback source. Until this is done, supervised NIRA EEG training on nm001812 is blocked. Continuous self-supervised representation learning is a distinct possible experiment, subject to a separate purpose-permission review and appropriate held-out participant design.
+
+**Initial experiments after event recovery:** compare overt and imagined conditions, subject-disjoint fixed-command decoding, and artifact-controlled EEG-only versus EEG-plus-available-auxiliary baselines. The published BIDS recording declares no EOG or EMG channels; do not assume EOG/EMG artifact controls are available in this release.
 
 ### 2.2 sEMG — NEMAR nm001437 v1.0.0
 
-NEMAR's current record describes six-channel facial and submental sEMG from 20 adult participants silently articulating 100 English words across five sessions. It reports 10,000 four-second trials. Signals were acquired at 2,048 Hz and released after upstream filtering and downsampling to 512 Hz. The release includes BIDS-EMG event annotations with fields including word index, English/Korean word and trial type. The release is CC BY 4.0, DOI 10.82901/nemar.nm001437, published 14 December 2026.
+The exact v1.0.0 BIDS-EMG tree has been inspected at GitHub source commit f60372b8c84561da16a72afd4cf9c7805e838218. It contains 100 BDF session recordings: 20 participants × 5 sessions. Each session sidecar declares six surface-EMG channels, 512 Hz, 400 seconds and RecordingType=discontinuous. Each of the 100 session events.tsv files contains 100 labelled 4-second trials, with trial_type, word_index, english_word and korean_word. The release therefore contains 10,000 target-word trials. The exact release is v1.0.0, DatasetType=derivative, CC BY 4.0, DOI 10.82901/nemar.nm001437; upstream data are Figshare DOI 10.6084/m9.figshare.33335820.v2 and the associated preprint is DOI 10.21203/rs.3.rs-10426456/v1.
 
-The current NEMAR page reports a 353 MB release, 20 participants and five sessions per participant. The BIDS root contains an `events.json` event-sidecar definition, but that is not proof that every recording has a corresponding run-level `events.tsv`; inspect each participant/session tree. NEMAR reports upstream 20–210 Hz band-pass filtering and mains-notch processing before conversion. These are inherited preprocessing choices, not settings ORANTHRA may silently attribute to a raw acquisition. Store the original acquisition and preprocessing lineage in the dataset manifest.
+**Preprocessing lineage is explicit:** signals were acquired with BioSemi ActiveTwo at 2,048 Hz, referenced to the nasal sidewall, then upstream authors applied a second-order Butterworth notch and 20–210 Hz second-order Butterworth band-pass, downsampled to 512 Hz, and segmented into 4-second / 2,048-sample trials before BIDS conversion. The BIDS release did not apply another filter or resampling stage. The channel table states µV units and EMG1…EMG6 order. The release is approximately 352 MB.
 
-**Use:** first candidate real-data somatic silent-articulation baseline and cross-session drift study. It is not EEG and is not evidence of imagined speech decoding.
+**Use:** first real-data sEMG silent-articulation word-classification benchmark and cross-session / participant-generalization study. It is not EEG imagined speech and does not demonstrate direct neural decoding. It is already a derivative: ORANTHRA must not apply the upstream notch, 20–210 Hz filter or 2048→512 Hz downsampling a second time.
 
-**Initial experiments:** six-channel signal-only classification/sequence reconstruction; session-held-out evaluation; participant-held-out evaluation; no-speech/null intervals if the release supports them (otherwise collect separately); calibration duration and don/doff repeatability remain ORANTHRA collection gaps.
+**Hard scope limitation:** the release contains target-word windows, not continuous free-running no-control exposure. It cannot establish false activations per hour, continuous command onset detection, or a valid NO_CONTROL class from the current event table. Keep class-zero NO_CONTROL unobserved rather than synthesizing negative windows. It is suitable for a separate 100-word silent-articulation classification experiment after local signal objects are materialized, units and physical scaling are verified, signal QC is performed, and the exact research/model-training purpose permissions are reviewed.
+
+**Initial experiments:** session-held-out classification, participant-held-out classification, channel ablation and calibration-budget analysis. Report this as somatic silent-articulation classification, not as thought decoding.
 
 ### 2.3 EEG motor imagery — NEMAR nm000151 v1.0.2
 
@@ -244,3 +248,36 @@ python -m training.nira.bids_audit /secure/data/dataset \\
 \`\`\`
 
 For a corpus whose target is stored in \`word\`, use \`--label-column word\`; repeated flags allow more than one reviewed annotation column. The report still lists the other candidate columns, but they are not treated as labels. This is a file-level annotation-selection contract only: each selected value must subsequently be checked against the source publication, task protocol and hardware marker stream before any model target is created.
+
+
+## 16. Executable pinned-release audit
+
+The canonical source profiles are stored in datasets/nemar_source_profiles_v0.28.json. They pin the BIDS release versions, source Git commit, NEMAR source hash, dataset type, modality, sample-rate/channel expectations and task-specific event constraints.
+
+Run the profile audit only after materializing the dataset locally:
+
+    python -m training.nira.audit_nemar_release /secure/data/nm001812 --dataset-id nm001812 --output /secure/audit/nm001812-release-audit.json
+
+    python -m training.nira.audit_nemar_release /secure/data/nm001437 --dataset-id nm001437 --output /secure/audit/nm001437-release-audit.json
+
+This verifies release metadata, participant/session/recording counts, typed channel inventories, sample rates, event coverage and timing, BrainVision marker-file inventory, and whether signal files are actual materialized objects or Git-annex pointer stubs. It computes checksums only for files actually present and materialized. It does not decode raw BDF/EEG samples, validate digital-to-physical conversion, verify the EMG hardware reference in the measured signal, or establish dataset purpose permissions.
+
+Expected result:
+- nm001812: metadata profile should match, but supervised trial training remains blocked until original FIF event annotations are recovered and aligned. Its empty .vmrk files are an observed source limitation, not a failed download.
+- nm001437: metadata/event profile can pass when all 100 BDF signal objects are materialized; the training gate remains conditional on sample-level signal QA and purpose-specific permission review.
+
+The BIDS preflight channel invariant is modality-specific: EEGChannelCount must equal the number of EEG rows, while the total rows in channels.tsv must equal the sum of the channel-type counts declared in the sidecar. Thus 64 EEG + 3 MISC is valid and must not be rejected as 67 EEG channels.
+
+### Physical-unit rule for MNE ingestion
+
+MNE stores and returns electrophysiology data in SI units (Volts for EEG/EMG). When an adapter reads these datasets with MNE's normal SI representation, conversion to the BIDS µV values expected by the current NIRA window model must be explicit: signal_uV = raw.get_data(picks=ordered_channels) * 1e6. Preserve the original units in the conversion manifest and test the scale against known sidecar/source metadata; never use an unexplained gain constant.
+
+For nm001437, MNE returns the already released 512 Hz BDF data in Volts. Convert units only; do not re-filter or resample. For nm001812, the continuous EEG data are likewise scaled into µV only after recovering the actual Git-annex object and confirming its referenced BrainVision header/marker files. A unit conversion is not a substitute for reconstructing missing trial annotations.
+
+## 17. Provenance source pins
+
+- NEMAR EEG release source tree: https://github.com/nemarDatasets/nm001812/tree/33cc5cd7b1f604136c3c0c3b15f9310180927810
+- NEMAR sEMG release source tree: https://github.com/nemarDatasets/nm001437/tree/f60372b8c84561da16a72afd4cf9c7805e838218
+- EEG upstream FIF annotations: https://doi.org/10.5281/zenodo.15516012
+- sEMG upstream source: https://doi.org/10.6084/m9.figshare.33335820.v2
+- MNE internal SI-unit representation: https://mne.tools/stable/documentation/implementation.html#internal-representation-units
