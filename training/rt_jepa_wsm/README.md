@@ -51,7 +51,7 @@ artifacts/rt_jepa_wsm. Raw participant recordings are not downloaded or stored.
   calibration, false intervention claims, latency, memory and compute.
 - Never call a synthetic modality proxy a BCI signal or an optical hardware measurement.
 
-## RT-JEPA–WSM reference revision 0.2
+## RT-JEPA–WSM reference revision 0.3
 
 The v0.27 research branch has extended the target branch to a full EMA copy of:
 - modality-specific encoders;
@@ -97,3 +97,15 @@ Rejected or unscanned presentations must not be encoded as if they were visible 
 5. Add explicit representation-collapse ablations (unregularized, variance-floor, covariance/SIGReg-style alternatives) rather than treating diagnostics alone as prevention.
 6. Compare action-shuffled, action-zero and action-delayed controls to verify that the predictor uses executed actions.
 7. Keep all claims at SYNTHETIC_MODEL_ONLY until real optical/interaction evidence enters the data pipeline.
+
+## Typed presentation action interface 0.3
+
+The model now supports distinct action dimensions:
+- executed-action history: features describing the request plus the realized disposition/output of the past action;
+- candidate-action sequence: semantic request features available before admission or output.
+
+The active adapter module is src/oranthra/rt_jepa_wsm/presentation_actions.py. It currently emits 61 executed-effect features and 32 candidate-action features. The model's GRU history path accepts the executed-effect dimension; its action-sequence predictor accepts the candidate-request dimension. The legacy shared numeric action dimension remains supported for the original synthetic spatial benchmark.
+
+The candidate encoder contains no admission, scanout, metrology or future-response fields. The executed-effect encoder includes admission/output state, quality, pose/calibration validity and optional latency/eye-box evidence. A rejected or deferred request cannot be encoded as scanned-out output; measured output requires an optical measurement and provider receipt.
+
+These typed encoders and separate-dimension model support are now implemented and unit-tested in the branch, but the new presentation-action training pipeline is not yet connected to measured P0 optical data. The existing training command still trains the legacy synthetic spatial benchmark with shared numeric action dimensions.
