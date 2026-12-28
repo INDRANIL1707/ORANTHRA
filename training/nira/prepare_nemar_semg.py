@@ -553,6 +553,8 @@ def convert_release(
         "bandpass_hz": [20.0, 210.0],
         "preprocessing_ref": PREPROCESSING_REF,
         "class_names": class_names,
+        "observed_class_ids": list(range(1, 101)),
+        "interaction_evidence_eligible": False,
         "quality_dim": 4,
         "quality_feature_names": list(QUALITY_FEATURE_NAMES),
         "hidden_dim": 96,
@@ -617,6 +619,9 @@ def convert_release(
         "class_names": class_names,
         "no_control_class_id": 0,
         "no_control_sample_count": 0,
+        "observed_class_ids": list(range(1, 101)),
+        "unobserved_class_names": ["NO_CONTROL"],
+        "interaction_evidence_eligible": False,
         "abstention_labels_observed": False,
         "abstention_label_count": 0,
         "target_word_class_count": 100,
@@ -638,6 +643,7 @@ def convert_release(
         "class_count_including_reserved_no_control": len(class_names),
         "split_audit": split_report,
         "no_control_examples": 0,
+        "interaction_evidence_eligible": False,
         "preprocessing_ref": PREPROCESSING_REF,
     }
 
