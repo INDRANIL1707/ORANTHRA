@@ -6,6 +6,12 @@
   "preprocessing_ref": "REPLACE_WITH_VERSIONED_FILTER_REFERENCE_AND_HASH",
   "class_names": ["NO_CONTROL", "REPLACE_WITH_EXACT_TASK_LABELS"],
   "quality_dim": 4,
+  "quality_feature_names": [
+    "valid_sample_fraction",
+    "artifact_proxy_fraction",
+    "signal_quality_proxy_3",
+    "signal_quality_proxy_4"
+  ],
   "hidden_dim": 96,
   "kernel_size": 9,
   "dilations": [1, 2, 4, 8],
