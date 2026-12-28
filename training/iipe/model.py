@@ -116,6 +116,7 @@ class IIPEStreamModel(nn.Module):
     def _validate(
         self,
         features: torch.Tensor,
+        feature_mask: torch.Tensor,
         source_ids: torch.Tensor,
         event_type_ids: torch.Tensor,
         role_ids: torch.Tensor,
@@ -177,7 +178,7 @@ class IIPEStreamModel(nn.Module):
             self.quality_encoder(quality),
             self.time_encoder(time_features),
         )
-        # Six independently named terms are intentionally concatenated. The
+        # Seven independently named terms are intentionally concatenated. The
         # feature encoder remains source-adapter agnostic; source identity is explicit.
         return self.fusion(torch.cat(pieces, dim=-1))
 
@@ -256,8 +257,8 @@ class IIPEStreamModel(nn.Module):
         initial_state: torch.Tensor | None = None,
     ) -> IIPEOutput:
         batch, steps = self._validate(
-            features, source_ids, event_type_ids, role_ids, quality,
-            time_features, valid_mask,
+            features, feature_mask, source_ids, event_type_ids, role_ids,
+            quality, time_features, valid_mask,
         )
         state = (
             self.initial_state(batch, device=features.device)
