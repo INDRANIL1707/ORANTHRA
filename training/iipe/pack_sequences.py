@@ -124,19 +124,24 @@ def pack_sequences(
         for field in ("clock_domain", "clock_epoch", "feature_schema_id", "calibration_ref", "provenance_ref"):
             if not isinstance(event[field], str) or not event[field].strip():
                 raise ValueError(f"event row {row_number}: {field} must be non-empty")
-        event_id = str(event["event_id"]).strip()
-        sequence_id = str(event["sequence_id"]).strip()
-        if not event_id or not sequence_id:
-            raise ValueError(f"event row {row_number}: event_id and sequence_id are required")
+        for field in ("event_id", "sequence_id", "participant_id", "session_id", "task_id",
+                      "source_id", "event_type", "evidence_role"):
+            if not isinstance(event[field], str) or not event[field].strip():
+                raise ValueError(f"event row {row_number}: {field} must be a non-empty string")
+        event_id = event["event_id"].strip()
+        sequence_id = event["sequence_id"].strip()
         if event_id in seen_events:
             raise ValueError(f"duplicate event_id: {event_id}")
         seen_events.add(event_id)
 
+        stimulus_value = event.get("stimulus_id")
+        if stimulus_value is not None and not isinstance(stimulus_value, str):
+            raise ValueError(f"event row {row_number}: stimulus_id must be a string or null")
         current_meta = {
-            "participant_id": str(event["participant_id"]).strip(),
-            "session_id": str(event["session_id"]).strip(),
-            "task_id": str(event["task_id"]).strip(),
-            "stimulus_id": "" if event.get("stimulus_id") is None else str(event["stimulus_id"]).strip(),
+            "participant_id": event["participant_id"].strip(),
+            "session_id": event["session_id"].strip(),
+            "task_id": event["task_id"].strip(),
+            "stimulus_id": "" if stimulus_value is None else stimulus_value.strip(),
         }
         if any(not value for key, value in current_meta.items() if key != "stimulus_id"):
             raise ValueError(f"event row {row_number}: participant/session/task IDs must be non-empty")
@@ -144,14 +149,15 @@ def pack_sequences(
             raise ValueError(f"sequence metadata changes within {sequence_id}")
         metadata[sequence_id] = current_meta
 
-        if any(isinstance(event[key], bool) for key in ("sequence_index", "event_time_ns", "timestamp_uncertainty_ns")):
-            raise ValueError(f"event row {row_number}: index/time fields cannot be booleans")
-        try:
-            sequence_index = int(event["sequence_index"])
-            event_time_ns = int(event["event_time_ns"])
-            uncertainty_ns = int(event["timestamp_uncertainty_ns"])
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"event row {row_number}: index/time fields must be integers") from exc
+        numeric_time_fields = ("sequence_index", "event_time_ns", "timestamp_uncertainty_ns")
+        if any(
+            isinstance(event[key], bool) or not isinstance(event[key], int)
+            for key in numeric_time_fields
+        ):
+            raise ValueError(f"event row {row_number}: index/time fields must be integers")
+        sequence_index = event["sequence_index"]
+        event_time_ns = event["event_time_ns"]
+        uncertainty_ns = event["timestamp_uncertainty_ns"]
         if min(sequence_index, event_time_ns, uncertainty_ns) < 0:
             raise ValueError(f"event row {row_number}: index/time fields must be non-negative")
 
@@ -220,9 +226,9 @@ def pack_sequences(
             "calibration_ref": str(event["calibration_ref"]),
             "provenance_ref": str(event["provenance_ref"]),
             "feature_schema_id": str(event["feature_schema_id"]),
-            "source_id": _label(str(event["source_id"]), vocab["source"], "source"),
-            "event_type_id": _label(str(event["event_type"]), vocab["event_type"], "event_type"),
-            "role_id": _label(str(event["evidence_role"]), vocab["evidence_role"], "evidence_role"),
+            "source_id": _label(event["source_id"], vocab["source"], "source"),
+            "event_type_id": _label(event["event_type"], vocab["event_type"], "event_type"),
+            "role_id": _label(event["evidence_role"], vocab["evidence_role"], "evidence_role"),
             "features": numeric,
             "quality": quality_vector,
             "valid": bool(any(feature_mask) and quality_state != "invalid"),
