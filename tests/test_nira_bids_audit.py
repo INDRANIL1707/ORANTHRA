@@ -147,3 +147,24 @@ def test_sidecar_and_channel_table_count_mismatch_blocks_preflight(tmp_path):
     report = audit_bids_root(root, require_events=True, require_channels=True)
     assert report["status"] == "BLOCKED"
     assert any("CHANNEL_COUNT_MISMATCH" in issue for issue in report["issues"])
+
+
+def test_empty_events_tsv_is_not_accepted_as_usable_trial_ground_truth(tmp_path):
+    root = make_dataset(tmp_path)
+    events = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    events.write_text("onset\tduration\ttrial_type\n", encoding="utf-8")
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "BLOCKED"
+    assert any("EVENTS_INVALID" in issue for issue in report["issues"])
+
+
+def test_boolean_sampling_frequency_is_rejected(tmp_path):
+    root = make_dataset(tmp_path)
+    sidecar = root / "sub-01" / "eeg" / "sub-01_task-imagined_eeg.json"
+    sidecar.write_text(
+        json.dumps({"SamplingFrequency": True, "EEGChannelCount": 1}),
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    assert report["status"] == "BLOCKED"
+    assert report["sampling_frequency_missing_count"] == 1
