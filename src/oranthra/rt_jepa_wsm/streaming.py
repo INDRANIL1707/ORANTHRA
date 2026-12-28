@@ -321,7 +321,7 @@ class RTJEPAStreamingService:
             max_modality_age_ns=max_modality_age_ns,
             max_cross_modal_skew_ns=max_cross_modal_skew_ns,
             action_schema_id=action_schema_id,
-            action_dim=model.config.action_dim,
+            action_dim=model.config.effective_executed_action_dim,
         )
         self._sessions: dict[str, StreamingInferenceSession] = {}
         self._lock = threading.RLock()
@@ -356,7 +356,7 @@ class RTJEPAStreamingService:
     ) -> torch.Tensor:
         if candidate_action_sequences is None:
             candidate_action_sequences = torch.zeros(
-                (1, self.model.config.max_horizons, self.model.config.action_dim),
+                (1, self.model.config.max_horizons, self.model.config.effective_candidate_action_dim),
                 dtype=torch.float32,
                 device=self.device,
             )
@@ -372,7 +372,7 @@ class RTJEPAStreamingService:
                 candidate_action_sequences = candidate_action_sequences.unsqueeze(0)
         if candidate_action_sequences.shape[0] != 1:
             raise ValueError("one streaming session predicts one candidate batch at a time")
-        if candidate_action_sequences.shape[2] != self.model.config.action_dim:
+        if candidate_action_sequences.shape[2] != self.model.config.effective_candidate_action_dim:
             raise ValueError("candidate action dimension mismatch")
         if candidate_action_sequences.shape[1] < 1:
             raise ValueError("candidate action sequence cannot be empty")
@@ -425,10 +425,10 @@ class RTJEPAStreamingService:
         quality = {k: v.to(self.device) for k, v in quality.items()}
         times = {k: v.to(self.device) for k, v in times.items()}
 
-        previous_action = torch.zeros((1, self.model.config.action_dim), device=self.device)
+        previous_action = torch.zeros((1, self.model.config.effective_executed_action_dim), device=self.device)
         action_refs: tuple[str, ...] = tuple(candidate_action_refs)
         if frame.latest_action is not None:
-            if len(frame.latest_action.action_values) != self.model.config.action_dim:
+            if len(frame.latest_action.action_values) != self.model.config.effective_executed_action_dim:
                 raise ValueError("executed action dimensions do not match model contract")
             previous_action = torch.tensor(
                 frame.latest_action.action_values, dtype=torch.float32, device=self.device
