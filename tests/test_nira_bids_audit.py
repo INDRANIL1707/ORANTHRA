@@ -32,7 +32,9 @@ def make_dataset(tmp_path: Path, *, with_events=True):
 
 
 def test_bids_audit_accepts_metadata_and_valid_event_table(tmp_path):
-    report = audit_bids_root(make_dataset(tmp_path), require_events=True)
+    report = audit_bids_root(
+        make_dataset(tmp_path), require_events=True, label_columns=("trial_type",)
+    )
     assert report["status"] == "PASS"
     assert report["recording_count"] == 1
     assert report["recordings"][0]["events"]["valid_event_count"] == 1
@@ -81,7 +83,9 @@ def test_bids_audit_finds_session_nested_recordings(tmp_path):
         "onset\tduration\ttrial_type\n0.5\t1.0\tleft\n",
         encoding="utf-8",
     )
-    report = audit_bids_root(root, require_events=True)
+    report = audit_bids_root(
+        root, require_events=True, label_columns=("trial_type",)
+    )
     assert report["status"] == "PASS"
     assert report["recording_count"] == 1
     assert "ses-02" in report["recordings"][0]["recording_path"]
@@ -120,7 +124,12 @@ def test_bids_audit_accepts_brainvision_emg_recording(tmp_path):
         "onset\tduration\ttrial_type\n0.5\t4.0\tword\n",
         encoding="utf-8",
     )
-    report = audit_bids_root(root, require_events=True, require_channels=True)
+    report = audit_bids_root(
+        root,
+        require_events=True,
+        require_channels=True,
+        label_columns=("trial_type",),
+    )
     assert report["status"] == "PASS"
     assert report["recordings"][0]["modality"] == "emg"
 
@@ -177,7 +186,12 @@ def test_bids_negative_onsets_are_valid_and_reported(tmp_path):
         "onset\tduration\ttrial_type\n-2.0\t0.5\tpre_task_cue\n0.5\t1.0\tleft\n",
         encoding="utf-8",
     )
-    report = audit_bids_root(root, require_events=True, require_channels=True)
+    report = audit_bids_root(
+        root,
+        require_events=True,
+        require_channels=True,
+        label_columns=("trial_type",),
+    )
     assert report["status"] == "PASS"
     event_report = report["recordings"][0]["events"]
     assert event_report["valid_event_count"] == 2
@@ -196,7 +210,7 @@ def test_bids_custom_label_column_does_not_require_trial_type(tmp_path):
     report = audit_bids_root(root, require_events=True, require_channels=True)
     assert report["status"] == "PASS"
     event_report = report["recordings"][0]["events"]
-    assert event_report["label_columns"] == ["word"]
+    assert event_report["selected_label_columns"] == ["word"]
     assert event_report["supervised_label_ready"] is True
 
 
@@ -217,6 +231,7 @@ def test_bids_unknown_onset_is_valid_but_not_sample_aligned_supervised_data(tmp_
         require_channels=True,
         require_supervised_labels=True,
         require_timed_labels=True,
+        label_columns=("trial_type",),
     )
     assert strict["status"] == "BLOCKED"
     assert strict["recordings_without_timed_labels"]
@@ -239,3 +254,29 @@ def test_bids_valid_events_without_label_columns_are_not_training_ready(tmp_path
         require_supervised_labels=True,
     )
     assert strict["status"] == "BLOCKED"
+
+
+def test_arbitrary_noncore_event_metadata_is_not_treated_as_a_supervised_label(tmp_path):
+    root = make_dataset(tmp_path)
+    events = root / "sub-01" / "eeg" / "sub-01_task-imagined_events.tsv"
+    events.write_text(
+        "onset\tduration\tstim_file\tresponse_time\n0.5\t1.0\timage-01.png\t0.3\n",
+        encoding="utf-8",
+    )
+    report = audit_bids_root(root, require_events=True, require_channels=True)
+    event_report = report["recordings"][0]["events"]
+    assert event_report["candidate_annotation_columns"] == [
+        "stim_file", "response_time"
+    ]
+    assert event_report["selected_label_columns"] == []
+    assert event_report["supervised_label_ready"] is False
+
+    strict = audit_bids_root(
+        root,
+        require_events=True,
+        require_channels=True,
+        require_supervised_labels=True,
+        label_columns=("trial_type",),
+    )
+    assert strict["status"] == "BLOCKED"
+    assert strict["recordings_without_supervised_labels"]
