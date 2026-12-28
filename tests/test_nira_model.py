@@ -1,0 +1,89 @@
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from training.nira.model import NIRAConfig, NIRAWindowModel, compute_nira_loss
+
+
+def make_config():
+    return NIRAConfig(
+        modality="eeg",
+        channel_names=("C3", "Cz", "C4"),
+        sampling_rate_hz=250,
+        bandpass_hz=(0.5, 40.0),
+        preprocessing_ref="test-preprocessing-v1",
+        class_names=("NO_CONTROL", "left", "right"),
+        quality_dim=4,
+        hidden_dim=16,
+        kernel_size=5,
+        dilations=(1, 2, 4),
+        dropout=0.0,
+    )
+
+
+def make_inputs(batch=2, channels=3, steps=48):
+    return {
+        "signal": torch.randn(batch, channels, steps),
+        "channel_mask": torch.ones(batch, channels, dtype=torch.bool),
+        "sample_mask": torch.ones(batch, steps, dtype=torch.bool),
+        "quality": torch.rand(batch, 4),
+    }
+
+
+def test_nira_emits_task_and_abstention_heads():
+    model = NIRAWindowModel(make_config()).eval()
+    output = model(**make_inputs())
+    assert output.class_logits.shape == (2, 3)
+    assert output.abstain_logits.shape == (2,)
+    assert output.embedding.shape == (2, 16)
+    assert output.valid_window.tolist() == [True, True]
+
+
+def test_nira_rejects_empty_channel_or_sample_windows():
+    model = NIRAWindowModel(make_config()).eval()
+    inputs = make_inputs(batch=2)
+    inputs["channel_mask"][0].fill_(False)
+    inputs["sample_mask"][1].fill_(False)
+    output = model(**inputs)
+    assert output.valid_window.tolist() == [False, False]
+
+
+def test_nira_temporal_encoder_is_causal_within_a_completed_window():
+    model = NIRAWindowModel(make_config()).eval()
+    full = make_inputs(batch=1, steps=40)
+    prefix_steps = 17
+    full_features, _ = model.encode_temporal(**full)
+    prefix_features, _ = model.encode_temporal(
+        signal=full["signal"][:, :, :prefix_steps],
+        channel_mask=full["channel_mask"],
+        sample_mask=full["sample_mask"][:, :prefix_steps],
+        quality=full["quality"],
+    )
+    assert torch.allclose(
+        full_features[:, :, :prefix_steps],
+        prefix_features,
+        atol=1e-6,
+    )
+
+
+def test_nira_masked_multitask_loss_backpropagates():
+    model = NIRAWindowModel(make_config())
+    output = model(**make_inputs())
+    labels = torch.tensor([1, -1])
+    abstain = torch.tensor([0, 1])
+    losses = compute_nira_loss(output, labels, abstain)
+    assert all(torch.isfinite(value) for value in losses.values())
+    losses["total"].backward()
+    assert any(parameter.grad is not None for parameter in model.parameters())
+
+
+def test_nira_config_requires_exact_modality_and_null_class():
+    with pytest.raises(ValueError, match="class_names"):
+        NIRAConfig(
+            modality="eeg",
+            channel_names=("C3",),
+            sampling_rate_hz=250,
+            bandpass_hz=(0.5, 40.0),
+            preprocessing_ref="test",
+            class_names=("left", "right"),
+        )
