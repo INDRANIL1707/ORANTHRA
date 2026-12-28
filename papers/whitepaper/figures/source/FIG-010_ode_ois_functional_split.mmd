@@ -1,0 +1,31 @@
+flowchart LR
+    subgraph ODE["ODE — Optical Display Engine (outgoing path)"]
+      SRC["Image source / illumination"] --> MOD["Image modulation and drive"]
+      MOD --> RELAY["Collection, relay and conditioning"]
+      RELAY --> IN["In-coupler / injection"]
+      IN --> GUIDE["Guide / propagation / folding"]
+      GUIDE --> EXP["Extraction and pupil expansion"]
+      EXP --> COMB["Combiner / eye-box"]
+      COMB --> EYE["Eye pupil and retinal image"]
+    end
+
+    subgraph OIS["OIS — Optical Instrumentation System (incoming measurement paths)"]
+      WORLD["External scene"] --> OUTCAM["Outward camera(s)"]
+      OUTCAM --> WOBS["World observations<br/>intrinsics, pose, event time"]
+      EYES["User eye"] --> EYCAM["Inward eye camera(s)"]
+      EYCAM --> GAZE["Eye observations<br/>pupil/glint/features and uncertainty"]
+      IMU["IMU and timing"] --> WOBS
+      IMU --> GAZE
+    end
+
+    DATUM["Shared mechanical datums,<br/>clock/epoch, calibration lineage and temperature"]
+    DATUM -.-> COMB
+    DATUM -.-> OUTCAM
+    DATUM -.-> EYCAM
+
+    classDef output fill:#e8f0ff,stroke:#315b9a,color:#13243a;
+    classDef input fill:#e8f5e9,stroke:#3c7742,color:#17391b;
+    classDef shared fill:#fff0d9,stroke:#9a6420,color:#3b2608;
+    class SRC,MOD,RELAY,IN,GUIDE,EXP,COMB,EYE output;
+    class WORLD,OUTCAM,WOBS,EYES,EYCAM,GAZE,IMU input;
+    class DATUM shared;
