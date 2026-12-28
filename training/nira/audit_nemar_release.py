@@ -88,7 +88,10 @@ def _profiled_event_audit(
 
     event_path = root / event_info["path"]
     rows = _read_tsv(event_path)
-    required_fields = ("onset", "duration", "trial_type", "word_index", "english_word")
+    required_fields = (
+        "onset", "duration", "trial_type", "word_index",
+        "english_word", "korean_word",
+    )
     missing_fields = [field for field in required_fields if not rows or field not in rows[0]]
     errors: list[str] = []
     if missing_fields:
@@ -117,7 +120,7 @@ def _profiled_event_audit(
             observed_trial_types.append(row["trial_type"].strip())
             if not row.get("english_word", "").strip():
                 raise ValueError("english_word is empty")
-            if row.get("korean_word") is not None and not row["korean_word"].strip():
+            if not row.get("korean_word", "").strip():
                 raise ValueError("korean_word is empty")
         except (KeyError, ValueError) as exc:
             errors.append(f"invalid_event_row_{row_number}:{exc}")
