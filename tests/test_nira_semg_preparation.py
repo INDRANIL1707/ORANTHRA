@@ -64,7 +64,7 @@ def test_semg_session_conversion_preserves_exact_four_second_source_trials_and_u
         (index + 1) * 2048 for index in range(100)
     ]
     assert result["class_labels"].tolist() == list(range(1, 101))
-    assert result["abstain_labels"].tolist() == [0] * 100
+    assert result["abstain_labels"].tolist() == [-1] * 100
     assert result["channel_mask"].all()
     assert result["sample_mask"].all()
     assert result["filtering_applied"] is False
