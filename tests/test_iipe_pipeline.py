@@ -22,7 +22,7 @@ from oranthra.nira.model import NIRAConfig, NIRAWindowModel
 from oranthra.nira.runtime import NIRAInferenceService, NIRAResultStatus, NIRAWindowInput
 
 
-def make_pipeline(*, sink=None, projector_dim=8, projector=None):
+def make_pipeline(*, sink=None, projector_dim=8, projector=None, iipe_queue_size=2048):
     nira_model = NIRAWindowModel(NIRAConfig(
         modality="eeg",
         channel_names=("C3", "Cz", "C4"),
@@ -72,6 +72,7 @@ def make_pipeline(*, sink=None, projector_dim=8, projector=None):
         checkpoint_sha256="b" * 64,
         max_event_age_ns=1_000_000,
         max_clock_uncertainty_ns=10,
+        max_pending_events=iipe_queue_size,
     )
     actual_projector = projector or IdentityNIRAEmbeddingProjector(
         feature_dim=projector_dim,
@@ -256,3 +257,55 @@ def test_pipeline_close_session_releases_resident_session_state():
     assert "session-1" not in pipeline._sessions
     assert "session-1" not in pipeline.iipe_service._sessions
     assert "session-1" not in pipeline.nira_services["eeg"]._sessions
+
+
+def test_iipe_backpressure_is_retained_and_watermark_cannot_skip_pending_neural_evidence():
+    pipeline = make_pipeline(iipe_queue_size=1)
+    conventional_event = IIPEInputEvent(
+        event_id="voice-event-1",
+        session_id="session-1",
+        candidate_id="candidate-1",
+        stream_id="voice-stream",
+        sequence=0,
+        source_id="voice",
+        event_type="voice_command",
+        evidence_role="command",
+        event_time_ns=40,
+        source_clock_domain="host-monotonic",
+        source_clock_epoch="epoch-1",
+        clock_mapping_ref="clock-map-voice",
+        timestamp_uncertainty_ns=2,
+        feature_schema_id="voice.features.v1",
+        features=tuple(0.0 for _ in range(8)),
+        feature_mask=tuple(True for _ in range(8)),
+        quality=(1.0, 0.0, 0.8, 1.0, 0.001),
+        quality_state="valid",
+        calibration_ref="voice-calibration",
+        provenance_ref="voice-provenance",
+        expires_at_ns=1_000_000,
+    )
+    assert pipeline.ingest_interaction_event(conventional_event) == "accepted"
+
+    nira_result = pipeline.process_nira_window(
+        nira_window(event_time_ns=200),
+        now_ns=202,
+    )
+    assert nira_result.iipe_ingest_status == "backpressure"
+    assert nira_result.projection_pending is True
+    assert pipeline.pending_projection_count == 1
+
+    with pytest.raises(RuntimeError, match="still awaiting IIPE ingress"):
+        pipeline.advance("session-1", watermark_ns=202)
+    assert pipeline.iipe_service._sessions["session-1"].last_watermark_ns == -1
+
+    earlier = pipeline.advance("session-1", watermark_ns=100)
+    assert len(earlier.iipe_result.assessments) == 1
+    assert pipeline.iipe_service._sessions["session-1"].last_watermark_ns == 100
+
+    retry = pipeline.retry_projection("session-1", "window-1", now_ns=202)
+    assert retry.iipe_ingest_status == "accepted"
+    assert retry.projection_pending is False
+    assert pipeline.pending_projection_count == 0
+
+    later = pipeline.advance("session-1", watermark_ns=202)
+    assert len(later.iipe_result.assessments) == 1
