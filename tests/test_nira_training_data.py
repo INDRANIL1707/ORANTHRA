@@ -7,6 +7,7 @@ torch = pytest.importorskip("torch")
 from oranthra.nira.model import NIRAConfig
 from training.nira.train import (
     load_archive,
+    evaluate,
     validate_interaction_evidence_eligibility,
     validate_splits,
 )
@@ -215,3 +216,45 @@ def test_interaction_eligibility_rejects_abstention_count_mismatch():
         validate_interaction_evidence_eligibility(
             data, indices, config, preprocessing
         )
+
+
+def test_nira_evaluation_loss_is_invariant_to_batch_partition_and_counts_only_labelled_valid_windows():
+    model = __import__(
+        "oranthra.nira.model", fromlist=["NIRAWindowModel"]
+    ).NIRAWindowModel(NIRAConfig(
+        modality="semg",
+        channel_names=("EMG1",),
+        sampling_rate_hz=512,
+        bandpass_hz=(20, 210),
+        preprocessing_ref="test-evaluation-v1",
+        class_names=("NO_CONTROL", "word-001"),
+        observed_class_ids=(0, 1),
+        hidden_dim=8,
+        kernel_size=3,
+        dilations=(1,),
+        dropout=0.0,
+    ))
+    rng = np.random.default_rng(7)
+    data = {
+        "signal": rng.normal(size=(3, 1, 16)).astype(np.float32),
+        "channel_mask": np.ones((3, 1), dtype=np.bool_),
+        "sample_mask": np.ones((3, 16), dtype=np.bool_),
+        "quality": np.ones((3, 4), dtype=np.float32),
+        "class_labels": np.asarray([1, 0, 1], dtype=np.int64),
+        "abstain_labels": np.asarray([0, 1, -1], dtype=np.int64),
+    }
+    data["sample_mask"][2].fill(False)
+    device = torch.device("cpu")
+    whole = evaluate(
+        model, data, np.asarray([0, 1, 2]), device=device, batch_size=3
+    )
+    single = evaluate(
+        model, data, np.asarray([0, 1, 2]), device=device, batch_size=1
+    )
+    assert whole["class_loss_label_count"] == 2
+    assert whole["abstain_loss_label_count"] == 2
+    assert whole["class_label_count"] == 2
+    assert whole["abstain_label_count"] == 2
+    assert whole["loss_class"] == pytest.approx(single["loss_class"], abs=1e-7)
+    assert whole["loss_abstain"] == pytest.approx(single["loss_abstain"], abs=1e-7)
+    assert whole["loss_total"] == pytest.approx(single["loss_total"], abs=1e-7)
