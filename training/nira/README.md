@@ -43,7 +43,7 @@ The window conversion adapter is dataset-specific and must be added only after t
 
 Copy \`config.template.json\`, then replace channel names with the exact ordered labels from the pinned dataset release, fill the exact sample rate and preprocessing lineage, and freeze the task vocabulary. \`NO_CONTROL\` must remain class zero. The config is not a dataset adapter.
 
-    python -m training.nira.bids_audit /secure/data/dataset --require-events --require-channels --require-supervised-labels --require-timed-labels --output /secure/audit/bids-report.json
+    python -m training.nira.bids_audit /secure/data/dataset --require-events --require-channels --label-column trial_type --require-supervised-labels --require-timed-labels --output /secure/audit/bids-report.json
 
 After the file/event audit and a separate signal/annotation/permission review, prepare the NPZ and split manifest, then run:
 
