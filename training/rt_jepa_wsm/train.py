@@ -159,7 +159,7 @@ def run(args) -> dict[str,object]:
     run_manifest={
         "run_id":f"rt-jepa-wsm-{int(time.time())}-{args.seed}",
         "model_id":"oranthra.rt_jepa_wsm.multimodal_reference",
-        "model_version":"0.2.0",
+        "model_version":"0.3.0",
         "source_commit":_git_commit(),
         "evidence_class":"SYNTHETIC_MODEL_ONLY",
         "claim_boundary":"synthetic feature-level benchmark only; not BCI, V-JEPA, human or hardware validation",
