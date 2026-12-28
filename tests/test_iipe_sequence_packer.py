@@ -41,9 +41,6 @@ def event(sequence, index, time_ns, *, label=None):
         "clock_epoch": "epoch-1",
         "timestamp_uncertainty_ns": 1000,
         "feature_schema_id": "gaze.features.v1",
-        "calibration_ref": "calibration-1",
-        "provenance_ref": f"provenance-{sequence}-{index}",
-        "privacy_class": "biometric",
         "features": [0.1, 0.2, 0.3],
         "feature_mask": [True, True, True],
         "quality": {
