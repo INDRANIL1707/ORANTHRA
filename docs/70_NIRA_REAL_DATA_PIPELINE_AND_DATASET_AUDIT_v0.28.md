@@ -227,3 +227,20 @@ The first runtime tests are defined in:
 - \`tests/test_nira_iipe_adapter.py\`
 
 These are test definitions, not verified passing results until a functioning repository runner completes them.
+
+
+## 15. Explicit annotation-column selection
+
+The metadata preflight does not infer that every non-core BIDS event column is a supervised label. Columns such as \`stim_file\`, \`response_time\`, \`HED\` or arbitrary metadata may be useful context, but their presence alone does not establish the task target.
+
+For strict supervised readiness, select the reviewed annotation column or columns explicitly:
+
+\`\`\`bash
+python -m training.nira.bids_audit /secure/data/dataset \\
+  --require-events --require-channels \\
+  --label-column trial_type \\
+  --require-supervised-labels --require-timed-labels \\
+  --output /secure/audit/bids-report.json
+\`\`\`
+
+For a corpus whose target is stored in \`word\`, use \`--label-column word\`; repeated flags allow more than one reviewed annotation column. The report still lists the other candidate columns, but they are not treated as labels. This is a file-level annotation-selection contract only: each selected value must subsequently be checked against the source publication, task protocol and hardware marker stream before any model target is created.
