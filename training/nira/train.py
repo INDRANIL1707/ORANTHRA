@@ -157,6 +157,99 @@ def validate_splits(
     return indices, audit
 
 
+
+def validate_interaction_evidence_eligibility(
+    data: dict[str, np.ndarray],
+    indices: dict[str, np.ndarray],
+    model_config: NIRAConfig,
+    preprocessing_record: dict[str, object],
+) -> dict[str, object]:
+    """Require timed null exposure and both reject/non-reject supervision.
+
+    A config flag alone cannot promote a task classifier into an interaction
+    evidence source. The preprocessing report must explicitly bind reviewed
+    task semantics, real NO_CONTROL exposure, and both abstention outcomes.
+    """
+    if model_config.interaction_evidence_eligible is not True:
+        return {
+            "eligible": False,
+            "reason": "model is configured as task-only / shadow-only",
+        }
+    if 0 not in model_config.observed_class_ids:
+        raise ValueError("interaction evidence requires observed NO_CONTROL class index 0")
+
+    gate = preprocessing_record.get("interaction_evidence_gate")
+    if not isinstance(gate, dict):
+        raise ValueError("interaction evidence requires a reviewed preprocessing gate")
+    if gate.get("review_status") != "reviewed_for_interaction_evidence":
+        raise ValueError("interaction evidence annotations have not been reviewed")
+    if not isinstance(gate.get("source_protocol_ref"), str) or not gate["source_protocol_ref"].strip():
+        raise ValueError("interaction evidence gate must identify its source task protocol")
+
+    no_control_samples = gate.get("no_control_sample_count")
+    exposure_s = gate.get("no_control_exposure_s")
+    if (
+        isinstance(no_control_samples, bool)
+        or not isinstance(no_control_samples, int)
+        or no_control_samples < 1
+    ):
+        raise ValueError("interaction evidence requires measured NO_CONTROL samples")
+    if (
+        isinstance(exposure_s, bool)
+        or not isinstance(exposure_s, (int, float))
+        or not math.isfinite(float(exposure_s))
+        or float(exposure_s) <= 0
+    ):
+        raise ValueError("interaction evidence requires timed NO_CONTROL exposure in seconds")
+    abstain_counts = gate.get("abstention_label_counts")
+    if not isinstance(abstain_counts, dict):
+        raise ValueError("interaction evidence gate must include abstention label counts")
+    for label in ("0", "1"):
+        count = abstain_counts.get(label)
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            raise ValueError(
+                "interaction evidence requires both abstain=0 and abstain=1 labelled examples"
+            )
+
+    observed_class_ids = set(model_config.observed_class_ids)
+    report: dict[str, object] = {
+        "eligible": True,
+        "no_control_sample_count": no_control_samples,
+        "no_control_exposure_s": float(exposure_s),
+        "abstention_label_counts": {
+            "0": int(abstain_counts["0"]),
+            "1": int(abstain_counts["1"]),
+        },
+        "source_protocol_ref": gate["source_protocol_ref"],
+        "split_support": {},
+    }
+    for split in ("train", "validation", "test"):
+        selected = indices[split]
+        valid = (
+            data["channel_mask"][selected].any(axis=1)
+            & data["sample_mask"][selected].any(axis=1)
+        )
+        class_labels = data["class_labels"][selected]
+        abstain_labels = data["abstain_labels"][selected]
+        if not np.any(valid & (class_labels == 0)):
+            raise ValueError(
+                f"{split} split has no valid NO_CONTROL examples"
+            )
+        valid_abstain = abstain_labels[valid & (abstain_labels >= 0)]
+        if not {0, 1}.issubset(set(np.unique(valid_abstain).tolist())):
+            raise ValueError(
+                f"{split} split must contain both abstention outcomes"
+            )
+        split_classes = set(class_labels[valid & (class_labels >= 0)].tolist())
+        if not split_classes.issubset(observed_class_ids):
+            raise ValueError(f"{split} split contains unobserved class labels")
+        report["split_support"][split] = {
+            "no_control_count": int(np.sum(valid & (class_labels == 0))),
+            "abstain_0_count": int(np.sum(valid & (abstain_labels == 0))),
+            "abstain_1_count": int(np.sum(valid & (abstain_labels == 1))),
+        }
+    return report
+
 def to_batch(data: dict[str, np.ndarray], indices: np.ndarray, device: torch.device):
     def tensor(name: str, dtype=None):
         value = torch.from_numpy(np.ascontiguousarray(data[name][indices]))
@@ -277,6 +370,10 @@ def run(args) -> dict[str, object]:
         "kernel_size", "dilations", "dropout",
     }
     model_config_data = {key: cfg[key] for key in model_fields if key in cfg}
+    if "observed_class_ids" not in cfg:
+        raise ValueError("NIRA config must explicitly declare observed_class_ids")
+    if "interaction_evidence_eligible" not in cfg:
+        raise ValueError("NIRA config must explicitly declare interaction_evidence_eligible")
     model_config = NIRAConfig(**model_config_data)
     if data["signal"].shape[1] != model_config.channel_count:
         raise ValueError("NPZ channel count does not match ordered config channel_names")
@@ -295,12 +392,14 @@ def run(args) -> dict[str, object]:
 
     source_manifest = json.loads(args.dataset_manifest.read_text(encoding="utf-8"))
     preprocessing_manifest_hash = source_manifest.get("preprocessing_manifest_sha256")
+    preprocessing_record: dict[str, object] = {}
     if args.preprocessing_manifest is not None:
-        preprocessing_record = json.loads(
+        loaded_preprocessing_record = json.loads(
             args.preprocessing_manifest.read_text(encoding="utf-8")
         )
-        if not isinstance(preprocessing_record, dict):
+        if not isinstance(loaded_preprocessing_record, dict):
             raise ValueError("preprocessing manifest must contain a JSON object")
+        preprocessing_record = loaded_preprocessing_record
         output_hash = (
             preprocessing_record.get("output_sha256")
             or preprocessing_record.get("output_data_sha256")
@@ -321,6 +420,9 @@ def run(args) -> dict[str, object]:
         if manifest_config_hash is not None and manifest_config_hash != sha256_file(args.config):
             raise ValueError("preprocessing manifest config hash does not match training config")
         preprocessing_manifest_hash = sha256_file(args.preprocessing_manifest)
+    interaction_evidence_audit = validate_interaction_evidence_eligibility(
+        data, indices, model_config, preprocessing_record
+    )
     required = ("dataset_id", "version", "license_ref", "permission_ref", "reviewer_ref", "reviewed_at")
     missing = [key for key in required if not source_manifest.get(key)]
     if source_manifest.get("schema_version") != "oranthra.dataset-source-permission.v1" or missing:
@@ -428,6 +530,7 @@ def run(args) -> dict[str, object]:
             if index not in model_config.observed_class_ids
         ],
         "interaction_evidence_eligible": model_config.interaction_evidence_eligible,
+        "interaction_evidence_audit": interaction_evidence_audit,
         "quality_feature_names": list(model_config.quality_feature_names),
         "split_audit": split_audit,
         "split_counts": {key: int(len(value)) for key, value in indices.items()},
@@ -477,6 +580,8 @@ def run(args) -> dict[str, object]:
         "weights_sha256": weights_hash,
         "training_data_sha256": sha256_file(args.dataset),
         "preprocessing_manifest_sha256": preprocessing_manifest_hash,
+        "interaction_evidence_audit": interaction_evidence_audit,
+        "interaction_evidence_eligible": model_config.interaction_evidence_eligible,
         "permission_refs": [source_manifest["permission_ref"]],
         "status": "completed",
         "created_at_ns": now,
