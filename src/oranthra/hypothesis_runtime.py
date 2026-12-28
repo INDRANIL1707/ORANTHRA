@@ -114,8 +114,9 @@ class IntentHypothesis:
         _uint(self.expires_at_ns, "expires_at_ns", positive=True)
         if self.expires_at_ns <= self.created_at_ns:
             raise ValueError("hypothesis expiry must follow creation time")
-        if self.created_at_ns > 9_007_199_254_740_991:
-            raise ValueError("created_at_ns exceeds the os.intent-hypothesis.v1 safe integer limit")
+        safe_integer_max = 9_007_199_254_740_991
+        if self.created_at_ns > safe_integer_max or self.expires_at_ns > safe_integer_max:
+            raise ValueError("hypothesis timestamps exceed the os.intent-hypothesis.v1 safe integer limit")
         if not isinstance(self.risk, HypothesisRisk):
             raise ValueError("risk must use HypothesisRisk")
         if not isinstance(self.status, HypothesisStatus):
