@@ -103,6 +103,8 @@ def encode_candidate_action(action: CandidatePresentationAction) -> tuple[float,
 
     if isinstance(action.priority, bool) or not isinstance(action.priority, int) or not 0 <= action.priority <= 10:
         raise ValueError("priority must be an integer in [0,10]")
+    if isinstance(action.requested_duration_ms, bool):
+        raise ValueError("requested_duration_ms must be numeric, not boolean")
     duration = float(action.requested_duration_ms)
     if not math.isfinite(duration) or not 0.0 < duration <= 600_000.0:
         raise ValueError("requested_duration_ms must be finite and in (0,600000]")
@@ -112,7 +114,13 @@ def encode_candidate_action(action: CandidatePresentationAction) -> tuple[float,
     target_valid = all(x is not None for x in target_values)
     if any(x is not None for x in target_values) and not target_valid:
         raise ValueError("target_u, target_v and target_depth_m must be supplied together")
+    if not isinstance(action.content_ref, str) or not action.content_ref.strip():
+        raise ValueError("content_ref is required")
+    if not isinstance(action.plan_id, str) or not action.plan_id.strip():
+        raise ValueError("plan_id is required")
     if target_valid:
+        if any(isinstance(x, bool) for x in target_values):
+            raise ValueError("target coordinates/depth must be numeric, not boolean")
         u = float(action.target_u)
         v = float(action.target_v)
         depth = float(action.target_depth_m)
@@ -168,6 +176,8 @@ def encode_executed_effect(effect: ExecutedPresentationEffect) -> tuple[float, .
     if effect.actual_latency_ms is None:
         latency, latency_valid = 0.0, 0.0
     else:
+        if isinstance(effect.actual_latency_ms, bool):
+            raise ValueError("actual_latency_ms must be numeric, not boolean")
         raw_latency = float(effect.actual_latency_ms)
         if not math.isfinite(raw_latency) or not 0.0 <= raw_latency <= 600_000.0:
             raise ValueError("actual_latency_ms must be finite and in [0,600000]")
@@ -177,10 +187,18 @@ def encode_executed_effect(effect: ExecutedPresentationEffect) -> tuple[float, .
     else:
         coverage = _unit_interval(effect.eye_box_coverage, "eye_box_coverage")
         coverage_valid = 1.0
+    if output in {"COMMITTED", "SCANNED_OUT", "MEASURED"} and admission != "ADMITTED":
+        raise ValueError("physical output requires an admitted presentation")
+    if output in {"SCANNED_OUT", "MEASURED"} and (
+        not isinstance(effect.provider_receipt_ref, str) or not effect.provider_receipt_ref.strip()
+    ):
+        raise ValueError("scanout/measured output requires provider_receipt_ref")
     if output == "MEASURED" and not effect.optical_measurement_available:
         raise ValueError("MEASURED output requires an optical measurement")
     if effect.optical_measurement_available and output not in {"MEASURED", "UNKNOWN"}:
         raise ValueError("optical measurement availability conflicts with output_state")
+    if admission in {"REJECTED", "DEFERRED"} and output not in {"NOT_PRESENTED", "UNKNOWN"}:
+        raise ValueError("rejected/deferred presentation cannot have physical output")
     features = (
         list(candidate)
         + _one_hot(admission, ADMISSION_STATES)
