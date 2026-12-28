@@ -4,7 +4,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from oranthra.nira.model import NIRAConfig
+from oranthra.nira.model import NIRAConfig, NIRAWindowModel
 from training.nira.train import (
     load_archive,
     evaluate,
@@ -219,9 +219,7 @@ def test_interaction_eligibility_rejects_abstention_count_mismatch():
 
 
 def test_nira_evaluation_loss_is_invariant_to_batch_partition_and_counts_only_labelled_valid_windows():
-    model = __import__(
-        "oranthra.nira.model", fromlist=["NIRAWindowModel"]
-    ).NIRAWindowModel(NIRAConfig(
+    model = NIRAWindowModel(NIRAConfig(
         modality="semg",
         channel_names=("EMG1",),
         sampling_rate_hz=512,
