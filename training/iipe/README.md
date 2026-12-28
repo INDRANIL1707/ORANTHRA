@@ -19,7 +19,8 @@ The reference model is a GRUCell event encoder with separate intent, target, int
 A single NumPy NPZ archive contains one complete interaction sequence per leading row. Use allow_pickle=False-compatible arrays only.
 
 Required keys:
-- sequence_id, participant_id, session_id, task_id, stimulus_id: Unicode string arrays of length N; use an empty stimulus_id where not applicable;
+- sequence_id, participant_id, session_id, task_id, stimulus_id: Unicode string arrays of length N;
+- candidate_ids: Unicode [N,T], stable intent-candidate identity for each event; use an empty stimulus_id where not applicable;
 - session_order is stored in the split TSV for the session-forward regime;
 - features: float32 [N,T,F];
 - feature_mask: bool [N,T,F], preserving feature-level missingness independently of event validity;
@@ -44,7 +45,7 @@ The event contract is defined by schemas/iipe_training_event_v1.schema.json. Con
 
     python -m training.iipe.pack_sequences --events /secure/data/adapter_events.jsonl --splits /secure/manifests/splits.tsv --config /secure/manifests/iipe_config.json --output /secure/data/iipe_features.npz --report /secure/manifests/iipe_pack_report.json --split-mode participant_disjoint
 
-The packer preserves event IDs, source clock domains/epochs, capture timestamps and uncertainty, event expiry, feature-schema revisions, calibration/provenance references, privacy class and annotation references in the NPZ alongside model tensors. It reports sequence-index gaps explicitly; it never fabricates missing events. It fails on inconsistent metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
+The packer preserves event IDs, candidate IDs, source clock domains/epochs, capture timestamps and uncertainty, event expiry, feature-schema revisions, calibration/provenance references, privacy class and annotation references in the NPZ alongside model tensors. It reports sequence-index gaps explicitly; it never fabricates missing events. It fails on inconsistent metadata, unknown vocabulary values, mixed feature-schema revisions for one source type, non-causal event order, and feature-mask shape errors. A single source type must use one registered feature schema and adapter projection in a given pack.
 
 Create a TSV with one row per sequence and columns:
 sequence_id, split, participant_id, session_id, task_id, stimulus_id.
@@ -81,3 +82,16 @@ The NPZ archive must use the arrays listed above, and its sequence IDs/participa
 Report intent/target/state confusion matrices, event-level precision/recall/F1, false activations per hour using actual NO_INTENT exposure, abstention coverage and risk-coverage, NLL, Brier score, reliability diagrams, cross-session and participant-held-out results, p50/p95/p99 end-to-end latency, energy and memory. Model accuracy alone is insufficient.
 
 No trained weights, participant data, or performance claims are included in this repository.
+
+
+## Live shadow inference and OS handoff
+
+The canonical runtime implementations live under src/oranthra/iipe and src/oranthra/nira; the training/ modules are import paths plus dataset/training utilities.
+
+- IIPEStreamingService performs event-time ordered inference with monotonic watermarks, bounded queues, replay detection, uncertainty/expiry rejection, candidate-scoped evidence history and transactional hidden-state updates.
+- IIPEIntentHypothesisAdapter serializes an assessment into os.intent-hypothesis.v1. It fixes risk to unclassified, sets empty parameters, and never emits a command request or permit. Because scores are uncalibrated, mapped non-NO_INTENT outputs remain needs_disambiguation.
+- The hypothesis is not IntentEvidence and is not sufficient for IntentCommandBridge. Independent command, target and direct activation evidence must still be collected and rechecked by IntentArbiter; only the OS authority path may consider command construction and authorization.
+
+Run focused tests from the repository root:
+
+    PYTHONPATH=src:. python -m pytest -q tests/test_iipe_stream_model.py tests/test_iipe_streaming.py tests/test_iipe_hypothesis.py tests/test_iipe_sequence_packer.py
