@@ -55,8 +55,8 @@ _EVIDENCE_CLASSES = {
 _PRIVACY_CLASSES = {"PUBLIC", "PERSONAL", "SENSITIVE", "BIOMETRIC", "SAFETY_CRITICAL"}
 _STAGE_PRODUCERS = {
     PresentationEventKind.PRESENTATION_PROPOSED: {"IIPE", "INTERACTION_COMPILER"},
-    PresentationEventKind.PRESENTATION_ADMITTED: {"ODE_ADMISSION"},
-    PresentationEventKind.PRESENTATION_REJECTED: {"ODE_ADMISSION"},
+    PresentationEventKind.PRESENTATION_ADMITTED: {"ODE_ADMISSION", "INTERACTION_OUTPUT_PROVIDER"},
+    PresentationEventKind.PRESENTATION_REJECTED: {"ODE_ADMISSION", "INTERACTION_OUTPUT_PROVIDER"},
     PresentationEventKind.COMPOSITOR_COMMITTED: {"COMPOSITOR"},
     PresentationEventKind.SCANOUT_RECEIPT: {"DISPLAY_CONTROLLER"},
     PresentationEventKind.NONVISUAL_OUTPUT_RECEIPT: {"INTERACTION_OUTPUT_PROVIDER"},
@@ -219,10 +219,27 @@ class PresentationLifecycleLedger:
             admission = event.get("admission")
             if not isinstance(admission, Mapping) or admission.get("decision") != "ADMITTED":
                 raise ValueError("admitted event requires an ADMITTED admission record")
-            if not isinstance(event.get("optical_configuration_sha256"), str) or not _DIGEST.fullmatch(event["optical_configuration_sha256"]):
-                raise ValueError("admission requires optical configuration SHA-256")
-            if not event.get("calibration_refs"):
-                raise ValueError("admission requires calibration references")
+            optical_config = event.get("optical_configuration_sha256")
+            optical_calibrations = event.get("calibration_refs")
+            provider_config = event.get("provider_configuration_sha256")
+            provider_calibrations = event.get("provider_calibration_refs")
+            optical_valid = (
+                isinstance(optical_config, str)
+                and _DIGEST.fullmatch(optical_config)
+                and isinstance(optical_calibrations, (list, tuple))
+                and len(optical_calibrations) > 0
+            )
+            provider_valid = (
+                isinstance(provider_config, str)
+                and _DIGEST.fullmatch(provider_config)
+                and isinstance(provider_calibrations, (list, tuple))
+                and len(provider_calibrations) > 0
+            )
+            if not (optical_valid or provider_valid):
+                raise ValueError(
+                    "admission requires either optical configuration/calibration "
+                    "or a general provider configuration/calibration"
+                )
         if kind is PresentationEventKind.PRESENTATION_REJECTED:
             admission = event.get("admission")
             if not isinstance(admission, Mapping) or admission.get("decision") not in {"REJECTED", "DEFERRED", "FALLBACK"}:
