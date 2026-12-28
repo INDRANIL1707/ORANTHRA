@@ -128,13 +128,13 @@ def test_valid_presentation_chain_preserves_all_physical_stages():
     records = append_valid_display_chain(ledger)
     assert ledger.count == len(records)
     assert [x["event_kind"] for x in ledger.events_for_plan("episode-1", "plan-1")] == [
-        "COMPOSITOR_COMMITTED",
-        "OUTCOME_ASSESSMENT",
-        "OPTICAL_MEASUREMENT",
-        "PRESENTATION_ADMITTED",
         "PRESENTATION_PROPOSED",
+        "PRESENTATION_ADMITTED",
+        "COMPOSITOR_COMMITTED",
         "SCANOUT_RECEIPT",
+        "OPTICAL_MEASUREMENT",
         "SUBSEQUENT_RESPONSE",
+        "OUTCOME_ASSESSMENT",
     ]
 
 
