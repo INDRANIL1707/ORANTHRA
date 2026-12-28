@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dataclasses import replace
 import pytest
 
 from oranthra.compute_fabric import (
@@ -386,3 +387,47 @@ def test_puck_health_rejects_stale_and_non_monotonic_measurements():
         supervisor.observe(_health(binding.binding_id,200),now_ns=202)
     with pytest.raises(ValueError,match="expired"):
         supervisor.observe(_health(binding.binding_id,250),now_ns=400)
+
+
+def test_reservation_lease_epoch_is_distinct_and_monotonic():
+    _,compute=coordinator()
+    compute.plan_stage(stage("stage-1"),now_ns=120)
+    first=compute.reserve("stage-1",reservation_id="r-1",now_ns=121,lease_duration_ns=1000)
+    failed=receipt(first,ProviderReceiptKind.FAILED,receipt_id="failed-r1",time_ns=130)
+    assert compute.accept_provider_receipt(failed,now_ns=131) is ExecutionState.FAILED
+    compute.plan_stage(stage("stage-2",work=workload("work-2")),now_ns=140)
+    second=compute.reserve("stage-2",reservation_id="r-2",now_ns=141,lease_duration_ns=1000)
+    assert second.configuration_epoch==first.configuration_epoch
+    assert second.lease_epoch==first.lease_epoch+1
+
+
+def test_dynamic_telemetry_refresh_does_not_require_hardware_reconfiguration():
+    _,compute=coordinator()
+    prior=compute.endpoint_profiles()["puck"]
+    pool=replace(prior.memory_pools[0],free_bytes=250*MiB,observed_at_ns=130)
+    refreshed=replace(
+        prior,memory_pools=(pool,),power_headroom_mw=12_000,
+        thermal_headroom_millic=15_000,profiled_at_ns=130,
+    )
+    compute.update_endpoint(refreshed,resources("puck"),now_ns=135)
+    assert compute.endpoint_profiles()["puck"].profiled_at_ns==130
+
+
+def test_static_hardware_change_requires_new_configuration_epoch():
+    _,compute=coordinator()
+    prior=compute.endpoint_profiles()["puck"]
+    engine=replace(prior.accelerators[0],architecture="changed-npu")
+    changed=replace(prior,accelerators=(engine,),profiled_at_ns=130)
+    with pytest.raises(ValueError,match="configuration epoch"):
+        compute.update_endpoint(changed,resources("puck"),now_ns=135)
+
+
+def test_hardware_epoch_cannot_change_while_execution_is_unresolved():
+    _,compute=coordinator()
+    compute.plan_stage(stage("stage-1"),now_ns=120)
+    compute.reserve("stage-1",reservation_id="r-1",now_ns=121,lease_duration_ns=1000)
+    prior=compute.endpoint_profiles()["puck"]
+    changed=replace(prior,configuration_epoch=2,profiled_at_ns=130)
+    with pytest.raises(RuntimeError,match="executions remain unresolved"):
+        compute.update_endpoint(changed,resources("puck"),now_ns=135)
+    assert compute.reservation("r-1").state is ExecutionState.RESERVED

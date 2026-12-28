@@ -863,6 +863,7 @@ class ComputeFabricCoordinator:
         self._execution_states: dict[str, ExecutionState] = {}
         self._engine_load: dict[tuple[str, str], int] = {}
         self._memory_reserved: dict[tuple[str, str], int] = {}
+        self._node_reservation_epoch: dict[str, int] = {}
         self._puck_bindings: dict[str, PuckPeripheralBinding] = {}
         self.puck_supervisor = PuckConnectionSupervisor(health_verifier=health_verifier)
         self._puck_budgets: dict[str, PuckLinkBudget] = {}
@@ -943,8 +944,35 @@ class ComputeFabricCoordinator:
             prior = self._profiles[profile.node_id]
             if profile.configuration_epoch < prior.configuration_epoch:
                 raise ValueError("compute configuration epoch cannot move backwards")
-            if profile != prior and profile.configuration_epoch == prior.configuration_epoch:
-                raise ValueError("hardware profile changes require a new configuration epoch")
+            def hardware_signature(item: ComputeNodeProfile):
+                return (
+                    item.node_id, item.role, item.profile_id,
+                    tuple((x.engine_id, x.kind, x.vendor, x.architecture,
+                           x.supported_kernel_ids, x.supported_capabilities,
+                           x.supported_precisions, x.supported_runtimes,
+                           x.max_concurrent_contexts, x.max_tensor_bytes, x.profile_epoch)
+                          for x in item.accelerators),
+                    tuple((x.pool_id, x.domain, x.capacity_bytes, x.privacy_ceiling,
+                           x.secure, x.zero_copy_local, x.dma_buf_import)
+                          for x in item.memory_pools),
+                    item.runtime_ids, item.local_sensor_ingress,
+                    item.local_fallback_capabilities, item.secure_boot_verified,
+                    item.secure_execution_available, item.supported_puck_transports,
+                )
+            if (profile.configuration_epoch == prior.configuration_epoch
+                    and hardware_signature(profile) != hardware_signature(prior)):
+                raise ValueError("hardware capability changes require a new configuration epoch")
+            if profile.configuration_epoch > prior.configuration_epoch:
+                active = [
+                    reservation for reservation in self._reservations.values()
+                    if reservation.node_id == profile.node_id
+                    and self._execution_states.get(reservation.reservation_id) not in {
+                        ExecutionState.SUCCEEDED, ExecutionState.FAILED,
+                        ExecutionState.CANCELLED, ExecutionState.EXPIRED,
+                    }
+                ]
+                if active:
+                    raise RuntimeError("hardware configuration epoch cannot change while provider executions remain unresolved")
             self._profiles[profile.node_id] = profile
             self._resources[profile.node_id] = resources
 
@@ -1125,7 +1153,8 @@ class ComputeFabricCoordinator:
             required_bytes = max(stage.workload.memory_required_bytes, kernel_profile.memory_required_bytes)
             if memory_load + required_bytes > pool.free_bytes:
                 raise RuntimeError("memory reservation capacity was consumed before reservation")
-            lease_epoch = profile.configuration_epoch
+            lease_epoch = self._node_reservation_epoch.get(node_id, 0) + 1
+            self._node_reservation_epoch[node_id] = lease_epoch
             reservation = ComputeReservation(
                 reservation_id, stage_id, stage.workload.workload_id,
                 node_id, engine.engine_id, pool.pool_id, required_bytes,

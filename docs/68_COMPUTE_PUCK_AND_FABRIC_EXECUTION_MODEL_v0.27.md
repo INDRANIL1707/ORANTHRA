@@ -159,7 +159,7 @@ Stage contract
     -> resource release after terminal evidence
 ```
 
-A placement proposal allocates nothing. A reservation is a time-bounded hold on a particular engine, memory pool and exact configuration epoch. The provider must validate the reservation and return a signed/attested receipt. Every receipt is tied to the workload, node, engine, model hash, configuration epoch, execution ID, lease epoch and idempotency key.
+A placement proposal allocates nothing. A reservation is a time-bounded hold on a particular engine, memory pool, hardware configuration epoch and independently increasing reservation lease epoch. A hardware configuration epoch changes only when static accelerator, memory or runtime capability changes; routine free-memory, thermal and power telemetry can refresh within the same epoch. A new configuration epoch is blocked while provider executions on the old epoch remain unresolved. Each reservation receives a separate monotonically increasing lease epoch, so stale receipts from an earlier reservation cannot be confused with a later use of the same engine. The provider must validate the reservation and return a signed/attested receipt. Every receipt is tied to the workload, node, engine, model hash, configuration epoch, execution ID, lease epoch and idempotency key.
 
 A timeout is UNKNOWN. UNKNOWN retains capacity until receiver reconciliation establishes whether the operation is still running or has terminated. Cancellation is a request; capacity is released only when the provider reports terminal cancellation or another terminal outcome. Duplicate receipt IDs with conflicting content are rejected. Provider identity and signature verification are injected from the host trust adapter.
 
