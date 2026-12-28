@@ -120,3 +120,6 @@ The branch now includes:
 The trainer produces IID validation/test metrics plus a deliberately shifted synthetic test with higher toy response gain, more feature noise/dropout and higher calibration-fault rates. It reports correct-vs-zero-vs-shuffled executed-action loss and candidate-rollout latent sensitivity. Those are diagnostic outputs and need matched simple baselines.
 
 The entire workbench is labelled SYNTHETIC_MODEL_ONLY. It must not be interpreted as a model of actual human gaze or attention, a measured OIS, or a validated ODE optical effect. The real interaction model still requires P0 artificial-eye, metrology, motion-stage and timing records before real-world training claims.
+
+
+The realized-effect feature vector includes a dedicated NONVISUAL_OUTPUT_REPORTED state. Audio/haptic/conventional output must carry its own provider receipt and is not represented as visual scanout or optical measurement. Synthetic gaze/task response is applied only when the appropriate simulated provider output is recorded.
