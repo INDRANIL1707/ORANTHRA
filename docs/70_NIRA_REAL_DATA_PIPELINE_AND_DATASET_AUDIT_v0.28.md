@@ -17,7 +17,7 @@ EEG, EOG, sEMG, gaze, IMU and voice remain different modalities. Do not relabel 
 
 ### 2.1 EEG — NEMAR nm001812 v1.0.2
 
-NEMAR's current record describes 64-channel scalp EEG from 15 adult participants performing overt and imagined speech interaction with a simulated robot. The command set is restricted to five commands (left, right, up, pick and push), and the recording collection is reported at approximately 21 hours. The release is v1.0.2, CC BY 4.0, with DOI 10.82901/nemar.nm001812. The current NEMAR record was published on 22 December 2026.
+NEMAR's current record describes 64-channel scalp EEG from 15 adult participants performing overt and imagined speech interaction with a simulated robot. The command set is restricted to five commands (left, right, up, pick and push), and the recording collection is reported at approximately 21 hours. The release is v1.0.2, CC BY 4.0, with DOI 10.82901/nemar.nm001812. The current NEMAR record was published on 22 December 2026. NEMAR's landing record reports 15 participants, 64-channel 10-10 EEG and approximately 9.46 GB for the release. The version-pinned tree is `https://data.nemar.org/nm001812/v1.0.2/`; its root index exposes the 15 subject directories, but the subject/run event-file inventory has not yet been resolved.
 
 **Use:** a candidate fixed-vocabulary overt-to-imagined EEG decoding benchmark. It is not open-vocabulary thought decoding, and 15 participants are insufficient to establish population-scale generalization.
 
@@ -29,7 +29,7 @@ NEMAR's current record describes 64-channel scalp EEG from 15 adult participants
 
 NEMAR's current record describes six-channel facial and submental sEMG from 20 adult participants silently articulating 100 English words across five sessions. It reports 10,000 four-second trials. Signals were acquired at 2,048 Hz and released after upstream filtering and downsampling to 512 Hz. The release includes BIDS-EMG event annotations with fields including word index, English/Korean word and trial type. The release is CC BY 4.0, DOI 10.82901/nemar.nm001437, published 14 December 2026.
 
-The NEMAR page reports upstream 20–210 Hz band-pass filtering and mains notch processing before conversion. These are inherited preprocessing choices, not settings ORANTHRA may silently attribute to a raw acquisition. Store the original acquisition and preprocessing lineage in the dataset manifest.
+The current NEMAR page reports a 353 MB release, 20 participants and five sessions per participant. The BIDS root contains an `events.json` event-sidecar definition, but that is not proof that every recording has a corresponding run-level `events.tsv`; inspect each participant/session tree. NEMAR reports upstream 20–210 Hz band-pass filtering and mains-notch processing before conversion. These are inherited preprocessing choices, not settings ORANTHRA may silently attribute to a raw acquisition. Store the original acquisition and preprocessing lineage in the dataset manifest.
 
 **Use:** first candidate real-data somatic silent-articulation baseline and cross-session drift study. It is not EEG and is not evidence of imagined speech decoding.
 
@@ -79,6 +79,28 @@ Never store participant names, contact information, raw consent forms, access to
 10. Run duplicate, label-count, invalid-duration, overlap, missing-channel, clipping and sample-gap audits.
 11. Compute checksums and record the exact conversion/preprocessing code commit.
 12. Only then generate model-ready windows.
+
+### 4.1 Version-pinned NEMAR access
+
+Use the NEMAR CLI or its version-pinned HTTPS tree; do not train from an unpinned `latest` reference.
+
+For an initial EEG audit, fetch one participant first:
+
+```bash
+nemar dataset download nm001812 --subjects sub-01
+```
+
+The NEMAR CLI also supports filtering by sessions, tasks, runs, datatypes, include and exclude paths. For the smaller facial/submental sEMG release:
+
+```bash
+nemar dataset download nm001437 --subjects sub-01
+```
+
+The canonical BIDS source remains the dataset tree. The NEMAR Zarr index is an alternative for signal access, not a substitute for BIDS sidecars. Its reader contract requires opening the Zarr store as format 3, reading the level-0 full-rate signal, and converting digital values using per-channel `scale` and `offset`; physical units are recorded in the group's channel attributes. Resolve the store from the dataset's Zarr `index.json`; do not hardcode bucket paths or use a display-only view array for inference.
+
+Before switching to Zarr, compare the store's embedded source commit with the BIDS metadata/sidecars being used. The index and source commit are part of the run provenance. The NEMAR documentation explicitly states that the Zarr copy is a signal-serving representation and that BIDS metadata, sessions, scans, channels, electrodes and event sidecars remain authoritative.
+
+The NEMAR v1.0.2 EEG root index is currently visible at `https://data.nemar.org/nm001812/v1.0.2/?format=json`; the sEMG v1.0.0 root index is at `https://data.nemar.org/nm001437/v1.0.0/?format=json`. These roots enumerate subject directories only. Do not infer per-run event availability from a root index.
 
 ## 5. Separate NIRA model tracks
 
