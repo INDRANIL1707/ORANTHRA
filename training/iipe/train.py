@@ -272,6 +272,14 @@ def run(args) -> dict[str, object]:
         raise ValueError("dataset manifest missing: " + ", ".join(missing))
     if source_manifest.get("permission_status") != "reviewed_for_training":
         raise PermissionError("dataset manifest permission_status must be reviewed_for_training")
+    purposes = source_manifest.get("permitted_purposes", [])
+    if "model_training" not in purposes:
+        raise PermissionError("dataset manifest does not explicitly permit model_training")
+    if args.commercial_training and (
+        source_manifest.get("commercial_training_status") != "allowed"
+        or "commercial_training" not in purposes
+    ):
+        raise PermissionError("commercial training is not explicitly permitted")
 
     model = IIPEStreamModel(config).to(device)
     optimizer = torch.optim.AdamW(
@@ -425,6 +433,8 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/iipe"))
     parser.add_argument("--split-mode", choices=("participant_disjoint", "session_forward"), default="participant_disjoint")
     parser.add_argument("--stimulus-disjoint", action="store_true")
+    parser.add_argument("--commercial-training", action="store_true",
+                        help="Require explicit commercial-training permission in the source manifest")
     parser.add_argument("--model-id", default="oranthra.iipe.event_sequence")
     parser.add_argument("--model-version", default="0.1.0")
     parser.add_argument("--epochs", type=int, default=30)
