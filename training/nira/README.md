@@ -154,7 +154,7 @@ The pinned nm001437 converter is source-controlled at training/nira/prepare_nema
 
 A version-pinned download can be prepared with the NEMAR Python client. Install the client and MNE reader dependency:
 
-    python -m pip install "nemar-py[datalad]" "mne>=1.8,<2"
+    python -m pip install "nemar-py[datalad]" "mne==1.13.2"
 
 Retrieve the named release rather than following a floating latest version:
 
@@ -217,3 +217,8 @@ To train the target-word benchmark, first review the dataset-purpose permission 
       --output-dir /secure/runs/nm001437-semgsplit/model
 
 This produces a task-only offline classifier checkpoint. It cannot be sent through the live NIRA-to-IIPE neural-evidence adapter. The model can be evaluated for word-classification, participant/session generalization and calibration-budget requirements; it cannot substantiate online command detection or false activations per hour. No training has been performed by adding this converter to the repository.
+
+
+### Loss and evaluation accounting
+
+The NIRA trainer aggregates class and abstention losses separately by their actual valid labelled-window counts. An invalid window or a -1 abstention label does not contribute a zero-valued loss to the denominator. The total diagnostic objective is reported as the class mean plus 0.5 times the abstention mean for heads that have supervision. Evaluation output includes the labelled counts for each head and uses the same calculation independently of batch partitioning.
