@@ -1,0 +1,24 @@
+flowchart TD
+    O["Observation captured"] --> E["Evidence qualified<br/>time, quality, calibration, provenance"]
+    E --> H["Hypothesis formed<br/>alternatives and uncertainty retained"]
+    H -->|ambiguous or insufficient| Q["Clarify or abstain"]
+    Q -->|new user input| O
+    H -->|candidate intent| I["Intent proposal"]
+    I --> A["Capability and policy evaluation"]
+    A -->|not permitted| X["Reject / explain / safe no-op"]
+    A -->|confirmation required| C["Request user confirmation"]
+    C -->|declined or expired| X
+    C -->|confirmed| K["Commit authorized operation"]
+    A -->|pre-authorized low-risk operation| K
+    K --> V["Execute through owning provider"]
+    V --> R["Verify provider receipt and observed outcome"]
+    R -->|success| S["Record outcome and update task"]
+    R -->|failure or uncertain| F["Reconcile / recover / notify"]
+    F --> S
+
+    classDef evidence fill:#e8f0ff,stroke:#315b9a,color:#13243a;
+    classDef authority fill:#fff0d9,stroke:#9a6420,color:#3b2608;
+    classDef outcome fill:#e8f5e9,stroke:#3c7742,color:#17391b;
+    class E,H evidence;
+    class A,C,K authority;
+    class R,S,F outcome;
