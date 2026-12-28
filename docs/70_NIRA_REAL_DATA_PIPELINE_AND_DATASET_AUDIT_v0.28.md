@@ -188,3 +188,20 @@ The model expects preprocessed fixed-duration windows with one modality per trai
 The first model is a compact causal temporal challenger. Conventional task-appropriate baselines (CSP/LDA, covariance/Riemannian, rectified/time-domain EMG features) remain mandatory comparators; the neural network is not assumed superior.
 
 No run of these new tests or trainer is claimed. This branch currently contains source and test definitions only.
+
+
+## 12. Compute-puck resident inference and IIPE ingress
+
+The canonical inference implementation is \`src/oranthra/nira/runtime.py\`. One instance is configured for one modality and one checkpoint; EEG and sEMG must not be mixed into the same service instance. The model remains resident on the configured compute device, while each user/session binds to one calibration revision.
+
+The service accepts a completed window only after the acquisition adapter has produced a versioned channel map, sample clock mapping, preprocessing revision, quality vector and protected provenance reference. It refuses expired, stale, future/not-yet-final, out-of-order, replayed, invalid, mismatched-modality, mismatched-montage, mismatched-sample-rate, mismatched-preprocessing or mismatched-calibration windows.
+
+Its result is an uncalibrated signal-decoding assessment with a task-class distribution, abstention score and embedding. It is marked shadow-only and has no authority. It does not directly emit ORANTHRA command events.
+
+The NIRA-to-IIPE bridge in \`src/oranthra/iipe/nira_adapter.py\` accepts a separately versioned feature projection and emits only a typed \`neural_evidence\` event. Projection dimensionality and missingness are explicit. NIRA evidence cannot satisfy IIPE's required command, target or direct activation roles by itself.
+
+The first runtime tests are defined in:
+- \`tests/test_nira_runtime.py\`
+- \`tests/test_nira_iipe_adapter.py\`
+
+These are test definitions, not verified passing results until a functioning repository runner completes them.
