@@ -1,0 +1,14 @@
+flowchart LR
+    MODEL["Remote or local inference"] -->|typed semantic presentation request only| GATE["Local presentation admission"]
+    POSE["Local pose and calibration validity"] --> GATE
+    WATCH["Watchdog / health / thermal state"] --> GATE
+    POLICY["Local range, mode and policy checks"] --> GATE
+    GATE -->|valid bounded mode| DRIVER["Display source driver"]
+    STOP["Independent source-disable / fault latch"] -->|hardware inhibit| DRIVER
+    HOST["Host / compute puck / network"] -. "may be absent or delayed" .-> MODEL
+    FAULT["Clock invalid / pose stale / overtemperature / watchdog fault"] --> STOP
+
+    classDef safe fill:#e8f5e9,stroke:#3c7742,color:#17391b;
+    classDef risk fill:#fff0d9,stroke:#9a6420,color:#3b2608;
+    class GATE,STOP,POLICY,WATCH safe;
+    class FAULT risk;

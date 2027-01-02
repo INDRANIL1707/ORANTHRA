@@ -1,0 +1,13 @@
+flowchart LR
+    H["Human<br/>goals, attention, action"] -->|interaction evidence| R["ORANTHRA interaction environment"]
+    W["Physical and digital world<br/>objects, spaces, applications"] -->|observations and state| R
+    D["Devices and sensors<br/>visor, body modules, hosts"] -->|timestamped evidence| R
+    C["Computing resources<br/>local, puck, external"] <-->|bounded workloads and state| R
+    R -->|situated information and feedback| H
+    R -->|authorized capability requests| W
+    W -->|observed outcome| R
+
+    classDef product fill:#e8f0ff,stroke:#315b9a,color:#13243a;
+    classDef entity fill:#f5f5f5,stroke:#666,color:#222;
+    class R product;
+    class H,W,D,C entity;

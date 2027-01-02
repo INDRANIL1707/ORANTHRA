@@ -1,0 +1,518 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oranthra.dev/schemas/whitepaper_dataset_manifest_v1.schema.json",
+  "title": "ORANTHRA White Paper Dataset Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset_id",
+    "title",
+    "dataset_class",
+    "version",
+    "source",
+    "license",
+    "modalities",
+    "intended_uses",
+    "split_policy",
+    "privacy",
+    "provenance",
+    "limitations"
+  ],
+  "properties": {
+    "dataset_id": {
+      "type": "string",
+      "pattern": "^DAT-[A-Z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dataset_class": {
+      "enum": [
+        "PUBLIC_EXTERNAL",
+        "INTERNAL_CAPTURE",
+        "SYNTHETIC",
+        "DERIVED",
+        "REFERENCE_FIXTURE"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "release_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_kind",
+        "accessed_at"
+      ],
+      "properties": {
+        "source_kind": {
+          "enum": [
+            "official_repository",
+            "paper_supplement",
+            "institutional_repository",
+            "project_capture",
+            "generated_simulation",
+            "derived_dataset",
+            "other"
+          ]
+        },
+        "uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "doi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "creator_or_owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed_at": {
+          "type": "string",
+          "format": "date"
+        },
+        "source_version_or_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "parent_dataset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^DAT-[A-Z0-9-]+$"
+          }
+        }
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identifier",
+        "redistribution_allowed",
+        "review_status"
+      ],
+      "properties": {
+        "identifier": {
+          "type": "string"
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "redistribution_allowed": {
+          "type": "boolean"
+        },
+        "commercial_use_allowed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "review_status": {
+          "enum": [
+            "NOT_REVIEWED",
+            "REVIEWED_ALLOWED",
+            "REVIEWED_RESTRICTED",
+            "REVIEWED_PROHIBITED",
+            "PERMISSION_REQUIRED"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "motivation": {
+      "type": "string"
+    },
+    "intended_uses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "prohibited_or_unsupported_uses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "modalities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "modality",
+          "units"
+        ],
+        "properties": {
+          "modality": {
+            "enum": [
+              "camera",
+              "imu",
+              "eye_image",
+              "gaze",
+              "eeg",
+              "eog",
+              "semg",
+              "audio",
+              "speech_text",
+              "spatial_pose",
+              "depth",
+              "optical_measurement",
+              "runtime_trace",
+              "other"
+            ]
+          },
+          "channel_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sample_rate_hz": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "clock_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timestamp_semantics": {
+            "enum": [
+              "source_capture_time",
+              "sample_index_only",
+              "arrival_time_only",
+              "unknown",
+              "not_applicable"
+            ]
+          },
+          "calibration_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "participant_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "session_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "sequence_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "sample_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "environment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "apparatus": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "annotation_method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "known_missingness": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "preprocessing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "fit_partition"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "fit_partition": {
+            "enum": [
+              "TRAIN_ONLY",
+              "CALIBRATION_ONLY",
+              "FIXED_EXTERNAL",
+              "NO_FIT",
+              "UNKNOWN"
+            ]
+          },
+          "implementation_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "version_or_commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "split_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "generalization_claim",
+        "grouping_unit",
+        "leakage_controls"
+      ],
+      "properties": {
+        "generalization_claim": {
+          "type": "string"
+        },
+        "grouping_unit": {
+          "enum": [
+            "participant",
+            "session",
+            "sequence",
+            "environment",
+            "device_configuration",
+            "time",
+            "none",
+            "not_applicable",
+            "unknown"
+          ]
+        },
+        "train_ids_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "validation_ids_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "test_ids_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "leakage_controls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "overlap_audit": {
+          "enum": [
+            "NOT_RUN",
+            "PASS",
+            "FAIL",
+            "NOT_APPLICABLE"
+          ]
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contains_personal_data",
+        "consent_or_authority",
+        "retention_policy",
+        "withdrawal_or_deletion"
+      ],
+      "properties": {
+        "contains_personal_data": {
+          "type": "boolean"
+        },
+        "consent_or_authority": {
+          "type": "string"
+        },
+        "ethics_review_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retention_policy": {
+          "type": "string"
+        },
+        "withdrawal_or_deletion": {
+          "type": "string"
+        },
+        "access_restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_created_at",
+        "curator",
+        "integrity_status"
+      ],
+      "properties": {
+        "manifest_created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "curator": {
+          "type": "string"
+        },
+        "raw_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "derived_artifact_hashes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          }
+        },
+        "integrity_status": {
+          "enum": [
+            "NOT_CHECKED",
+            "CHECKED_MATCH",
+            "CHECKED_MISMATCH",
+            "PARTIAL"
+          ]
+        },
+        "storage_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "paper_uses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(CLM|EXP|RES|FIG|TAB)-[A-Z0-9-]+$"
+      }
+    }
+  }
+}
