@@ -1,0 +1,23 @@
+{
+  "schema_version": "oranthra.eyewear.design.v1",
+  "design_id": "ORA-EW-CONCEPT-A0",
+  "maturity": "CONCEPT_ENVELOPE",
+  "units": "mm",
+  "provenance": "Original parametric concept envelope; NEXUS historical dimensions are context only and require independent fit/measurement review.",
+  "front": {"hinge_span":142.0,"brow_height":8.0,"rim_thickness":2.4,"bridge_width":18.0,"bridge_height":7.0,"nose_pad_drop":3.0},
+  "lens": {"center_spacing":68.0,"width":48.0,"height":34.0,"thickness":2.0,"edge_margin":1.5},
+  "temple": {"length":141.0,"width":8.5,"height":11.0,"wall":1.4,"rear_taper":0.7},
+  "hinge": {"barrel_radius":2.1,"pin_radius":0.75,"open_angle_deg":96.0,"knuckle_count":3},
+  "optical_envelope": {"carrier_width":46.0,"carrier_height":31.0,"carrier_thickness":3.0,"eye_relief_nominal":18.0,"eyebox_width_nominal":10.0,"eyebox_height_nominal":8.0},
+  "sensor_placeholders": {"outward_camera_diameter":4.6,"inward_camera_diameter":3.2,"imu_keepout_radius":3.0,"microphone_diameter":1.8},
+  "electronics_placeholders": {"left_temple_bay_length":38.0,"right_temple_bay_length":42.0,"pcb_length":32.0,"pcb_width":7.0,"battery_length":45.0,"battery_width":6.5,"battery_height":4.0,"status_window_diameter":1.4,"touch_surface_length":22.0},
+  "status_notes": [
+    "All dimensions are provisional and are not a prescription, ergonomic guarantee or production drawing.",
+    "The 142 mm hinge span, 68 mm lens spacing and approximately 141 mm temple length are historical reference values from a prior digital-twin report, not newly measured product requirements.",
+    "Lens and optical carrier are placeholders only; no optical prescription or supplier geometry is embedded.",
+    "Camera, PCB, battery, antenna and connector volumes are keep-out placeholders pending exact datasheets.",
+    "Source pod, relay and coupler marker are geometric interface placeholders only; they do not represent an optical prescription or ray-traced path.",
+    "Microphone, touch and status features are packaging placeholders pending actual component datasheets and human factors review."
+  ],
+  "optical_engine": {"pod_width":14.0,"pod_height":11.0,"pod_depth":9.0,"relay_diameter":5.0,"coupler_marker_width":18.0,"coupler_marker_height":2.0,"coupler_marker_offset_x":4.0,"coupler_marker_offset_z":10.0}
+}
