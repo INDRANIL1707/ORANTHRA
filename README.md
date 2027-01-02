@@ -1,88 +1,102 @@
 # ORANTHRA
 
-**A unified human–computer environment for spatial, multimodal and context-aware computing.**
+**A unified computing environment in which human interaction, spatial perception and intelligent systems operate as one.**
 
-ORANTHRA explores a different relationship between people and computers: one in which interaction is not confined to a handheld screen, keyboard, mouse or a single input modality. The project investigates how spatial perception, optical interfaces, physiological and neuromotor signals, natural interaction, intelligent information processing and a connected device environment can operate as one coherent computing system.
+ORANTHRA is a research and engineering programme exploring a new relationship between people and computers. Its central idea is to move beyond interaction organised around isolated screens, applications and input devices, towards a continuous environment in which people can engage with information, software and physical devices through spatial, multimodal and context-aware interaction.
 
-The aim is not to build an isolated headset, a standalone brain–computer interface or another voice assistant. It is to develop an integrated interaction and computing architecture in which people can engage with information, applications and devices through the most appropriate combination of sight, gaze, movement, gesture, speech, touch and—where it proves reliable and useful—neural signals.
+The project is not a smart-glasses product, a standalone brain–computer interface, or a voice assistant. It is an integrated human–computer and computing architecture: optical and spatial interfaces, neural and somatic sensing, multimodal interpretation, intelligent information processing, a federated interaction/runtime layer, and a connected ecosystem of devices and applications.
 
-ORANTHRA treats the human, the physical environment, the interaction devices and the computing system as parts of one continuous interaction loop.
+The human, the surrounding environment and the computing system are treated as parts of the same interaction loop.
 
 ---
 
-## The architectural vision
+## The system
 
-The system is conceived as a distributed environment rather than a single device. Its physical form may span lightweight optical wearables, body-worn sensing modules, personal computing resources and the devices already present in a person's environment.
+ORANTHRA is conceived as a distributed environment rather than a single piece of hardware. Different capabilities may reside in lightweight wearables, body-worn sensing modules, personal compute resources, stationary systems and connected devices. Their coordination—not the presence of any one device—is what defines the system.
 
-At the interaction boundary, optical and spatial systems provide a persistent visual interface and awareness of the user's surroundings. Gaze, gesture, voice, movement and physiological signals provide complementary evidence about attention, action and intent. These inputs are interpreted in context rather than treated as independent commands.
+### Spatial and optical interaction
 
-An information-processing layer coordinates incoming streams, their timing, quality and relationships. Intelligence systems can then interpret the current interaction, maintain context and anticipate what information or operation may be relevant. A common device and connectivity architecture allows this interaction to extend across computers, phones, displays, peripherals and other capable systems.
+Optical systems provide the visual interface between digital information and the physical world. The research spans see-through display engines, waveguides and other optical combiners, eye tracking, spatial perception, registration and the physical integration of these systems into wearable form factors.
 
-The architecture therefore brings together:
+The objective is not simply to place a display in the user's field of view. The optical and sensing architecture must support stable, legible and contextually placed information while respecting the constraints of field of view, eye box, luminance, visual quality, power, thermal behaviour, comfort and manufacturability.
 
-- **Spatial and optical interaction** — see-through visual interfaces, display optics, eye tracking, spatial perception and stable registration of digital information with the physical environment.
-- **Multimodal and neural interaction** — gaze, gesture, voice, movement, physiological sensing and research into non-invasive neural interfaces, with each modality evaluated according to its actual signal quality and utility.
-- **Information processing and intelligence** — temporal coordination, multimodal interpretation, context, prediction and the translation of interaction into structured, usable intent.
-- **A connected computing environment** — interoperable devices, shared interaction semantics, synchronized data streams and appropriate distribution of computation between wearable, personal and external resources.
+### Neural, somatic and multimodal interaction
 
-These are not independent product features. Their value depends on how well they work together as a complete system.
+ORANTHRA investigates how interaction intent can be reconstructed from multiple forms of evidence: gaze, eye movement, muscle activity, gesture, motion, speech, contextual perception and, where justified by measured signal quality, non-invasive neural signals.
 
-## How the architecture is intended to work
+Neural acquisition and interpretation are treated as distinct problems. The acquisition path must preserve the integrity, timing and quality of physiological measurements; the inference path must account for noise, artifacts, user variation, uncertainty and changing conditions. No modality is assumed to be a direct or infallible command channel.
 
-ORANTHRA follows a continuous interaction path:
+### Information processing and intelligence
 
-1. **Sense:** acquire information from the user, the environment and connected devices.
-2. **Synchronize:** preserve the timing, identity, quality and provenance of those observations.
-3. **Interpret:** combine the available evidence to estimate attention, interaction state and likely intent.
-4. **Reason:** use context and intelligent processing to determine what information or capability is relevant.
-5. **Coordinate:** resolve the intended application, device or system capability.
-6. **Act and respond:** present information or execute an appropriately authorized operation, then incorporate the result into the next interaction cycle.
+Incoming observations are not merely forwarded as unrelated sensor events. They must be time-aligned, associated with their source and quality, interpreted in context and transformed into structured representations of interaction state and intent.
 
-The system must remain multimodal and uncertainty-aware. A neural signal is not automatically an instruction; gaze is not automatically intent; a model prediction is not permission to act. The architecture must be able to combine evidence, abstain when confidence is inadequate and request confirmation when the consequences require it.
+ORANTHRA's information-processing and intelligence architecture is intended to support multimodal reconstruction, context maintenance, prediction, capability selection and feedback. It connects physical observations to the software and device environment without confusing a model's prediction with permission to act.
 
-## Engineering approach
+### Federated interaction and device environment
 
-The project is developed as a systems architecture. Optical design, sensing electronics, neural acquisition, BCI inference, spatial perception, information processing, connectivity, embedded systems, compute and interaction software are investigated at their respective engineering levels and then integrated through explicit interfaces.
+The interaction model should extend across applications and devices rather than being confined to one operating system shell or one manufacturer's hardware. A federated runtime and connectivity architecture provides common semantics for device capabilities, interaction state, data exchange, timing, identity and authorized operations.
 
-The hardware work includes optical-engine design and evaluation; sensor and neural acquisition electronics; synchronization and data transport; embedded processing; power, thermal and electromagnetic compatibility; and the physical integration of wearable and external computing nodes.
+The intended environment includes wearable interfaces, phones, computers, workstations, displays, peripherals and other compatible systems. Computation can be placed locally or remotely according to latency, energy, privacy, availability and workload requirements.
 
-The software and intelligence work defines how those physical systems are discovered, represented, interpreted and used. Hardware interfaces and software contracts are developed together so that components can evolve without fragmenting the overall interaction model.
+## The interaction loop
 
-Designs are evaluated through analytical models, simulation, virtual architecture and CAD, reproducible software tests, electronics and optical bench experiments, and integrated prototypes. Claims are tied to their evidence: a concept, a simulation, a measured subsystem and a validated integrated system are not treated as equivalent.
+The architecture follows a continuous cycle:
+
+1. **Observe** the user, the physical environment and available device state.
+2. **Preserve and synchronize** observations with their timing, source, calibration and quality.
+3. **Reconstruct** the interaction state from complementary modalities, retaining uncertainty and alternative interpretations.
+4. **Interpret and predict** what the user is attending to, expressing or likely to need.
+5. **Resolve capability** across the available application and device environment.
+6. **Respond and learn from feedback**, updating the interaction state without bypassing authorization or safety boundaries.
+
+This is a central architectural distinction: ORANTHRA is concerned not only with detecting inputs, but with reconstructing and coordinating meaningful interaction across time, modalities and devices.
+
+## Engineering principles
+
+- **System-level co-design:** optics, sensing, electronics, compute, connectivity, software and physical form are developed as one architecture with explicit interfaces.
+- **Evidence before claims:** analytical derivations, simulations, software tests, bench measurements, human studies and integrated-system validation are identified separately.
+- **Uncertainty-aware interaction:** observations and inferred intent retain provenance, quality and uncertainty; the system must be able to abstain.
+- **Independent authority:** inference proposes; a separate policy and authorization boundary governs consequential operations.
+- **Distributed operation:** local functions remain available when remote compute or connectivity is unavailable, and workloads are placed according to measured constraints.
+- **Interoperability:** device capabilities and interaction semantics should not be needlessly bound to a single hardware vendor or application.
+- **Replaceable subsystems:** components can evolve independently while preserving shared timing, calibration, evidence and interaction contracts.
 
 ## Where the project stands
 
-ORANTHRA is in its architecture and research-engineering stage. The project has an articulated distributed-system direction and an initial set of hardware and interface specifications covering the optical, neural, information-processing and connectivity domains. The current repository records these engineering foundations and the experiments needed to challenge them.
+ORANTHRA has moved beyond a product sketch into a multi-domain research and engineering architecture. The repository contains a joined software/reference-contract lineage and a developing hardware workstream. The work covers interaction evidence and hypotheses, neural/somatic reconstruction, optical and spatial systems, device/runtime connectivity, information processing, calibration and trust boundaries, and the physical interfaces needed to integrate them.
 
-The architecture is not presented as a completed product. Integrated eyewear, a characterized optical engine, validated wearable BCI, custom processing silicon and a qualified end-to-end system remain engineering work—not achievements claimed by this repository.
+The present state is architectural and experimental—not a claim of a completed product. Software reference components and specifications provide a basis for integration and testing. The optical, neural, connectivity and physical-compute systems still require progressive simulation, subsystem characterization, hardware prototypes and correlated end-to-end experiments. In particular, a useful BCI must demonstrate value beyond a strong non-neural baseline; an optical engine must be evaluated at the eye; and timing, power, thermal and connectivity claims must be established on representative endpoints.
 
-The immediate development priority is to turn the architecture into independently testable subsystems, establish measurable interface contracts, build credible simulation and experimental workflows, and integrate only where evidence supports the design. In particular, neural interaction must be evaluated against strong non-neural multimodal baselines; optical performance must be measured at the eye rather than inferred from display specifications; and connectivity must preserve timing and data integrity under real operating conditions.
+The development path is therefore evidence-led: define system contracts, build and validate subsystem models, test them independently, integrate through controlled interfaces, and only then make product-level performance or component-selection decisions.
 
-## Research and engineering resources
+## Research and engineering entry points
 
-The repository is organized so that the system vision remains readable here while detailed engineering work lives in its appropriate technical documents.
+The repository separates the system vision from detailed working specifications, experiments and implementation records.
 
-- [System hardware architecture](hardware/HAA-0.2/docs/architecture/HAA-0.2-master-architecture.md)
-- [Optical engine architecture](hardware/HAA-0.2/docs/optical/OPT-01-optical-engine-architecture.md)
-- [Neural acquisition and BCI architecture](hardware/HAA-0.2/docs/neural/NEU-01-neural-acquisition-and-bci-engine.md)
-- [BCI inference and evaluation](hardware/HAA-0.2/docs/neural/BCI-02-closed-loop-inference-and-evaluation.md)
-- [Connectivity and synchronization](hardware/HAA-0.2/docs/connectivity/OCSF-01-connectivity-and-synchronization.md)
-- [Information-processing architecture](hardware/HAA-0.2/docs/processor/IPP-01-information-processing-processor.md)
-- [Verification and experiment programme](hardware/HAA-0.2/docs/verification/verification-and-experiment-plan.md)
-- [Research toolchain and agent workflow](hardware/HAA-0.2/docs/toolchain/TOOLCHAIN-01-research-and-build-toolchain.md)
-- [Research paper workspace](hardware/HAA-0.2/papers/WHITEPAPER-README.md)
-- [Architecture diagrams](hardware/HAA-0.2/diagrams/)
+**System and interaction architecture**
+- [System architecture, interaction models and integration documents](https://github.com/INDRANIL1707/ORANTHRA/tree/350d11ad6709d79e78eadc0eac3783752431af78014cbd5fa0b16fdcf0300cb1/docs)
+- [Current software/runtime integration review](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
 
-The technical documents contain working specifications and research proposals. Their presence does not imply that the described hardware has already been fabricated or experimentally validated.
+**Hardware engineering**
+- [Hardware research, specifications and diagrams](https://github.com/INDRANIL1707/ORANTHRA/tree/main/hardware)
+- [Hardware co-design review](https://github.com/INDRANIL1707/ORANTHRA/pull/22)
 
-## Contributing and collaboration
+**Research, datasets and papers**
+- [Research papers, datasets and experiment programme](https://github.com/INDRANIL1707/ORANTHRA/tree/350d11ad6709d79e78eadc0eac3783752431af78014cbd5fa0b16fdcf0300cb1)
+- [Issues and research questions](https://github.com/INDRANIL1707/ORANTHRA/issues)
 
-ORANTHRA benefits from focused contributions in optical engineering, waveguide and display physics, neural acquisition, BCI evaluation, embedded electronics, synchronization and networking, computer architecture, CAD, simulation and experimental verification.
+The linked software/runtime and research materials are under repository review. Hardware documents are working engineering specifications; their presence does not imply that the described physical systems have been fabricated or qualified.
 
-Contributions should identify the subsystem and interface they affect, state assumptions and evidence, provide reproducible methods where possible, and explain how the work fits the integrated architecture. Changes to shared interfaces should be coordinated rather than introduced independently by parallel workstreams.
+## Collaboration
 
-For research collaboration, technical questions, reproducible experiments or engineering discussion, please use the repository's [Issues](https://github.com/INDRANIL1707/ORANTHRA/issues) and [Pull Requests](https://github.com/INDRANIL1707/ORANTHRA/pulls).
+Contributions are welcome across optical engineering, waveguide physics, neural acquisition, BCI evaluation, signal processing, embedded electronics, computer architecture, synchronization and networking, spatial computing, CAD, simulation and experimental verification.
+
+A useful contribution identifies the problem and subsystem, states its assumptions, provides traceable sources or reproducible evidence, identifies affected interfaces and describes how the result changes the integrated system. Changes to shared contracts should be coordinated through issues and pull requests so that parallel work does not create incompatible definitions.
+
+- [Open an issue](https://github.com/INDRANIL1707/ORANTHRA/issues)
+- [Propose a change](https://github.com/INDRANIL1707/ORANTHRA/pulls)
+- [Review current system integration work](https://github.com/INDRANIL1707/ORANTHRA/pull/20)
 
 ---
 
-**ORANTHRA is an investigation into the next computing environment: spatial, multimodal, intelligent and continuous across the human and the devices with which they interact.**
+**ORANTHRA is an investigation into a computing environment that is spatial, multimodal, intelligent and continuous across the human and the devices with which they interact.**
